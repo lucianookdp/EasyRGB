@@ -82,7 +82,7 @@ animated effect or a vendor bridge. It runs through Windows' `pyw.exe`, so Pytho
     "motherboard": "ASRock X570 Phantom Gaming 4",
     "nicknames": {"0": "Motherboard", "3": "Keyboard"},
     "links": {"DRAM": "mirror"},
-    "notes": ["The Logitech keyboard is painted through G HUB, no conflict."]}
+    "notes": ["The Logitech keyboard is painted directly over USB, G HUB can stay open."]}
    EOF
    ```
    - `nicknames`: device id (from `detectar`) -> friendly name.
@@ -93,7 +93,7 @@ animated effect or a vendor bridge. It runs through Windows' `pyw.exe`, so Pytho
      `type`: `mouse`, `keyboard`, `headset`, `mousemat`, `speaker` or `all` (all of the brand's lights in one color,
      the default). `zones` = how many light areas the device has. `{"enabled": false}` turns the bridge off.
      For Logitech, ask them to turn on the G HUB option that lets games and apps control the lighting.
-     Logitech keyboards that OpenRGB sees are painted key by key through G HUB automatically.
+     Logitech keyboards that OpenRGB sees are painted directly over USB, not through G HUB (it can stay open).
      Bridges: **Logitech G HUB** (tested), **Razer Synapse**, **Corsair iCUE** and **SteelSeries GG** (beta:
      built from the official SDK docs, not yet tested on real hardware). Keys: `logitech`, `razer`, `corsair`, `steelseries`.
 4. **Apply a first look** (in quick setup, the palette the person picked).
