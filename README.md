@@ -19,6 +19,7 @@
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square">
   <img alt="OpenRGB" src="https://img.shields.io/badge/OpenRGB-1.1-22c55e?style=flat-square">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-server-22c55e?style=flat-square">
+  <a href="https://glama.ai/mcp/servers/lucianookdp/EasyRGB"><img alt="lucianookdp/EasyRGB MCP server" src="https://glama.ai/mcp/servers/lucianookdp/EasyRGB/badges/score.svg"></a>
   <img alt="MIT" src="https://img.shields.io/badge/license-MIT-71717a?style=flat-square">
 </p>
 
@@ -53,7 +54,7 @@ Prefer no installer? Download **EasyRGB-windows.zip** from [Releases](../../rele
 | **Effects** | **Color wave** in your colors, Breathe, Color cycle, Rainbow, Flow and Music. Keyboards also get **Key ripple**, **Starlight** and **Screen color**, using each key's real position. Plus each chip's built-in effects. |
 | **Live preview** | Your PC changes while you pick a color; then **Apply** or **Discard**. |
 | **Per-zone & per-key colors** | Give any zone or key group (WASD, arrows, F-keys...) its own color. RAM sticks separate, mirrored or continuous. |
-| **Works with brand apps** | No fighting Logitech G HUB: EasyRGB paints the keyboard through G HUB's own SDK, with G HUB open. **Beta:** Razer Synapse, Corsair iCUE and SteelSeries GG. |
+| **Works with brand apps** | Keep Logitech G HUB open: EasyRGB paints the keyboard directly over USB and takes the lights back when G HUB resets them. **Beta:** Razer Synapse, Corsair iCUE and SteelSeries GG. |
 | **Game mode** | **Find my games** reads Steam, Epic, GOG, Ubisoft, Xbox, EA, Riot and Battle.net; each game can switch to its own preset. |
 | **Schedules & shortcuts** | Night mode dims at night and restores in the morning. Global shortcuts you choose yourself. |
 | **Presets & sharing** | 13 built-in presets (GTA VI, Cyberpunk 2077, Valorant, Synthwave...) plus your own. Share looks with `EASYRGB1-...` codes and the [community gallery](GALLERY.md). |
