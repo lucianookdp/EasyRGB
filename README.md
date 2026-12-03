@@ -23,7 +23,7 @@
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-71717a?style=flat-square"></a>
 </p>
 
-<p align="center"><sub>English · <a href="#resumo-em-português">Resumo em português</a> · The app follows your Windows language.</sub></p>
+<p align="center"><sub>The app follows your Windows language.</sub></p>
 
 <p align="center">
   <img src="docs/screenshot.png" alt="EasyRGB: palette, presets, computer and peripherals, each with its own effect" width="920">
@@ -131,26 +131,6 @@ If you own any of these, a 2-minute test helps everyone:
 Something broke? In the same report, paste the result of `EasyRGB.exe diagnostico` (no personal data in it).
 
 Want to help in other ways? See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Resumo em português
-
-O **EasyRGB** controla todo o RGB do PC (placa-mãe, memórias, teclado e outros) num app leve e grátis, em cima do
-OpenRGB.
-
-1. **[Baixe o EasyRGB-Setup.exe](../../releases/latest/download/EasyRGB-Setup.exe)** e rode.
-2. Aceite o pedido de administrador do Windows uma vez (é o driver de RGB).
-3. O EasyRGB abre na própria janela com as peças que encontrou. Escolha as cores e pronto.
-
-O OpenRGB e o driver já vêm dentro, nada mais é baixado. O app volta as suas cores quando o PC liga e se atualiza
-sozinho. Se o Windows mostrar *"O Windows protegeu o computador"*, clique em **Mais informações → Executar assim mesmo**.
-
-A tela separa **Computador** e **Periféricos** (ex.: *Teclado – Logitech G PRO*), cada um com o próprio efeito,
-brilho e velocidade. Tem modo jogo que acha seus jogos sozinho, modo noite, atalhos que você escolhe, backup das
-configurações e **Desfazer tudo**. A IA é opcional: em *Como usar → Conectar a uma IA*, um clique liga o EasyRGB ao
-Claude, Cursor, GitHub Copilot, Windsurf, Gemini CLI ou Codex, e aí é só pedir as cores pelo chat.
-
-Tem um periférico de outra marca (Razer, Corsair, ASUS, MSI, HyperX...)? Teste e conte como foi num
-[relatório de teste](../../issues/new?template=hardware-test.yml).
 
 ## License
 

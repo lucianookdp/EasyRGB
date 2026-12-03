@@ -140,6 +140,7 @@ class TestPackaging(unittest.TestCase):
         self.assertIn("InstallerType: inno", inst)
         self.assertIn("Scope: user", inst)
         self.assertEqual(wm.version_from_code(), rc.VERSION)
+        self.assertIn(f'"version": "{rc.VERSION}"', (ROOT / "app" / "mcp_server.py").read_text(encoding="utf-8"))
 
     def test_hardware_issue_form(self):
         form = (ROOT / ".github" / "ISSUE_TEMPLATE" / "hardware-test.yml").read_text(encoding="utf-8")
