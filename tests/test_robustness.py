@@ -7,6 +7,7 @@ nos arquivos do usuário: tudo roda numa pasta temporária com dispositivos simu
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -215,6 +216,56 @@ class TestApiFuzz(Isolated):
             with self.subTest(path=path):
                 _, body = self.raw(path)
                 self.assertNotIn(b"nao pode vazar", body)
+
+    # falhas achadas na bateria de 03/12/2026, cada uma com o seu teste
+    def test_reader_never_sees_half_written_state(self):
+        rc._save(rc.STATE_FILE, '{"palette": ["#111111"]}')
+        lost, stop = [], threading.Event()
+
+        def read():
+            while not stop.is_set():
+                if not rc._read_json(rc.STATE_FILE):
+                    lost.append(1)
+        th = threading.Thread(target=read)
+        th.start()
+        for i in range(150):
+            rc._save(rc.STATE_FILE, json.dumps({"palette": ["#111111"] * (i + 1)}))
+        stop.set()
+        th.join()
+        self.assertEqual(lost, [])
+        self.assertEqual(list(self.tmp.glob("*.tmp")), [])
+
+    def test_damaged_backup_changes_nothing(self):
+        rc._save(rc.PC_FILE, '{"summary": "meu"}')
+        with self.assertRaises(ValueError):
+            rc.restore_backup({"easyrgb_backup": 1, "pc": {"summary": "outro"}, "automations": "x"}, apply_now=False)
+        self.assertEqual(rc._read_json(rc.PC_FILE)["summary"], "meu")
+
+    def test_junk_values_are_refused_without_internal_errors(self):
+        rc.save_auto({"games": [None, "x", {"process": "a.exe"}], "schedule": None})
+        self.assertEqual([g["process"] for g in rc.load_auto()["games"]], ["a.exe"])
+        for route, body in (("/api/lang", {"lang": ["en"]}), ("/api/quick", {"action": "preset", "value": "apagado"}),
+                            ("/api/apply", {"colors": True}), ("/api/preset", {"name": 5, "colors": 7})):
+            with self.subTest(route=route):
+                self.assertEqual(self.raw(route, json.dumps(body).encode())[0], 400)
+        self.assertEqual(self.raw("/api/preview", b'{"colors": ["#FF0000"], "brightness": 1e999}')[0], 200)
+
+    def test_page_only_runs_its_own_script(self):
+        seen = set()
+        for _ in range(2):
+            with urllib.request.urlopen(self.base + "/", timeout=15) as r:
+                csp, html = r.headers["Content-Security-Policy"], r.read().decode("utf-8")
+            nonce = re.search(r"script-src 'nonce-([0-9a-f]{32})';", csp).group(1)
+            self.assertEqual(html.count("<script"), 1)
+            self.assertIn(f'<script nonce="{nonce}">', html)
+            self.assertIn("frame-ancestors 'none'", csp)
+            seen.add(nonce)
+        self.assertEqual(len(seen), 2)
+
+    def test_server_messages_are_translated(self):
+        known = rc.ui_strings()
+        for exc in (OSError("x"), KeyError("x"), urllib.error.URLError("sem rede")):
+            self.assertIn(rc.friendly_error(exc)[1], known)
 
 
 # ------------------------------------------------------------------ hardware de todo tipo
@@ -463,6 +514,20 @@ class TestSecurity(TestApiFuzz):
                 return r.status
         except urllib.error.HTTPError as e:
             return e.code
+
+    def test_lights_button_turns_off_and_on(self):
+        """O menu, o atalho e a bandeja usam o mesmo registro: apagou de um jeito, acende de qualquer outro."""
+        (self.tmp / "last_state.json").write_text(json.dumps({"palette": ["#FF0000"], "brightness": 100,
+                                                              "mode": "gradiente", "devices": [0], "ui": {}}))
+        off = lambda: json.load(urllib.request.urlopen(self.base + "/api/claude", timeout=15))["off"]
+        self.req("/api/quick", {"action": "toggle"})
+        self.assertTrue(off())
+        self.req("/api/quick", {"action": "toggle"})
+        self.assertFalse(off())
+        self.req("/api/off", {})
+        self.assertTrue(off())
+        self.req("/api/quick", {"action": "toggle"})
+        self.assertFalse(off())
 
     def test_listens_only_on_this_pc(self):
         src = (APP / "rgb_controller.py").read_text(encoding="utf-8")

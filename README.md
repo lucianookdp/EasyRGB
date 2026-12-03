@@ -60,7 +60,7 @@ Prefer no installer? Download **EasyRGB-windows.zip** from [Releases](../../rele
 | **Presets & sharing** | 13 built-in presets (GTA VI, Cyberpunk 2077, Valorant, Synthwave...) plus your own. Share looks with `EASYRGB1-...` codes and the [community gallery](GALLERY.md). |
 | **Backup & undo** | Export your settings to a file and import them on another PC. **Undo everything** (with two confirmations) puts the PC back the way it was. |
 | **Light** | About 50 MB in the background, near 0% CPU with static colors, tray icon next to the clock. |
-| **Your language** | English and Portuguese built in, installer in 30 languages, and any other language translated for you by an AI (*How to use → Translate with AI*). |
+| **Your language** | English, Portuguese, Spanish, French and Simplified Chinese built in: the app follows Windows, or pick one in the **⋯** menu. Any other language can be translated for you by an AI (*How to use → Translate with AI*). Installer in 30 languages. |
 
 ## Extras with AI (optional)
 
@@ -72,8 +72,9 @@ Codex and LM Studio**. Then just ask: *"make everything purple"*, *"keyboard wav
 *"dim to 30%"*, *"lights off"*. Using another app with MCP? *Other AI* shows the settings to copy
 (command `EasyRGB.exe`, argument `--mcp`).
 
-**Ask an AI for colors.** The **Ask AI for colors** button copies a ready-made request: paste it into any AI chat,
-describe a mood, and the AI creates the look for your exact hardware.
+**Ask an AI for colors.** The **Ask AI for colors** button copies a ready-made request that tells the AI where EasyRGB is
+and how to connect. Paste it into an AI that runs on your PC, describe a mood, and it applies the look. A chat in the
+browser can't reach your lights, so it gives you colors to paste into the palette instead.
 
 <details>
 <summary><b>Let an AI agent set up everything from source</b></summary>
@@ -111,7 +112,7 @@ python rgb_controller.py backup / restaurar  # save or restore every setting
 python rgb_controller.py autoteste           # checks libraries, audio, screen capture and resources
 python mcp_server.py                         # MCP server over stdio
 cd ..
-python -m unittest discover -s tests -v      # 226 tests, no hardware needed
+python -m unittest discover -s tests -v      # 245 tests, no hardware needed
 python tools/build_exe.py                    # builds EasyRGB.exe, zip and EasyRGB-Setup.exe (CI does this on every push)
 ```
 

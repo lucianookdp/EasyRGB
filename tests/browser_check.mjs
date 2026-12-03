@@ -58,6 +58,10 @@ try {
   })()`);
   await sleep(1500);
   out.xss_after_clicks = await evalJs("!!window.__xss");
+  // em espanhol muitos textos são iguais ao original: a tradução não pode se repetir para sempre (a página travava)
+  await send("Page.navigate", { url: url + "?lang=es" });
+  await sleep(2500);
+  out.es = await Promise.race([evalJs("document.documentElement.lang"), sleep(8000).then(() => "travou")]);
   ws.close();
 } catch (e) {
   out.errors.push("SCRIPT " + e);

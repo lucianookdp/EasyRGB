@@ -10,16 +10,36 @@ Translate preset and device names when it helps (e.g. "Placa-mãe" / "Motherboar
 
 EasyRGB is a palette-based RGB controller on top of OpenRGB 1.1 (SDK server on port 6742, runs as admin, PawnIO driver).
 App in `app/rgb_controller.py` (local server + CLI), UI in `app/index.html` (http://127.0.0.1:6750), opened by
-`EasyRGB.bat`. The UI follows the system language (English or Portuguese; `?lang=en|pt` forces one).
+`EasyRGB.bat`. The UI follows the Windows language or the one picked in the **⋯** menu (`?lang=<code>` forces one).
 All commands below run inside the `app/` folder. CLI command names are Portuguese (`detectar`, `configurar`, `ia`...).
 If the folder has **`EasyRGB.exe`** (the downloaded release, no Python), use `EasyRGB.exe <command>` from the root
 instead of `python rgb_controller.py <command>` (same commands; no `bibliotecas` step needed).
 
-**MCP:** `python app/mcp_server.py` or `EasyRGB.exe --mcp` is a stdio MCP server (tools `easyrgb_status`,
-`easyrgb_apply_look`, `easyrgb_brightness`, `easyrgb_lights`). `conectar-ia <app>` adds it to an AI app (`claude-desktop`, `claude-code`, `cursor`, `copilot`, `windsurf`, `gemini`, `codex`, `lmstudio`); `conectar-ia` alone lists them and prints the settings for any other app.
-If you are an MCP-capable chat app with these tools, just use them; no terminal needed.
+## Connect to EasyRGB (do this first, every time)
 
-## 0. Quick setup (the prompt from `START-HERE.txt`, the README and the app's AI button)
+The app's **Ask AI for colors** button copies a request that sends you here. EasyRGB is already installed then: connect,
+apply the look (section 2) and skip the quick setup. Use the first way that works for you:
+
+1. **You have the `easyrgb_*` tools (MCP)**: call `easyrgb_status`. If it answers, you are connected; use
+   `easyrgb_apply_look`, `easyrgb_brightness` and `easyrgb_lights`. No terminal needed.
+2. **You can run commands on this PC**: run `listar`. If it prints the devices, you are connected; apply looks with `ia`.
+   - Installed app, in PowerShell: `& "<folder>\EasyRGB.exe" listar | Out-String`. **Keep the `| Out-String`**:
+     EasyRGB.exe is a windowed program, and without it PowerShell doesn't wait and shows no output.
+   - Source folder: `python rgb_controller.py listar` inside `app/`.
+   - It fails: open EasyRGB (`EasyRGB.exe` or `EasyRGB.bat`), wait a few seconds and try again. Still failing: see
+     Troubleshooting. In a sandbox, ask for access to the local network (ports 6742 and 6750) and to the real files.
+3. **Neither** (a chat in the browser): you can't change the lights. Say so, and give 2 to 5 hex colors on one line for
+   the person to paste into the palette field in the app.
+
+The look was applied only if the reply says so: `ia` prints one `OK` line per device (`ERRO` means that device failed).
+Never tell the person the lights changed without that confirmation.
+
+**Make it permanent:** if you used way 2 and your app supports MCP, offer to run `conectar-ia <app>` (`claude-desktop`,
+`claude-code`, `cursor`, `copilot`, `windsurf`, `gemini`, `codex`, `lmstudio`). It adds EasyRGB to that app's MCP
+settings, so next time the person only has to ask. It works after that app restarts. `conectar-ia` alone lists the apps
+found and prints the settings for any other one (stdio server: `EasyRGB.exe --mcp` or `python app/mcp_server.py`).
+
+## 0. Quick setup (the prompt from `START-HERE.txt` and the README)
 
 EasyRGB is an **almost-ready template**: the person downloads the folder, opens you in it and pastes the prompt, often
 before opening the app. They may not be technical. **Set up everything yourself, quickly, saying little.**
@@ -119,7 +139,8 @@ python rgb_controller.py ia - <<'EOF'
 EOF
 ```
 
-In PowerShell, save the JSON to a file and run `python rgb_controller.py ia look.json`.
+In PowerShell, save the JSON to a file and run `python rgb_controller.py ia look.json`
+(installed app: `& "<folder>\EasyRGB.exe" ia look.json | Out-String`).
 
 - `mode`: `gradiente` (gradient), `alternado` (alternating) or `zona` (one palette color per zone).
 - `effect`: app-driven animated effect for the computer: `static`, `fluir` (flow), `respirar` (breathe),
@@ -192,9 +213,11 @@ When the user asks for something like "when I open Valorant, make it red" or "di
 
 ## Add a language (any language, done by you)
 
-EasyRGB ships in English and Portuguese and follows the Windows language. Any other language falls back to English
-until someone adds a translation file. When the person asks for their language (the app's **How to use → Translate
-with AI** button copies this request for them):
+EasyRGB ships in English and Portuguese (inside `index.html`) and Spanish, French and Simplified Chinese (`app/lang/`).
+It follows the Windows language unless the person picks one in the **⋯** menu. Any other language falls back to English
+until someone adds a translation file. After changing UI texts, update the files in `app/lang/` too (tests check it).
+
+When the person asks for their language (the app's **How to use → Translate with AI** button copies this request):
 
 1. `python rgb_controller.py idioma <code>` (or `EasyRGB.exe idioma <code>`), with the 2-3 letter code
    (`es`, `ru`, `de`, `fr`, `ja`...). It creates `app/lang/<code>.json`:
@@ -248,7 +271,6 @@ startup task, gives the keyboard back to the brand app and removes EasyRGB from 
 
 ## Notes for agents
 
-- If the agent runs in a sandbox, commands need access to the local network (ports 6742 and 6750) and the real files.
 - `detectar` takes a few seconds (it queries Windows through PowerShell).
 
 ## Code conventions
@@ -257,4 +279,4 @@ startup task, gives the keyboard back to the brand app and removes EasyRGB from 
 - Every UI string has an English translation in the `EN` table of `index.html` (tests check it).
 - The color logic exists in two places and must match: `plan_colors` in Python and `plan()` in `index.html`.
 - `.gitignore` leaves out each PC's state (`last_state.json`, `claude_color.json`, `pc.json`, `automations.json`,
-  `my_presets.json`, logs and `app/lib/`).
+  `my_presets.json`, `settings.json`, logs and `app/lib/`).

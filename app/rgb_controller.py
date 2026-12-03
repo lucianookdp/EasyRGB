@@ -96,6 +96,8 @@ def parse_colors(text):
     """Aceita '#FF00AA', 'ff00aa', '#f0a', 'rgb(255,0,170)', separados por espaço, vírgula, ; ou linhas."""
     if isinstance(text, list):
         text = " ".join(str(t) for t in text)
+    if not isinstance(text, str):
+        return []
     out = []
     pat = r"rgb\s*\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)|#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b|\b([0-9a-fA-F]{6})\b"
     for m in re.finditer(pat, text or "", re.I):
@@ -347,7 +349,7 @@ def remember_layout(lay):
     L = _read_json(STATE_FILE)
     if L and not L.get("layout"):
         L["layout"] = lay
-        STATE_FILE.write_text(json.dumps(L, ensure_ascii=False), encoding="utf-8")
+        _save(STATE_FILE, json.dumps(L, ensure_ascii=False))
         _layout_mem.update(saved=list(lay), file=str(STATE_FILE))
 
 
@@ -633,11 +635,11 @@ def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, o
     if persist and not fast:
         lay = layout_of(devs)
         _layout_mem.update(saved=lay, file=str(STATE_FILE))
-        STATE_FILE.write_text(json.dumps({
+        _save(STATE_FILE, json.dumps({
             "palette": [to_hex(x) for x in palette], "brightness": brightness, "mode": mode,
             "devices": devices, "overrides": overrides or {}, "groups": groups or [], "hw": hw, "ui": ui or {},
             "layout": lay},
-            ensure_ascii=False), encoding="utf-8")
+            ensure_ascii=False))
     return report
 
 
@@ -670,13 +672,13 @@ class AudioMeter:
 
     def __init__(self):
         import comtypes
-        from ctypes import POINTER, cast
         from comtypes import CLSCTX_ALL
         from pycaw.pycaw import AudioUtilities, IAudioMeterInformation
         comtypes.CoInitialize()
         dev = AudioUtilities.GetSpeakers()
         dev = getattr(dev, "_dev", dev)
-        self._meter = cast(dev.Activate(IAudioMeterInformation._iid_, CLSCTX_ALL, None), POINTER(IAudioMeterInformation))
+        # QueryInterface conta a referência; com cast() o Windows soltava o mesmo objeto duas vezes
+        self._meter = dev.Activate(IAudioMeterInformation._iid_, CLSCTX_ALL, None).QueryInterface(IAudioMeterInformation)
 
     def peak(self):
         try:
@@ -834,6 +836,8 @@ def friendly_error(exc):
     falha de conexão com o OpenRGB e erros inesperados ganham um texto claro (o detalhe vai para o log)."""
     if isinstance(exc, (ValueError, RuntimeError)) and str(exc):
         return 400, str(exc)
+    if type(exc).__module__ == "urllib.error":
+        return 503, "Não consegui acessar a internet. Confira a conexão e tente de novo."
     if isinstance(exc, (ConnectionError, TimeoutError, OSError)):
         return 503, "Não consegui falar com o OpenRGB. Clique em Reconectar (ícone de setas no topo) e tente de novo."
     return 500, "Algo deu errado aqui dentro. O detalhe foi salvo em app/easyrgb.log."
@@ -843,7 +847,7 @@ def _num(v, default, lo, hi, cast=int):
     """Número vindo da tela ou de uma IA: aceita "80", 80.0 ou lixo (usa o padrão) e limita à faixa."""
     try:
         return max(lo, min(hi, cast(float(v))))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -906,7 +910,7 @@ def effect_colors(kind, palette, cols, pos, kb, now, speed, ctx):
 def start_effect(palette, brightness, mode, devices, speed, overrides=None, groups=None, kind="fluir", hw=None,
                  opts=None):
     stop_effect()
-    opts = opts or {}
+    opts = opts if isinstance(opts, dict) else {}
     kind = kind if kind in EFFECTS else "static"
     ev = threading.Event()
     _effect["stop"] = ev
@@ -1001,11 +1005,32 @@ def _read_json(path, default=None):
     """Lê um JSON do app. Arquivo faltando, estragado ou com o tipo errado (ex.: lista no lugar de objeto)
     devolve o padrão: o app sempre abre, mesmo se o PC desligou no meio de uma gravação."""
     default = {} if default is None else default
-    try:
-        v = json.loads(path.read_text(encoding="utf-8"))
-    except Exception:
+    for i in range(20):
+        try:
+            v = json.loads(path.read_text(encoding="utf-8"))
+            break
+        except PermissionError:   # o Windows está trocando o arquivo neste instante (_save)
+            time.sleep(0.005)
+        except Exception:
+            return default
+    else:
         return default
     return v if isinstance(v, type(default)) else default
+
+
+def _save(path, text):
+    """Grava num arquivo ao lado e troca de uma vez: quem lê no mesmo instante (ou depois de faltar luz) nunca vê
+    o arquivo pela metade. Sem isso, um atalho usado durante a gravação voltava para as cores padrão."""
+    path = Path(path)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    for i in range(50):
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:   # o Windows não troca enquanto alguém está lendo: espera um instante
+            time.sleep(0.01)
+    tmp.unlink(missing_ok=True)
+    raise RuntimeError(f"Não consegui salvar {path.name}. Feche o programa que está usando esse arquivo e tente de novo.")
 
 
 def _clean_presets(d):
@@ -1036,7 +1061,7 @@ def save_user_preset(name, colors):
         raise ValueError("Paleta vazia")
     u = user_presets()
     u[name] = cols
-    USER_PRESETS_FILE.write_text(json.dumps(u, indent=2, ensure_ascii=False), encoding="utf-8")
+    _save(USER_PRESETS_FILE, json.dumps(u, indent=2, ensure_ascii=False))
 
 
 def delete_user_preset(name):
@@ -1044,7 +1069,7 @@ def delete_user_preset(name):
         raise ValueError("Os presets padrão não podem ser apagados")
     u = user_presets()
     u.pop(name, None)
-    USER_PRESETS_FILE.write_text(json.dumps(u, indent=2, ensure_ascii=False), encoding="utf-8")
+    _save(USER_PRESETS_FILE, json.dumps(u, indent=2, ensure_ascii=False))
 
 
 def find_preset(name):
@@ -1169,8 +1194,8 @@ def apply_claude(p, allow_effect=True):
     prof = dict(p, colors=[to_hex(c) for c in pal], created=time.strftime("%Y-%m-%d %H:%M:%S"))
     data = load_claude()
     hist = [h for h in data.get("history", []) if h.get("name") != prof.get("name")]
-    CLAUDE_FILE.write_text(json.dumps({"active": prof, "history": ([prof] + hist)[:20]}, indent=2,
-                                      ensure_ascii=False), encoding="utf-8")
+    _save(CLAUDE_FILE, json.dumps({"active": prof, "history": ([prof] + hist)[:20]}, indent=2,
+                                      ensure_ascii=False))
     return rep, prof
 
 
@@ -1371,7 +1396,7 @@ def save_pc(p):
     if not isinstance(p, dict):
         raise ValueError("Perfil do PC precisa ser um objeto JSON")
     p = dict(p, configured=time.strftime("%Y-%m-%d %H:%M:%S"))
-    PC_FILE.write_text(json.dumps(p, indent=2, ensure_ascii=False), encoding="utf-8")
+    _save(PC_FILE, json.dumps(p, indent=2, ensure_ascii=False))
     return p
 
 
@@ -1444,16 +1469,18 @@ def load_auto():
 
 
 def save_auto(a):
+    a = a if isinstance(a, dict) else {}
+    rows = lambda k: [x for x in a.get(k) or [] if isinstance(x, dict)] if isinstance(a.get(k), list) else []  # noqa: E731
     clean = {"enabled": bool(a.get("enabled", True)),
              "hotkeys": bool(a.get("hotkeys", False)),
              "hotkey_map": clean_hotkeys(a.get("hotkey_map")),
              "games": [{"process": str(g["process"]).strip(), "preset": g.get("preset", ""),
                         "enabled": g.get("enabled", True), **({"name": str(g["name"])[:80]} if g.get("name") else {})}
-                       for g in a.get("games", []) if g.get("process")],
+                       for g in rows("games") if g.get("process")],
              "schedule": [{"time": str(s["time"])[:5], "action": s.get("action", "preset"), "value": s.get("value"),
                            "enabled": s.get("enabled", True), **({"tag": s["tag"]} if s.get("tag") else {})}
-                          for s in a.get("schedule", []) if re.fullmatch(r"\d{2}:\d{2}", str(s.get("time", ""))[:5])]}
-    AUTO_FILE.write_text(json.dumps(clean, indent=2, ensure_ascii=False), encoding="utf-8")
+                          for s in rows("schedule") if re.fullmatch(r"\d{2}:\d{2}", str(s.get("time", ""))[:5])]}
+    _save(AUTO_FILE, json.dumps(clean, indent=2, ensure_ascii=False))
     return clean
 
 
@@ -1830,9 +1857,7 @@ def install_update():
     import tempfile
     import urllib.request
     import zipfile
-    work = Path(tempfile.gettempdir()) / "easyrgb-update"
-    shutil_rm(work)
-    work.mkdir(parents=True)
+    work = Path(tempfile.mkdtemp(prefix="easyrgb-update-"))   # nome único: outro programa não prepara a pasta antes
     zpath = work / "EasyRGB-windows.zip"
     if not str(info.get("url") or "").startswith(f"https://github.com/{REPO}/releases/download/"):
         raise RuntimeError("Endereço de atualização inesperado. Baixe a versão nova pelo GitHub.")
@@ -1856,6 +1881,7 @@ Start-Sleep 1
 Get-ChildItem -LiteralPath '{_ps(src)}' | Where-Object {{ $_.Name -notin @('app','OpenRGB','download') }} | ForEach-Object {{
   Copy-Item -LiteralPath $_.FullName -Destination '{_ps(dst)}' -Recurse -Force }}
 Start-Process -FilePath '{_ps(dst / "EasyRGB.exe")}' -ArgumentList '--no-browser' -WorkingDirectory '{_ps(dst)}'
+Remove-Item -LiteralPath '{_ps(work)}' -Recurse -Force
 """, encoding="utf-8-sig")
     _run_after_exit(script)
     return {"ok": True, "version": info["latest"]}
@@ -1994,21 +2020,40 @@ def lang_file(code):
     return None
 
 
+def ui_langs():
+    """Idiomas que dá para escolher: os dois prontos e as traduções instaladas."""
+    out = {"en": "English", "pt": "Português"}
+    for f in sorted(f for d in LANG_DIRS for f in d.glob("*.json") if re.fullmatch(r"[a-z]{2,3}", f.stem)):
+        out.setdefault(f.stem, str(_read_json(f).get("name") or f.stem))
+    return out
+
+
+def ui_lang():
+    """Idioma escolhido no menu ("" = automático, o do Windows). Tradução que sumiu volta para automático."""
+    code = _read_json(HERE / "settings.json").get("lang")
+    return code if isinstance(code, str) and re.fullmatch(r"[a-z]{2,3}", code) \
+        and (code in ("en", "pt") or lang_file(code)) else ""
+
+
+def set_ui_lang(code):
+    if code and (not isinstance(code, str) or code not in ui_langs()):
+        raise ValueError("Idioma não encontrado")
+    _save(HERE / "settings.json", json.dumps(dict(_read_json(HERE / "settings.json"), lang=code or "")))
+    if _tray.get("rebuild"):
+        _tray["rebuild"]()
+
+
 def lang_template(code):
     """Cria app/lang/<código>.json com os textos em inglês para traduzir (mantém o que já estiver traduzido)."""
     if not re.fullmatch(r"[a-z]{2,3}", code or ""):
         raise ValueError("Use o código do idioma com 2 ou 3 letras, ex.: es, ru, de, fr, ja")
     src = ui_strings()
     f = HERE / "lang" / f"{code}.json"
-    old = {}
-    if lang_file(code):
-        old = json.loads(lang_file(code).read_text(encoding="utf-8")).get("strings", {})
-    data = {"code": code, "name": "", "note": "Translate every value (keep the keys, keep {placeholders}, keep it short).",
+    cur = json.loads(lang_file(code).read_text(encoding="utf-8")) if lang_file(code) else {}
+    old = cur.get("strings", {})
+    data = {"code": code, "name": cur.get("name", ""), "note": "Translate every value (keep the keys, keep {placeholders}, keep it short).",
             "english": src, "strings": {k: old.get(k, "") for k in src}}
     f.parent.mkdir(parents=True, exist_ok=True)
-    if f.exists():
-        cur = json.loads(f.read_text(encoding="utf-8"))
-        data["name"] = cur.get("name", "")
     f.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     return f, sum(1 for v in data["strings"].values() if not v), len(src)
 
@@ -2028,19 +2073,16 @@ def lang_check(code):
 
 # ---------------------------------------------------------------- backup, diagnóstico e desfazer
 BACKUP_FILES = {"pc": "pc.json", "look": "last_state.json", "automations": "automations.json",
-                "my_presets": "my_presets.json", "ai": "claude_color.json"}
+                "my_presets": "my_presets.json", "ai": "claude_color.json", "settings": "settings.json"}
 
 
 def make_backup():
     """Tudo o que a pessoa configurou, num JSON só (para guardar ou levar para outro PC)."""
     out = {"easyrgb_backup": 1, "version": VERSION, "created": time.strftime("%Y-%m-%d %H:%M:%S")}
     for key, name in BACKUP_FILES.items():
-        f = HERE / name
-        if f.exists():
-            try:
-                out[key] = json.loads(f.read_text(encoding="utf-8"))
-            except ValueError:
-                pass
+        v = _read_json(HERE / name)   # arquivo estragado fica de fora
+        if v:
+            out[key] = v
     return out
 
 
@@ -2048,6 +2090,8 @@ def restore_backup(data, apply_now=True):
     """Volta um backup. Só aceita arquivo do EasyRGB; guarda o estado atual antes, em app/antes-de-restaurar.json."""
     if not isinstance(data, dict) or data.get("easyrgb_backup") != 1:
         raise ValueError("Este arquivo não é um backup do EasyRGB")
+    if any(data.get(k) is not None and not isinstance(data[k], dict) for k in BACKUP_FILES):   # antes de gravar qualquer parte
+        raise ValueError("Este backup está estragado. Nada foi mudado.")
     (HERE / "antes-de-restaurar.json").write_text(json.dumps(make_backup(), ensure_ascii=False, indent=1), encoding="utf-8")
     done = []
     for key, name in BACKUP_FILES.items():
@@ -2055,7 +2099,7 @@ def restore_backup(data, apply_now=True):
             if key == "automations":
                 save_auto(data[key])
             else:
-                (HERE / name).write_text(json.dumps(data[key], ensure_ascii=False, indent=2), encoding="utf-8")
+                _save(HERE / name, json.dumps(data[key], ensure_ascii=False, indent=2))
             done.append(key)
     _pc_cache.update(key=None, v=None)
     _layout_mem.update(saved=None)
@@ -2284,9 +2328,9 @@ def restore_on_boot():
 def share_code(L):
     """Código curto para compartilhar um visual (independente do hardware de quem recebe)."""
     import base64
-    ui = L.get("ui") or {}
+    ui = L.get("ui") if isinstance(L.get("ui"), dict) else {}
     data = {"v": 1, "c": [to_hex(c) for c in parse_colors(L.get("palette") or L.get("colors") or [])],
-            "m": L.get("mode", "gradiente"), "b": int(L.get("brightness", 100)),
+            "m": L.get("mode", "gradiente"), "b": _num(L.get("brightness"), 100, 0, 100),
             "e": ui.get("effect", "static"), "s": ui.get("speed", 3), "l": ui.get("links") or {}}
     if L.get("name"):
         data["n"] = L["name"]
@@ -2322,12 +2366,14 @@ def read_share_code(code):
 
 
 # ---------------------------------------------------------------- ações rápidas (atalhos e bandeja)
-_rev = {"n": 0, "off": False, "msg": ""}   # a interface recarrega quando "n" muda
+_rev = {"n": 0, "msg": ""}   # a interface recarrega quando "n" muda
 _FX_CYCLE = ("static", "onda", "respirar", "estrelas", "musica")
 
 
 def _pt():
-    """Idioma do Windows é português? (para os textos da bandeja e avisos)"""
+    """Textos da bandeja e avisos em português? Vale o idioma escolhido no menu; sem escolha, o do Windows."""
+    if ui_lang():
+        return ui_lang() == "pt"
     try:
         import ctypes
         return (ctypes.windll.kernel32.GetUserDefaultUILanguage() & 0x3FF) == 0x16
@@ -2363,31 +2409,28 @@ def quick(action, value=None):
             cur = ui.get("preset")
             i = names.index(cur) if cur in names else -1
             name = names[(i + (1 if action == "next" else -1)) % len(names)]
+        if name not in names:   # apagado enquanto o menu da bandeja estava aberto
+            raise ValueError("Esse preset não existe mais")
         ui["preset"] = name
-        _rev["off"] = False
         apply_saved(L, persist=True, palette=load_palettes()[name], overrides={}, hw={}, ui=ui)
         _bump(("Preset: " if pt else "Preset: ") + name)
     elif action == "toggle":
-        if _rev["off"]:
-            _rev["off"] = False
+        if _lights["off"]:
             apply_saved(L)
             _bump("Luzes acesas" if pt else "Lights on")
         else:
-            _rev["off"] = True
             stop_effect()
             turn_off()
             _bump("Luzes apagadas" if pt else "Lights off")
     elif action in ("brighter", "dimmer", "brightness"):
-        b = int(value) if action == "brightness" else int(L.get("brightness", 100)) + (10 if action == "brighter" else -10)
+        b = _num(value, 100, 5, 100) if action == "brightness" else _num(L.get("brightness"), 100, 0, 100) + (10 if action == "brighter" else -10)
         b = max(5, min(100, b))
-        _rev["off"] = False
         apply_saved(L, persist=True, brightness=b)
         _bump(("Brilho " if pt else "Brightness ") + f"{b}%")
     elif action in ("effect", "next_effect"):
         cur = ui.get("effect", "static")
         ui["effect"] = value if action == "effect" else _FX_CYCLE[(_FX_CYCLE.index(cur) + 1) % len(_FX_CYCLE)
                                                                   if cur in _FX_CYCLE else 0]
-        _rev["off"] = False
         apply_saved(L, persist=True, ui=ui)
         names = {"static": ("Estático", "Static"), "fluir": ("Fluir", "Flow"), "respirar": ("Respirar", "Breathe"),
                  "musica": ("Música", "Music"), "ciclo": ("Ciclo de cores", "Color cycle"),
@@ -2490,7 +2533,7 @@ _tray = {"icon": None}
 def _tray_summary():
     """Texto curto do estado atual, para o topo do menu e a dica ao passar o mouse."""
     pt = _pt()
-    if _rev["off"]:
+    if _lights["off"]:
         return "Luzes apagadas" if pt else "Lights off"
     L = load_state() or {}
     ui = L.get("ui") or {}
@@ -2506,8 +2549,7 @@ def start_tray(url):
         from PIL import Image
     except Exception:
         return
-    pt = _pt()
-    T = (lambda p, e: p) if pt else (lambda p, e: e)
+    T = lambda p, e: p if _pt() else e  # noqa: E731
     Item, Menu = pystray.MenuItem, pystray.Menu
 
     def act(a, v=None):
@@ -2529,10 +2571,6 @@ def start_tray(url):
                       for n in names]
         return items
 
-    fx = [("static", T("Estático", "Static")), ("fluir", T("Fluir", "Flow")), ("respirar", T("Respirar", "Breathe")),
-          ("musica", T("Música", "Music")), ("ciclo", T("Ciclo de cores", "Color cycle")),
-          ("arcoiris", T("Arco-íris", "Rainbow"))]
-
     def bri():
         return int((load_state() or {}).get("brightness", 100))
 
@@ -2548,26 +2586,31 @@ def start_tray(url):
         stop_effect()
         os._exit(0)
 
-    menu = Menu(
-        Item(lambda it: f"{APP_NAME}  ·  {_tray_summary()}", None, enabled=False),
-        Item(T("Abrir o EasyRGB", "Open EasyRGB"), lambda i, it: open_ui(url), default=True),
-        Menu.SEPARATOR,
-        Item(T("Presets", "Presets"), Menu(lambda: presets_items())),
-        Item(T("Efeito", "Effect"), Menu(*[Item(n, act("effect", k), radio=True,
-                                                checked=lambda it, k=k: ui().get("effect", "static") == k)
-                                           for k, n in fx])),
-        Item(T("Brilho", "Brightness"), Menu(*[Item(f"{v}%", act("brightness", v), radio=True,
-                                                    checked=lambda it, v=v: bri() == v)
-                                               for v in (100, 75, 50, 25)])),
-        Item(T("Luzes acesas", "Lights on"), act("toggle"), checked=lambda it: not _rev["off"]),
-        Menu.SEPARATOR,
-        Item(T("Atalhos de teclado", "Keyboard shortcuts"), toggle_hotkeys, checked=lambda it: bool(load_auto().get("hotkeys"))),
-        Menu.SEPARATOR,
-        Item(T("Sair do EasyRGB", "Quit EasyRGB"), quit_app),
-    )
+    def build():   # refeito quando a pessoa troca o idioma
+        fx = [("static", T("Estático", "Static")), ("fluir", T("Fluir", "Flow")), ("respirar", T("Respirar", "Breathe")),
+              ("musica", T("Música", "Music")), ("ciclo", T("Ciclo de cores", "Color cycle")),
+              ("arcoiris", T("Arco-íris", "Rainbow"))]
+        return Menu(
+            Item(lambda it: f"{APP_NAME}  ·  {_tray_summary()}", None, enabled=False),
+            Item(T("Abrir o EasyRGB", "Open EasyRGB"), lambda i, it: open_ui(url), default=True),
+            Menu.SEPARATOR,
+            Item(T("Presets", "Presets"), Menu(lambda: presets_items())),
+            Item(T("Efeito", "Effect"), Menu(*[Item(n, act("effect", k), radio=True,
+                                                    checked=lambda it, k=k: ui().get("effect", "static") == k)
+                                               for k, n in fx])),
+            Item(T("Brilho", "Brightness"), Menu(*[Item(f"{v}%", act("brightness", v), radio=True,
+                                                        checked=lambda it, v=v: bri() == v)
+                                                   for v in (100, 75, 50, 25)])),
+            Item(T("Luzes acesas", "Lights on"), act("toggle"), checked=lambda it: not _lights["off"]),
+            Menu.SEPARATOR,
+            Item(T("Atalhos de teclado", "Keyboard shortcuts"), toggle_hotkeys, checked=lambda it: bool(load_auto().get("hotkeys"))),
+            Menu.SEPARATOR,
+            Item(T("Sair do EasyRGB", "Quit EasyRGB"), quit_app),
+        )
+
     img = RES / "tray.png" if (RES / "tray.png").exists() else RES / "icon.ico"   # PNG transparente
-    icon = pystray.Icon(APP_NAME, Image.open(img), APP_NAME, menu)   # ao passar o mouse: só o nome
-    _tray["icon"] = icon
+    icon = pystray.Icon(APP_NAME, Image.open(img), APP_NAME, build())   # ao passar o mouse: só o nome
+    _tray.update(icon=icon, rebuild=lambda: setattr(icon, "menu", build()))
     threading.Thread(target=icon.run, daemon=True).start()
 
 
@@ -2576,14 +2619,17 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def _send(self, code, body, ctype="application/json"):
+    def _send(self, code, body, ctype="application/json", headers=()):
         data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
-        self.end_headers()
+        self.send_header("X-Content-Type-Options", "nosniff")
+        for h in headers:
+            self.send_header(*h)
         try:
+            self.end_headers()
             self.wfile.write(data)
         except (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
             pass   # a página fechou antes da resposta: normal, não é erro
@@ -2622,7 +2668,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self._trusted():
             return self._deny()
         if self.path in ("/", "/index.html"):
-            return self._send(200, (RES / "index.html").read_bytes(), "text/html")
+            # o idioma escolhido vai na própria página: ela já nasce traduzida, sem piscar
+            html = (RES / "index.html").read_bytes().replace(b"<html ", f'<html data-lang="{ui_lang()}" '.encode(), 1)
+            # só o script do próprio app roda (nonce novo a cada abertura); a página não manda nada para fora
+            nonce = os.urandom(16).hex()
+            html = html.replace(b"<script>", f'<script nonce="{nonce}">'.encode(), 1)
+            return self._send(200, html, "text/html", [("Content-Security-Policy",
+                f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline' https://fonts.googleapis.com; "
+                "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
+                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")])
         if self.path in ("/icon.png", "/favicon.ico"):
             return self._send(200, (RES / "icon.png").read_bytes(), "image/png")
         if self.path == "/api/state":
@@ -2631,12 +2685,9 @@ class Handler(BaseHTTPRequestHandler):
                   "effect": _effect["on"],
                   "effect_kind": _effect.get("kind") if _effect["on"] else "static",
                   "connected": openrgb_running(), "devices": [], "last": None, "claude": load_claude(),
-                  "folder": str(ROOT),
+                  "folder": str(ROOT), "lang": ui_lang(), "langs": ui_langs(), "off": _lights["off"],
                   "pc": load_pc()}
-            try:
-                st["last"] = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-            except Exception:
-                pass
+            st["last"] = _read_json(STATE_FILE) or None
             if st["connected"]:
                 try:
                     st["devices"] = device_info()
@@ -2654,7 +2705,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, dict(load_claude(), effect=_effect["on"],
                                         effect_kind=_effect.get("kind") if _effect["on"] else "static",
                                         pc_configured=(load_pc() or {}).get("configured"),
-                                        state_rev=_rev["n"]))
+                                        state_rev=_rev["n"], off=_lights["off"]))
         if self.path == "/api/update":
             return self._send(200, check_update())
         if self.path == "/api/ai-apps":   # IAs conhecidas: achadas no PC? conectadas? + config para "Outra IA"
@@ -2758,6 +2809,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True, "code": share_code(body)})
             if self.path == "/api/update":   # baixar e instalar a versão nova (só no EasyRGB.exe)
                 return self._send(200, install_update())
+            if self.path == "/api/lang":
+                set_ui_lang(body.get("lang"))
+                return self._send(200, {"ok": True})
             if self.path == "/api/restore":
                 return self._send(200, {"ok": True, "restored": restore_backup(body)})
             if self.path == "/api/undo":   # "Desfazer tudo" (a interface pede duas confirmações antes)
@@ -2778,7 +2832,7 @@ class Handler(BaseHTTPRequestHandler):
                 files = mcp_server.connect_client(body.get("app") or "claude-desktop")
                 return self._send(200, {"ok": True, "files": [str(f) for f in files], "apps": mcp_server.list_clients()})
             if self.path == "/api/preset":
-                name = (body.get("name") or "").strip()
+                name = str(body.get("name") or "").strip()
                 if body.get("delete"):
                     delete_user_preset(name)
                 else:

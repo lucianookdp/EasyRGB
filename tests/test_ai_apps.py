@@ -96,7 +96,7 @@ class TestAIApps(unittest.TestCase):
 class TestAIAppsUI(unittest.TestCase):
     def test_ui(self):
         html = (ROOT / "app" / "index.html").read_text(encoding="utf-8")
-        for need in ('id="aiApps"', 'id="aiList"', 'id="aiManual"', 'class="noai"', "/api/ai-apps"):
+        for need in ('id="aiApps"', 'id="aiList"', 'id="aiManual"', "/api/ai-apps"):
             self.assertIn(need, html)
         for key in ("claude-desktop", "claude-code", "cursor", "copilot", "windsurf", "gemini", "codex", "lmstudio"):
             self.assertIn(f'"{key}":', html)   # dica para cada IA

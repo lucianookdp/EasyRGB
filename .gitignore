@@ -12,6 +12,7 @@ configurado.ok
 __pycache__/
 *.pyc
 app/pc.json
+app/settings.json
 app/automations.json
 app/easyrgb.log
 app/my_presets.json
@@ -22,3 +23,4 @@ backup-meu-perfil/
 app/diagnostico.json
 app/backup-*.json
 app/antes-de-*.json
+app/*.tmp
