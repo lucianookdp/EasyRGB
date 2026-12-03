@@ -33,7 +33,7 @@
 
 1. **[Download EasyRGB-Setup.exe](../../releases/latest/download/EasyRGB-Setup.exe)** and run it.
 2. Accept the Windows administrator prompt once (it installs the RGB driver).
-3. EasyRGB opens in its own window and shows the RGB parts it found. Pick your colors. That's it.
+3. EasyRGB opens in its own window and shows the RGB parts it found. Pick your colors.
 
 No Python, no extra downloads: OpenRGB and its driver come inside the installer. It installs for your user only,
 adds Start menu and desktop shortcuts, restores your colors when the PC starts, and **updates itself** with one click.
@@ -111,7 +111,7 @@ python rgb_controller.py backup / restaurar  # save or restore every setting
 python rgb_controller.py autoteste           # checks libraries, audio, screen capture and resources
 python mcp_server.py                         # MCP server over stdio
 cd ..
-python -m unittest discover -s tests -v      # 134 tests, no hardware needed
+python -m unittest discover -s tests -v      # 226 tests, no hardware needed
 python tools/build_exe.py                    # builds EasyRGB.exe, zip and EasyRGB-Setup.exe (CI does this on every push)
 ```
 
@@ -129,6 +129,8 @@ If you own any of these, a 2-minute test helps everyone:
 2. Open a [hardware test report](../../issues/new?template=hardware-test.yml) and tell us what worked.
 
 Something broke? In the same report, paste the result of `EasyRGB.exe diagnostico` (no personal data in it).
+
+Want to help in other ways? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Resumo em português
 
@@ -166,5 +168,7 @@ Versions up to 1.2.5 were released under the MIT license and keep it. OpenRGB, t
 libraries in the download keep their own licenses, listed in `THIRD-PARTY-NOTICES.txt` in the EasyRGB folder.
 
 ---
+
+<p align="center">If EasyRGB is useful to you, a star on GitHub helps other people find it.</p>
 
 <p align="center"><sub>Built on <a href="https://openrgb.org">OpenRGB</a>, <a href="https://github.com/namazso/PawnIO.Setup">PawnIO</a> and <a href="https://github.com/jath03/openrgb-python">openrgb-python</a>. Use at your own risk. GPL-3.0-or-later.</sub></p>

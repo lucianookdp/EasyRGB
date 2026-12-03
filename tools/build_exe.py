@@ -152,7 +152,7 @@ def main():
   ffi=FixedFileInfo(filevers={nums}, prodvers={nums}, mask=0x3f, flags=0x0, OS=0x40004, fileType=0x1, subtype=0x0, date=(0, 0)),
   kids=[StringFileInfo([StringTable('040904B0', [
     StringStruct('CompanyName', 'EasyRGB (open source)'),
-    StringStruct('FileDescription', 'EasyRGB - RGB controller set up by AI'),
+    StringStruct('FileDescription', 'EasyRGB - RGB controller for Windows'),
     StringStruct('FileVersion', '{ver}'), StringStruct('InternalName', 'EasyRGB'),
     StringStruct('LegalCopyright', 'Copyright (C) 2026 lucianookdp. GPL-3.0-or-later'), StringStruct('OriginalFilename', 'EasyRGB.exe'),
     StringStruct('ProductName', 'EasyRGB'), StringStruct('ProductVersion', '{ver}')])]),
