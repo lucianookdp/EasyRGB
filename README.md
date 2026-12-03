@@ -158,6 +158,10 @@ EasyRGB is free software under the [GNU General Public License](LICENSE), versio
 version. You can use, study, change and share it. If you distribute a changed version, it must stay under the GPL and
 come with its source code. There is no warranty.
 
+**Credit is required.** If you share EasyRGB or something based on it, keep this credit, with the link, in the source
+code and in the app's screen: *Based on EasyRGB by [lucianookdp](https://github.com/lucianookdp/EasyRGB)*. The exact
+term is in [`NOTICE`](NOTICE).
+
 Versions up to 1.2.5 were released under the MIT license and keep it. OpenRGB, the PawnIO driver and the Python
 libraries in the download keep their own licenses, listed in `THIRD-PARTY-NOTICES.txt` in the EasyRGB folder.
 

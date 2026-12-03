@@ -1,5 +1,6 @@
 # Copyright (C) 2026 lucianookdp
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Additional term under GPL section 7(b), author credit: see NOTICE
 """Gera o ícone (app/icon.ico, app/icon.png, docs/icon.png) e a prévia social (docs/social-preview.png).
 
 Ícone: brilho de 4 pontas vazado, com o colorido RGB em volta (gradiente cônico) e uma bola colorida no meio.

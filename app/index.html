@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Copyright (C) 2026 lucianookdp. SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 lucianookdp. SPDX-License-Identifier: GPL-3.0-or-later. Additional term under GPL section 7(b), author credit: see NOTICE -->
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -518,6 +518,7 @@
   .hlink{display:inline-flex;align-items:center;gap:6px;color:var(--text);text-decoration:none;border:1px solid var(--border2);border-radius:8px;padding:4px 10px;font-weight:500}
   .hlink:hover{background:var(--surface3)}
   .hlink .i{width:14px;height:14px}
+  .hcredit{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted)} .hcredit a{color:inherit} .hcredit a:hover{color:var(--text)}
   /* ---------- assistente da primeira vez ---------- */
   .wiz{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,#000 72%,transparent)}
   .wbox{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:20px 22px;box-shadow:0 30px 80px -20px #000}
@@ -835,7 +836,8 @@
     </div>
     <div class="hfoot"><div id="pcinfo"></div><span class="sp"></span>
       <a class="hlink" href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener" title="Código, novidades e ajuda no GitHub"><span data-i="github"></span>GitHub</a>
-      <span class="dim" id="helpVer"></span></div>
+      <span class="dim" id="helpVer"></span>
+      <div class="hcredit"><a href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener">EasyRGB, criado por lucianookdp</a><span>© 2026</span><a href="https://github.com/lucianookdp/EasyRGB/blob/main/LICENSE" target="_blank" rel="noopener">Software livre (GPL-3.0), sem garantia</a></div></div>
   </div>
 </div>
 
@@ -1159,6 +1161,7 @@ const EN={
   "Ajustes deste aparelho":"Settings for this device","Velocidade":"Speed","Teclas e zonas":"Keys and zones","Zonas":"Zones",
   "clique para dar uma cor":"click to give it a color","Efeito":"Effect","Pedir cores à IA":"Ask AI for colors",
   "Código, novidades e ajuda no GitHub":"Code, news and help on GitHub","GitHub":"GitHub",
+  "EasyRGB, criado por lucianookdp":"EasyRGB, created by lucianookdp","Software livre (GPL-3.0), sem garantia":"Free software (GPL-3.0), no warranty",
   "Exportar configurações":"Export settings","Importar configurações":"Import settings","Desfazer tudo...":"Undo everything...",
   "Cancelar":"Cancel","Backup salvo na pasta Downloads":"Backup saved to your Downloads folder",
   "Este arquivo não é um backup do EasyRGB":"This file isn't an EasyRGB backup","Importar configurações?":"Import settings?",

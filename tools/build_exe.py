@@ -1,5 +1,6 @@
 # Copyright (C) 2026 lucianookdp
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Additional term under GPL section 7(b), author credit: see NOTICE
 """Builds EasyRGB.exe (no Python needed on the user's PC) and the download zip.
 
     python tools/build_exe.py
@@ -23,7 +24,7 @@ PY = VENV / "Scripts" / "python.exe"
 REQS = ["pyinstaller", "openrgb-python", "pycaw", "comtypes", "pystray", "pillow"]
 # arquivos que vão junto do EasyRGB.exe, na raiz da pasta baixada
 EXTRAS = ["1-Configurar (admin).ps1", "Voltar para ASRock (admin).ps1", "AGENTS.md", "CLAUDE.md", "START-HERE.txt",
-          "README.md", "GALLERY.md", "LICENSE"]
+          "README.md", "GALLERY.md", "LICENSE", "NOTICE"]
 RESOURCES = ["index.html", "palettes.json", "icon.png", "icon.ico", "tray.png"]
 
 
@@ -34,7 +35,7 @@ def run(*cmd, **kw):
 
 OPENRGB_URL = "https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_1.1/OpenRGB_1.1_Windows_64_8e16de2.zip"
 NOTICE = """EasyRGB {ver} - Copyright (C) 2026 lucianookdp
-License: GPL-3.0-or-later (see LICENSE). It comes with no warranty.
+License: GPL-3.0-or-later (see LICENSE), with required author credit (see NOTICE). It comes with no warranty.
 Source code: https://github.com/lucianookdp/EasyRGB/tree/v{ver}
 
 The parts below were made by others, are included unmodified and keep their own licenses.
