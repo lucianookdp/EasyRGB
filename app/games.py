@@ -1,5 +1,6 @@
 # Copyright (C) 2026 lucianookdp
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Additional term under GPL section 7(b), author credit: see NOTICE
 """Acha os jogos instalados no PC lendo o que cada loja registra (não só uma lista fixa de jogos).
 
 Steam (manifests de cada biblioteca), Epic (manifests .item), GOG e Ubisoft (registro do Windows), EA app e

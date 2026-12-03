@@ -1,5 +1,6 @@
 # Copyright (C) 2026 lucianookdp
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Additional term under GPL section 7(b), author credit: see NOTICE
 """Gera os manifestos do winget (packaging/winget/<versão>/) a partir do EasyRGB-Setup.exe de um release.
 
 Uso:  python tools/winget_manifest.py [versão] [caminho-do-Setup.exe]

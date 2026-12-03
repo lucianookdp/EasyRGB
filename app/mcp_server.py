@@ -1,5 +1,6 @@
 # Copyright (C) 2026 lucianookdp
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Additional term under GPL section 7(b), author credit: see NOTICE
 """EasyRGB MCP server: lets AI chat apps (Claude Desktop, Claude Code, Cursor, VS Code...) control the PC's RGB.
 
 Speaks the Model Context Protocol over stdio (JSON-RPC 2.0, one message per line) using only the standard library.

@@ -1,5 +1,6 @@
 # Copyright (C) 2026 lucianookdp
 # SPDX-License-Identifier: GPL-3.0-or-later
+# Additional term under GPL section 7(b), author credit: see NOTICE
 """Pontes com programas RGB de fabricantes e mapa do teclado.
 
 Em vez de brigar com o programa do fabricante (G HUB, iCUE, Synapse...), o EasyRGB fala com ele pelo
