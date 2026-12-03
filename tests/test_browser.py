@@ -66,6 +66,7 @@ class TestBrowser(Isolated):
                 self.assertTrue(info["connected"])
         self.assertGreater(out["clicks"], 10)
         self.assertFalse(out["xss_after_clicks"])
+        self.assertEqual(out["es"], "es")
 
 
 if __name__ == "__main__":

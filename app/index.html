@@ -33,20 +33,19 @@
   /* ---------- casca: menu lateral + páginas (como SignalRGB / G HUB) ---------- */
   :root{--g:linear-gradient(90deg,#F1047A,#BB08F7,#0B32F4,#02DAF2);--g2:linear-gradient(90deg,#F1047A,#BB08F7,#0B32F4,#02DAF2,#F1047A);--c1:#F1047A;--c2:#0B32F4}
   .top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 88%,transparent);border-bottom:1px solid var(--border)}
-  .top .in{max-width:1360px;margin:0 auto;height:58px;padding:0 28px;display:flex;align-items:center;gap:10px}
+  .top .in{max-width:1360px;margin:0 auto;height:58px;padding:0 28px;display:flex;align-items:center;gap:4px}
+  .top .ib .i{width:18px;height:18px} .top .updpill{margin-right:8px} .top .menuw{margin-right:-8px}
   .brand{display:flex;align-items:center;gap:9px;font-size:15px}
   .brand img{width:28px;height:28px}
   .brand b{font-weight:700;letter-spacing:-.02em}
-  .status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);padding:0 2px 0 8px}
+  .status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);margin-left:12px;padding-left:16px;border-left:1px solid var(--border2);height:18px}
   .dot{width:7px;height:7px;border-radius:50%;background:var(--err)}
   .status.on .dot{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 15%,transparent)}
   .content{position:relative;flex:1;min-width:0;isolation:isolate}
   .glow{position:absolute;inset:0 0 auto;height:260px;z-index:-1;background:var(--g);opacity:.10;filter:blur(70px);pointer-events:none}
-  .fxpill{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 4px 0 11px;border-radius:99px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-size:12.5px;font-weight:500}
-  .fxpill .i{width:14px;height:14px}
-  .fxpill .stopx{background:var(--surface3);border:1px solid var(--border2);border-radius:99px;padding:1px 10px;font-weight:600;font-size:12px}
-  .fxpill:hover .stopx{background:var(--text);color:var(--on-text)}
-  @media(max-width:900px){ .top .in{padding:0 12px;gap:4px} .top .lbl,#stxt{display:none} .top .btn{padding:0 9px} main{padding:12px 12px 120px!important} }
+  .fxpill{height:30px;padding:0 11px;flex:none}
+  .fxpill .i{width:11px;height:11px;fill:currentColor}
+  @media(max-width:900px){ .top .in{padding:0 14px} main{padding:12px 12px 120px!important} }
 
   /* ---------- botões ---------- */
   .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 13px;border-radius:9px;border:1px solid var(--border2);background:var(--surface2);font-weight:500;font-size:13px;white-space:nowrap;transition:background .12s,border-color .12s}
@@ -133,7 +132,7 @@
   .small{font-size:11.5px}
   .perlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:12px}
   .per{border:1px solid var(--border);border-radius:12px;background:var(--bg);padding:12px}
-  .per.off .pills{opacity:.45}
+  .per.off .perow{opacity:.5}
   .perh{display:flex;align-items:center;gap:10px}
   .perh .un b{font-size:14px}
   .perh .ptog{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
@@ -142,9 +141,6 @@
   .pill .i{width:13px;height:13px}
   .pill:hover{color:var(--text);border-color:var(--border2)}
   .pill.sel{color:var(--on-text);background:var(--text);border-color:var(--text)}
-  .pill.kbfx{border-style:dashed}
-  .pill.kbfx.sel{border-style:solid}
-  .plabel{width:100%;font-size:11px;color:var(--dim);margin-top:4px}
   .fxgh{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px}
   .fxgh .i{width:16px;height:16px;color:var(--muted)}
   .fxgh small{color:var(--dim);font-size:12px;font-weight:400}
@@ -176,10 +172,6 @@
   .hwnote{padding-left:35px!important}
   .hwnote{font-size:11.5px;color:var(--dim);padding:6px 12px 0}
   .muted-leds{opacity:.45}
-  #pcinfo{display:flex}
-  .pcchip{display:inline-flex;align-items:center;gap:6px;font-size:12px;border:1px solid var(--border);border-radius:99px;padding:3px 10px;white-space:nowrap}
-  .pcchip .i{width:13px;height:13px}
-  .pcchip.ai{color:var(--ai-text);border-color:var(--ai-border);background:var(--ai-bg)}
   .presearch{margin-bottom:10px}
 
   .thead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
@@ -216,8 +208,8 @@
   .kchip{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 9px 0 5px;border-radius:8px;border:1px solid var(--border);background:var(--surface);font-size:12px;color:var(--muted)}
   .kchip:hover{border-color:var(--border2);color:var(--text)}
   .kchip.on{color:var(--text);border-color:var(--sel-border)}
-  .kchip .chip{width:16px;height:16px;border-radius:4px;border:1px dashed var(--border2)}
-  .kchip.on .chip{border:0}
+  .kchip .chip{width:16px;height:16px;border-radius:4px}
+  .kchip:not(.on) .chip{opacity:.45}
   .conflict{display:flex;gap:8px;align-items:center;margin-bottom:12px;font-size:12.5px;color:var(--warn-strong);background:color-mix(in srgb,var(--warn) 10%,transparent);border:1px solid color-mix(in srgb,var(--warn) 30%,transparent);border-radius:9px;padding:8px 10px}
   .conflict .i{width:15px;height:15px;flex:none}
   /* IA em destaque */
@@ -383,22 +375,28 @@
   .newp{display:flex;gap:8px;margin-top:12px}
 
   /* ---------- barra de alterações ---------- */
-  .player{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;align-items:center;gap:12px;height:64px;padding:0 20px;background:var(--surface);border-top:1px solid var(--border)}
-  @media(max-width:900px){.player{padding:0 12px}}
+  /* barra de baixo: uma pílula compacta no centro, do tamanho do que mostra */
+  .player{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:18px;width:max-content;max-width:calc(100vw - 24px);height:54px;padding:0 10px;background:color-mix(in srgb,var(--surface2) 93%,transparent);backdrop-filter:blur(16px);border:1px solid var(--border2);border-radius:16px;box-shadow:0 12px 32px -12px var(--shadow)}
+  .npc{width:34px;height:34px;padding:0;border:0;border-radius:9px;flex:none;background:var(--g);box-shadow:inset 0 0 0 1px var(--line-soft)}
   .np{display:flex;align-items:center;gap:12px;min-width:0}
-  .npstrip{width:64px;height:30px;border-radius:8px;flex:none;box-shadow:inset 0 0 0 1px var(--line-soft)}
   .npt{min-width:0}
-  .npt b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .npt{max-width:300px} .npt b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .npt small{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .okstate{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ok-text)}
-  .okstate .i{width:14px;height:14px}
-  .pver{font-size:12px;color:var(--muted)}
-  .player:has(.dirty.show) :is(.okstate,.pver){display:none}
+  .okstate{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--muted)}
+  .okstate .i{width:14px;height:14px;color:var(--ok)}
+  .okstate.off .i{color:var(--muted)}
+  #barMin{width:30px;height:30px;margin-left:-8px} #barMin .i{width:16px;height:16px}
+  .player:has(.dirty.show) #barMin{display:none}
+  .player.min:not(:has(.dirty.show)){left:auto;right:18px;transform:none;height:46px;padding:0 5px;border-radius:14px}
+  .player.min:not(:has(.dirty.show)) :is(.npt,.fxpill,.okstate,#barMin){display:none}
+  .pver{margin:14px 2px 0;text-align:right;font-size:12px;color:var(--dim)}
+  .player:has(.dirty.show) .okstate{display:none}
+  @media(max-width:520px){.player:has(.dirty.show) .fxpill{display:none}}
   .dirty{display:none;align-items:center;gap:8px}
   .dirty.show{display:flex}
   .dirty .msg{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--muted);margin-right:6px}
   .dirty .msg b{color:var(--text);font-weight:500}
-  @media(max-width:760px){.dirty .msg,.okstate,.pver,#applySave{display:none!important}}
+  @media(max-width:760px){.dirty .msg,.okstate,#applySave{display:none!important}}
   .pulse{width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 18%,transparent);flex:none}
 
   /* ---------- seletor de cor ---------- */
@@ -407,15 +405,19 @@
   .updpill:hover{background:color-mix(in srgb,var(--ok) 20%,transparent)}
   /* ---------- menu do cabeçalho ---------- */
   .status{cursor:default}
-  .status #stxt{font-size:12px}
+  .status #stxt{white-space:nowrap}
+  @media(max-width:480px){#stxt{display:none}}
   .menuw{position:relative}
   .menu{position:absolute;right:0;top:40px;z-index:40;min-width:250px;padding:6px;background:var(--surface2);border:1px solid var(--border2);border-radius:12px;box-shadow:0 18px 50px -12px #000}
   .menu button{display:flex;align-items:center;gap:10px;width:100%;height:38px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--text);font-size:13px;text-align:left}
   .menu button:hover{background:var(--surface3)}
   .menu button .i{width:16px;height:16px;color:var(--muted)}
-  .menu #off{color:var(--warn-text)}
   .menu .msep{height:1px;margin:5px 4px;background:var(--border2)}
-  .menu .mver{padding:5px 10px;font-size:12px;color:var(--muted)}
+  .menu .mlang{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;font-size:13px}
+  .menu .mlang .i{width:16px;height:16px;color:var(--muted)}
+  .menu .mlang select{margin-left:auto;max-width:130px;height:28px;border-radius:7px;border:1px solid var(--border2);background:var(--bg);color:var(--text);font:inherit;padding:0 6px}
+  .menu .mver{display:flex;align-items:center;justify-content:space-between;padding:5px 10px;font-size:12px;color:var(--muted)}
+  .menu .mver a{display:inline-flex;align-items:center;gap:6px;color:inherit;text-decoration:none} .menu .mver a:hover{color:var(--text)} .menu .mver .i{width:14px;height:14px}
   .menu .danger{color:#fca5a5}
   .menu .danger .i{color:#fca5a5}
   .askbox{width:min(480px,100%)}
@@ -435,22 +437,27 @@
   .fine[open]>summary .i{transform:rotate(90deg)}
   .fine>summary small{color:var(--dim);font-size:12px}
   .fine>.devs{margin-top:12px}
-  .pbody{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);gap:12px;margin-top:12px}
-  @media(max-width:760px){.pbody{grid-template-columns:1fr}}
-  .pfx,.pset,.pkeys{border:1px solid var(--border);border-radius:11px;background:var(--surface);padding:11px 12px}
-  .pkeys{margin-top:12px}
-  .plab{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:var(--text);margin-bottom:9px}
-  .plab .i{width:14px;height:14px;color:var(--muted)}
-  .plab small{font-weight:400;color:var(--dim);margin-left:4px}
-  .pfx .pills{margin-top:0}
+  .per{container-type:inline-size}
+  .perow{display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px 20px;align-items:center;padding:14px 4px;border-top:1px solid var(--border)}
+  .perh+.perow{margin-top:14px}
+  .plab{font-size:13px;font-weight:500;color:var(--text)}
+  .plab small{display:block;font-weight:400;font-size:12px;color:var(--dim)}
+  .perow .pills{margin:0}
+  .psets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:6px 32px;max-width:820px}
+  .perow .leds{flex-wrap:nowrap;gap:2px;padding:0 0 12px}
+  .perow .leds i{flex:1 1 0;width:auto;max-width:28px;height:8px;border-radius:2px;box-shadow:none!important}
+  .perow .zone{width:auto;height:30px;gap:7px;padding:0 10px 0 6px;border:1px solid var(--border);background:var(--surface);color:var(--muted)}
+  .perow .zone:hover{border-color:var(--border2);color:var(--text)}
+  .perow .zone .zn{flex:none;font-size:12.5px} .perow .zone .zt{display:none}
+  .perow .chip{width:18px;height:18px;border-radius:5px;border:0}
+  .perow .kchip{height:30px;gap:7px;padding:0 10px 0 6px;font-size:12.5px}
+  .perow .kchip:not(.on) .chip{opacity:.45}
+  .pchip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-size:12px;color:var(--dim)}
+  .pchip .fxsel{flex:0 1 240px} .pchip .prange{flex:0 1 300px;margin:0}
+  @container (max-width:640px){.perow{grid-template-columns:minmax(0,1fr);padding:12px 2px}}
   .prange{display:grid;grid-template-columns:76px minmax(0,1fr) 40px;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);margin:6px 0}
   .prange input{margin:0}
   .prange b{text-align:right;color:var(--text);font-weight:500}
-  .pkeys .body{padding:0}
-  .pkeys .leds{padding:2px 0 8px}
-  .pkeys .zones{padding:0}
-  .pkeys .keysec{padding:8px 0 0}
-  .pkeys .persist{padding:8px 0 0}
   .per .fine{margin-top:12px;padding-top:10px}
   .per .fine .unit{border:0;background:none}
   .per .fine .body{padding:0}
@@ -479,30 +486,22 @@
   .frow .sp{flex:1}
   .frow .done{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ok-text)} .frow .done .i{width:13px;height:13px}
   /* ---------- como usar ---------- */
-  .hbox{width:min(860px,100%)}
+  .wbox.hbox{width:min(720px,100%);padding:22px 24px}
+  .hbox .wtop{margin-bottom:16px}
   .hbox .wtop h2{margin:0;font-size:19px}
-  .hgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
-  @media(max-width:860px){.hgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-  @media(max-width:560px){.hgrid{grid-template-columns:1fr}}
-  .hgrid section{border:1px solid var(--border);border-radius:12px;background:var(--bg);padding:12px 14px}
-  .hgrid h3{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:14px}
-  .hgrid h3 .i{width:16px;height:16px;color:var(--muted)}
-  .hgrid p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.55}
-  .hgrid p .i{display:inline;width:13px;height:13px;vertical-align:-2px}
-  .hgrid .hlang{border-style:dashed}
-  .hai{border:1px solid var(--ai-border);border-radius:12px;background:var(--ai-bg);padding:14px}
-  .haih{display:flex;gap:12px;align-items:flex-start}
-  .haih h3{margin:0 0 3px;font-size:15px}
-  .haih p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.5}
-  .airow{display:flex;align-items:center;gap:10px;margin-top:12px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg)}
-  .airow .mini{width:44px;height:16px;border-radius:5px;flex:none}
-  .airow b{display:block;font-size:13px} .airow small{display:block;color:var(--dim);font-size:11.5px}
-  .hfoot{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:12px}
+  .howgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .howrow{display:grid;grid-template-columns:34px minmax(0,1fr);gap:0 14px;align-items:start;padding:16px;background:var(--bg);border:1px solid var(--border);border-radius:14px}
+  .howrow.wide{grid-column:1/-1}
+  .howrow .uic .i{width:17px;height:17px}
+  @media(max-width:620px){.howgrid{grid-template-columns:minmax(0,1fr);gap:10px} .wbox.hbox{padding:18px 16px}}
+  .howrow h3{margin:0 0 3px;font-size:14px;font-weight:600}
+  .howrow p{margin:0;font-size:13px;color:var(--muted);line-height:1.5;text-wrap:pretty}
+  .hfoot{display:flex;flex-wrap:wrap;gap:4px 14px;padding:16px 2px 0;font-size:12px;color:var(--dim)} .hfoot .appver{margin-left:auto} .hfoot a{color:inherit;text-decoration:none} .hfoot a:hover{color:var(--text)}
   .habtn{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-  .aiapps{margin-top:12px;padding-top:12px;border-top:1px solid var(--ai-border)}
+  .aiapps{margin-top:12px;}
   .aisub{margin:0 0 10px;font-size:12.5px;color:var(--muted);line-height:1.5}
-  #aiList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr));gap:8px}
-  .aiapp{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--bg);min-width:0}
+  #aiList{display:grid}
+  .aiapp{display:flex;align-items:center;gap:10px;padding:6px 0;min-width:0}
   .aiapp span{flex:1;min-width:0}
   .aiapp b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .aiapp small{display:block;font-size:11.5px;color:var(--dim)}
@@ -513,13 +512,6 @@
   .aimore summary{cursor:pointer;color:var(--text);font-weight:500;padding:4px 0}
   .aimore pre{margin:6px 0 8px;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--bg);font-size:11.5px;overflow:auto;max-height:180px}
   #aiOthers{grid-column:1/-1;justify-self:start}
-  .noai{display:flex;gap:7px;align-items:center;margin:10px 0 0;font-size:12.5px;color:var(--muted)}
-  .noai .i{width:14px;height:14px;color:#4ade80}
-  #pcinfo .pcchip{white-space:normal;max-width:100%}
-  .hlink{display:inline-flex;align-items:center;gap:6px;color:var(--text);text-decoration:none;border:1px solid var(--border2);border-radius:8px;padding:4px 10px;font-weight:500}
-  .hlink:hover{background:var(--surface3)}
-  .hlink .i{width:14px;height:14px}
-  .hcredit{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted)} .hcredit a{color:inherit} .hcredit a:hover{color:var(--text)}
   /* ---------- assistente da primeira vez ---------- */
   .wiz{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,#000 72%,transparent)}
   .wbox{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:20px 22px;box-shadow:0 30px 80px -20px #000}
@@ -572,7 +564,6 @@
   .perlist{grid-template-columns:repeat(auto-fit,minmax(min(560px,100%),1fr))}
   .devs{grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr))}
   .games{grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr))}
-  #fxpilltxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:240px}
   @media(max-width:700px){
     .ch{flex-wrap:wrap;padding:12px 14px} .ch .sp{flex-basis:100%;height:0} .cb{padding:14px}
     .controls{grid-template-columns:1fr}
@@ -580,38 +571,39 @@
     .fxlib{grid-template-columns:repeat(2,minmax(0,1fr))}
     .presets{grid-template-columns:1fr 1fr}
     .perh{flex-wrap:wrap}
-    #fxpilltxt{max-width:96px}
-    .top .in{gap:2px} .status{padding:0 4px}
+    .status{margin-left:8px;padding-left:12px}
     .npt small{max-width:58vw}
     #toast{left:12px;right:12px;top:64px;max-width:none}
     .srow{font-size:12.5px}
   }
-  @media(max-width:420px){ .fxpill,.okstate{display:none!important} .swatch{width:40px;height:40px} }
+  @media(max-width:420px){ .okstate{display:none!important} .swatch{width:40px;height:40px} }
 </style>
 </head>
 <body>
 
 <header class="top"><div class="in">
   <div class="brand"><img src="/icon.png" alt="" width="28" height="28"><b>EasyRGB</b></div>
+  <div class="status" id="status" title="Desconectado"><span class="dot"></span><span id="stxt">Desconectado</span></div>
   <div class="sp"></div>
   <button class="updpill" id="updPill" hidden title="Instala a versão nova e abre o EasyRGB de novo"><span data-i="download"></span><span id="updTxt">Atualizar</span></button>
-  <div class="status" id="status" title="Desconectado"><span class="dot"></span><span id="stxt">Desconectado</span></div>
-  <button class="btn ghost" id="helpBtn"><span data-i="help"></span><span class="lbl">Como usar</span></button>
+  <button class="ib" id="helpBtn" title="Como usar"><span data-i="help"></span></button>
   <div class="menuw">
     <button class="ib" id="menuBtn" title="Mais opções" aria-haspopup="true"><span data-i="more"></span></button>
     <div class="menu" id="menu" hidden>
-      <button id="goAuto"><span data-i="zap"></span>Automação</button>
+      <button id="off"><span data-i="power"></span>Apagar as luzes</button>
       <button id="burn" title="Grava as cores atuais na memória da placa e das RAMs. Elas continuam depois de reiniciar, sem nenhum programa aberto."><span data-i="cpu-save"></span>Gravar na placa</button>
       <button id="reconnect"><span data-i="refresh"></span>Procurar dispositivos de novo</button>
-      <button id="off"><span data-i="power"></span>Apagar as luzes</button>
+      <div class="msep"></div>
+      <button id="goAuto"><span data-i="zap"></span>Automação</button>
+      <label class="mlang"><span data-i="globe"></span>Idioma<select id="langSel"></select></label>
       <div class="msep"></div>
       <button id="exportBtn"><span data-i="download"></span>Exportar configurações</button>
       <button id="importCfgBtn"><span data-i="upload"></span>Importar configurações</button>
-      <div class="msep"></div>
-      <button id="undoBtn" class="danger"><span data-i="reset"></span>Desfazer tudo...</button>
       <input type="file" id="importFile" accept=".json,application/json" hidden>
       <div class="msep"></div>
-      <div class="mver">EasyRGB <span class="appver"></span></div>
+      <button id="undoBtn" class="danger"><span data-i="reset"></span>Desfazer tudo...</button>
+      <div class="msep"></div>
+      <div class="mver"><span>EasyRGB <span class="appver"></span></span><a href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener"><span data-i="github"></span>GitHub</a></div>
     </div>
   </div>
 </div></header>
@@ -756,17 +748,17 @@
     </section>
   </div>
 
+  <div class="pver appver"></div>
 </main>
 </div>
 
-<div class="player">
-  <div class="np"><span class="npstrip" id="npStrip"></span><div class="npt"><b id="npName">Paleta personalizada</b><small id="npFx">Estático</small></div></div>
-  <button class="fxpill" id="fxpill" hidden title="As cores estão mudando sozinhas por causa deste efeito. Clique para parar."><span data-i="waves"></span><span id="fxpilltxt">Efeito ativo</span><span class="stopx">Parar</span></button>
-  <div class="sp"></div>
+<div class="player" id="player">
+  <div class="np"><button class="npc" id="npc" title="Mostrar ou minimizar a barra"></button><div class="npt"><b id="npName">Paleta personalizada</b><small id="npFx">Estático</small></div></div>
+  <button class="btn sm fxpill" id="fxpill" hidden title="As cores estão mudando sozinhas por causa deste efeito. Clique para parar."><span data-i="stop"></span>Parar</button>
   <span class="okstate"><span data-i="check"></span>Aplicado no PC</span>
-  <span class="pver appver"></span>
+  <button class="ib" id="barMin" title="Mostrar ou minimizar a barra"><span data-i="down"></span></button>
   <div class="dirty" id="dirty">
-  <div class="msg"><span class="pulse"></span><span><b>Pré-visualizando no PC.</b> As alterações ainda não foram aplicadas.</span></div>
+  <div class="msg"><span class="pulse"></span><span>Pré-visualizando no PC.</span></div>
   <button class="btn ghost" id="discard">Descartar</button>
   <button class="btn" id="applySave" title="Aplica e grava na memória da placa e das RAMs"><span data-i="cpu-save"></span>Aplicar e gravar</button>
   <button class="btn primary" id="apply"><span data-i="check"></span>Aplicar</button>
@@ -803,15 +795,22 @@
 
 <div class="wiz help" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
   <div class="wbox hbox">
-    <div class="wtop"><img src="/icon.png" alt="" width="30" height="30"><h2 id="helpTitle">Como usar</h2><span class="sp"></span>
+    <div class="wtop"><h2 id="helpTitle">Como usar</h2><span class="sp"></span>
       <button class="ib" id="helpClose" title="Fechar"><span data-i="x"></span></button></div>
-    <section class="hai">
-      <div class="haih"><div class="aimark"><span data-i="sparkles"></span></div>
-        <div><h3>Cores com IA</h3><p>Diga o visual em palavras, como "tema GTA VI" ou "roxo e azul calmo", e a IA aplica no PC inteiro.</p></div></div>
-      <div class="habtn"><button class="btn ai sm" id="helpAi"><span data-i="sparkles"></span>Copiar pedido para a IA</button>
-        <button class="btn sm" id="helpMcp" aria-expanded="false"><span data-i="plug"></span>Conectar a uma IA</button></div>
+    <div class="howgrid">
+    <section class="howrow"><div class="uic"><span data-i="gradient"></span></div><div><h3>Cores</h3>
+        <p>Escolha um preset ou clique numa cor da paleta. O PC mostra na hora. Para salvar, clique em Aplicar.</p></div></section>
+    <section class="howrow"><div class="uic"><span data-i="cpuchip"></span></div><div><h3>Computador e periféricos</h3>
+        <p>Cada um tem o próprio efeito. Em Ajuste fino você pinta zonas e grupos de teclas.</p></div></section>
+    <section class="howrow"><div class="uic"><span data-i="waves"></span></div><div><h3>Efeitos</h3>
+        <p>Efeitos animados precisam do EasyRGB aberto. Ele fica no ícone perto do relógio.</p></div></section>
+    <section class="howrow"><div class="uic"><span data-i="zap"></span></div><div><h3>Automação</h3>
+        <p>Modo jogo, horários, modo noite e atalhos ficam no fim da página.</p></div></section>
+    <section class="howrow wide"><div class="uic"><span data-i="sparkles"></span></div><div><h3>Cores com IA</h3>
+        <p>Copie o pedido, cole na sua IA e escreva o visual que você quer. Ou conecte a IA e peça direto no chat.</p>
+        <div class="habtn"><button class="btn sm" id="helpAi"><span data-i="copy"></span>Copiar pedido para a IA</button>
+          <button class="btn sm" id="helpMcp" aria-expanded="false"><span data-i="plug"></span>Conectar a uma IA</button></div>
       <div class="aiapps" id="aiApps" hidden>
-        <p class="aisub">Um clique e você muda as luzes conversando com a sua IA, por exemplo: "deixa tudo roxo com onda no teclado".</p>
         <div id="aiList"></div>
         <details class="aimore"><summary>Outra IA (configuração para copiar)</summary>
           <p class="aisub">Qualquer app com MCP local (stdio) funciona. Cole isto na configuração de MCP dele:</p>
@@ -820,28 +819,13 @@
           <p class="aisub">O ChatGPT ainda não aceita programas do próprio PC; nele, use "Copiar pedido para a IA".</p>
         </details>
       </div>
-      <div id="ai"></div>
-      <p class="noai"><span data-i="check"></span>Não usa IA? Tudo funciona pela tela; a IA é só um atalho.</p>
-    </section>
-    <div class="hgrid">
-      <section><h3><span data-i="gradient"></span>Cores</h3>
-        <p>Clique numa cor da paleta para trocar, ou escolha um preset. O PC mostra na hora; use <b>Aplicar</b> na barra de baixo para salvar.</p></section>
-      <section><h3><span data-i="cpuchip"></span>Computador</h3>
-        <p>Placa-mãe, memórias e fitas de LED. Escolha quais peças recebem a paleta e o efeito delas. Em <b>Ajuste fino</b> dá para pintar cada zona com uma cor.</p></section>
-      <section><h3><span data-i="keyboard"></span>Periféricos</h3>
-        <p>Teclado, mouse e outros, cada um com o próprio efeito. No <b>Ajuste fino</b> de cada um você pinta grupos de teclas (WASD, setas, F1–F12...).</p></section>
-      <section><h3><span data-i="zap"></span>Automação</h3>
-        <p>Modo jogo (muda a cor quando o jogo abre), horários, modo noite, atalhos de teclado e <b>Restaurar ao ligar o PC</b>. Fica no menu <span data-i="more"></span>.</p></section>
-      <section><h3><span data-i="cpu-save"></span>Bom saber</h3>
-        <p>Efeitos animados rodam com o EasyRGB aberto (ele fica no ícone perto do relógio). <b>Gravar na placa</b> guarda uma cor fixa no chip, sem programa nenhum.</p></section>
-      <section class="hlang"><h3><span data-i="globe"></span>Seu idioma</h3>
-        <p id="langInfo">O EasyRGB vem em inglês e português. Para usar no seu idioma, peça para um agente de IA traduzir: leva poucos minutos.</p>
-        <div class="habtn"><button class="btn sm" id="langAi"><span data-i="sparkles"></span>Traduzir com IA</button></div></section>
+      </div></section>
+    <section class="howrow wide"><div class="uic"><span data-i="globe"></span></div><div><h3>Idioma</h3>
+        <p id="langInfo">Troque no menu de três pontinhos. Se a sua língua não estiver lá, configure com seu agente de IA.</p>
+        <div class="habtn"><button class="btn sm" id="langAi"><span data-i="copy"></span>Traduzir com IA</button></div></div></section>
     </div>
-    <div class="hfoot"><div id="pcinfo"></div><span class="sp"></span>
-      <a class="hlink" href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener" title="Código, novidades e ajuda no GitHub"><span data-i="github"></span>GitHub</a>
-      <span class="dim">EasyRGB <span class="appver"></span></span>
-      <div class="hcredit"><a href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener">EasyRGB, criado por lucianookdp</a><span>© 2026</span><a href="https://github.com/lucianookdp/EasyRGB/blob/main/LICENSE" target="_blank" rel="noopener">Software livre (GPL-3.0), sem garantia</a></div></div>
+    <div class="hfoot"><a href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener">EasyRGB, criado por lucianookdp</a><span>© 2026</span>
+      <a href="https://github.com/lucianookdp/EasyRGB/blob/main/LICENSE" target="_blank" rel="noopener">Software livre (GPL-3.0), sem garantia</a><span class="appver"></span></div>
   </div>
 </div>
 
@@ -875,7 +859,9 @@ const I = {
   grid:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
   square:'<rect width="14" height="14" x="5" y="5" rx="2"/>',
   github:'<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/>',
-  help:'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/>',
+  stop:'<rect x="4" y="4" width="16" height="16" rx="2"/>',
+  help:'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  down:'<path d="m6 9 6 6 6-6"/>',
   more:'<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>',
   globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
   upload:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>',
@@ -925,9 +911,9 @@ const icon = (n, cls="") => `<svg class="i ${cls}" viewBox="0 0 24 24">${I[n]||"
 document.querySelectorAll("[data-i]").forEach(el=>el.outerHTML=icon(el.dataset.i));
 
 /* ===================== idioma =====================
-   Segue o Windows. Português e inglês vêm prontos; outros idiomas vêm de app/lang/<código>.json, que um agente
+   Vale o idioma escolhido no menu (data-lang, posto pelo servidor); sem escolha, segue o Windows. Português e inglês vêm prontos; outros idiomas vêm de app/lang/<código>.json, que um agente
    de IA cria (veja "Add a language" no AGENTS.md). Sem arquivo do idioma: inglês. ?lang=xx força um idioma. */
-const LANG_CODE=((new URLSearchParams(location.search).get("lang")||(navigator.languages&&navigator.languages[0])
+const LANG_CODE=((new URLSearchParams(location.search).get("lang")||document.documentElement.dataset.lang||(navigator.languages&&navigator.languages[0])
   ||navigator.language||"en").toLowerCase().split("-")[0]).replace(/[^a-z]/g,"").slice(0,3)||"en";
 const LANG=LANG_CODE==="pt"?"pt":"en";   // lógica interna: português ou "o resto"
 let XT={}, XT_NAME="";
@@ -937,12 +923,31 @@ if(!["pt","en"].includes(LANG_CODE)){
 }
 document.documentElement.lang=LANG==="pt"?"pt-BR":(Object.keys(XT).length?LANG_CODE:"en");
 const EN={
+  "Paleta vazia: escolha pelo menos uma cor.":"Empty palette: pick at least one color.",
+  "Não consegui acessar a internet. Confira a conexão e tente de novo.":"Couldn't reach the internet. Check your connection and try again.",
+  "Não consegui falar com o OpenRGB. Clique em Reconectar (ícone de setas no topo) e tente de novo.":"Couldn't reach OpenRGB. Open the ⋯ menu, click Search for devices again, and try once more.",
+  "Algo deu errado aqui dentro. O detalhe foi salvo em app/easyrgb.log.":"Something went wrong inside EasyRGB. The details were saved to app/easyrgb.log.",
+  "Escolha um estilo":"Pick a style",
+  "Você já está na versão mais nova.":"You already have the latest version.",
+  "Não achei os arquivos da versão nova no GitHub. Tente de novo mais tarde.":"Couldn't find the new version's files on GitHub. Try again later.",
+  "Endereço de atualização inesperado. Baixe a versão nova pelo GitHub.":"Unexpected update address. Download the new version from GitHub.",
+  "O arquivo da atualização parece adulterado. Baixe pelo GitHub.":"The update file looks tampered with. Download it from GitHub.",
+  "O download da atualização veio incompleto. Tente de novo.":"The update download was incomplete. Try again.",
+  "Esta pasta tem mudanças no código feitas à mão. Salve-as e atualize com 'git pull'.":"This folder has manual code changes. Save them and update with 'git pull'.",
+  "Versão nova com nome inesperado. Baixe pelo GitHub.":"The new version has an unexpected name. Download it from GitHub.",
+  "Idioma não encontrado":"Language not found",
+  "Este backup está estragado. Nada foi mudado.":"This backup is damaged. Nothing was changed.",
+  "Código inválido: grande demais":"Invalid code: too long",
+  "Código inválido: não consegui ler":"Invalid code: couldn't read it",
+  "Código sem cores":"This code has no colors",
+  "Esse preset não existe mais":"That preset no longer exists",
+  "Pedido bloqueado: só o próprio EasyRGB pode usar esta API.":"Request blocked: only EasyRGB itself can use this API.",
   // topo e barra de alterações
-  "Desconectado":"Disconnected","Reconectar e atualizar dispositivos":"Reconnect and refresh devices",
-  "Gravar na placa":"Save to board","Apagar":"Turn off","Apagar todas as luzes":"Turn all lights off",
+  "Desconectado":"Disconnected",
+  "Gravar na placa":"Save to board","Apagar":"Turn off",
   "Grava as cores atuais na memória da placa e das RAMs. Elas continuam depois de reiniciar, sem nenhum programa aberto.":"Saves the current colors to the board and RAM memory so they survive a reboot with nothing running.",
-  "Efeito ativo":"Effect on","Parar":"Stop","As cores estão mudando sozinhas por causa deste efeito. Clique para parar.":"Colors keep changing because of this effect. Click to stop it.",
-  "Pré-visualizando no PC.":"Previewing on your PC.","As alterações ainda não foram aplicadas.":"Changes are not applied yet.",
+  "Parar":"Stop","As cores estão mudando sozinhas por causa deste efeito. Clique para parar.":"Colors keep changing because of this effect. Click to stop it.",
+  "Pré-visualizando no PC.":"Previewing on your PC.",
   "Descartar":"Discard","Aplicar":"Apply","Aplicar e gravar":"Apply and save","Aplica e grava na memória da placa e das RAMs":"Applies and saves to the board and RAM memory",
   // paleta
   "Paleta":"Palette","Clique numa cor para editar. O PC já mostra a mudança enquanto você escolhe.":"Click a color to edit it. Your PC shows the change while you pick.",
@@ -958,9 +963,8 @@ const EN={
   "Mistura suave entre as cores":"Smooth blend between colors","Cores intercaladas LED a LED":"Colors alternate LED by LED","Uma cor da paleta para cada zona":"One palette color per zone",
   "Brilho":"Brightness","Efeito":"Effect","Os animados rodam enquanto o EasyRGB está aberto":"Animated effects run while EasyRGB is open",
   "Estático":"Static","Fluir":"Flow","Respirar":"Breathe","Ciclo de cores":"Color cycle","Arco-íris":"Rainbow","Velocidade":"Speed",
-  "{x} ligado":"{x} on",
   // dispositivos
-  "Dispositivos":"Devices","Clique numa zona para dar uma cor só para ela.":"Click a zone to give it its own color.",
+  "Dispositivos":"Devices",
   "Placa-mãe":"Motherboard","Memória RAM":"RAM","Teclado":"Keyboard","Mouse":"Mouse","Placa de vídeo":"Graphics card","Cooler":"Cooler","Fita de LED":"LED strip",
   "módulo":"module","módulos":"modules","Módulo":"Module","Separadas":"Separate","Iguais":"Mirrored","Contínuas":"Continuous",
   "Cada módulo com suas próprias cores":"Each module with its own colors","Os módulos mostram as mesmas cores":"Modules show the same colors",
@@ -974,65 +978,55 @@ const EN={
   "Ative \"Restaurar ao ligar o PC\" na Automação":"Turn on \"Restore on PC start\" in Automation",
   "O OpenRGB não está conectado.":"OpenRGB is not connected.","Conectar":"Connect",
   "Conectado, mas nenhum dispositivo RGB foi encontrado. Peça para o seu agente de IA rodar o diagnóstico.":"Connected, but no RGB device was found. Ask your AI agent to run the diagnostics.",
-  "PC ainda não configurado por IA":"PC not set up by AI yet","Configurado por IA":"Set up by AI","Peça ao seu agente de IA: configure o EasyRGB no meu PC":"Ask your AI agent: set up EasyRGB on my PC",
   "Respirar ":"Breathe ",
   // IA
-  "Cores com IA":"AI colors","Funciona com qualquer agente":"Works with any agent","Novo":"New","Como usar":"How to use",
-  "Um agente de IA identifica sua placa e seus dispositivos RGB, configura tudo e cria visuais sob medida.":"An AI agent identifies your board and RGB devices, sets everything up and creates looks for you.",
-  "Cole este prompt num agente de IA aberto na pasta do EasyRGB (Claude Code, Codex, Gemini CLI...).":"Paste this prompt into an AI agent opened in the EasyRGB folder (Claude Code, Codex, Gemini CLI...).",
-  "Copiar prompt":"Copy prompt","Copiado":"Copied","Copiado!":"Copied!","Copiar prompt de configuração":"Copy setup prompt",
-  "Copie o prompt e cole num agente de IA aberto na pasta do EasyRGB. Ele faz as perguntas e configura tudo.":"Copy the prompt and paste it into an AI agent opened in the EasyRGB folder. It asks the questions and sets everything up.",
-  "Copiado para a área de transferência. Agora é só colar (Ctrl+V) no seu agente de IA.":"Copied to the clipboard. Now just paste it (Ctrl+V) into your AI agent.","Prompt copiado. Cole no seu agente de IA.":"Prompt copied. Paste it into your AI agent.",
-  "Ativo":"Active","Reaplicar":"Re-apply","Salvar como preset":"Save as preset","Anteriores":"Earlier","Aplicar de novo":"Apply again","Perfil da IA":"AI profile",
-  "{n} ajuste por zona":"{n} per-zone tweak","{n} ajustes por zona":"{n} per-zone tweaks","efeito do chip":"chip effect","efeitos do chip":"chip effects","Animado":"Animated",
-  "Salvo nos presets":"Saved to presets","Aplicando perfil da IA...":"Applying AI profile...","{x} aplicado":"{x} applied","IA aplicou: {x}":"AI applied: {x}",
+  "Cores com IA":"AI colors","Novo":"New","Como usar":"How to use",
+  "Copiado":"Copied","Copiado!":"Copied!",
+  "Perfil da IA":"AI profile",
+  "efeito do chip":"chip effect","efeitos do chip":"chip effects",
+  "IA aplicou: {x}":"AI applied: {x}",
   "A IA configurou o EasyRGB para o seu PC":"AI set up EasyRGB for your PC",
-  "Este PC ainda não foi configurado pela IA.":"This PC hasn't been set up by AI yet.","Configurar com IA":"Set up with AI",
   // presets
   "Presets":"Presets","Temas, alguns jogos e os que você salvou.":"Themes, a few games and the ones you saved.","Buscar preset (ex.: synthwave, gta)":"Search presets (e.g. synthwave, gta)",
-  "Salvar paleta atual como...":"Save current palette as...","Salvar":"Save","Excluir":"Delete","Clique de novo para excluir":"Click again to delete","Nenhum preset encontrado.":"No presets found.",
+  "Salvar":"Save","Excluir":"Delete","Clique de novo para excluir":"Click again to delete","Nenhum preset encontrado.":"No presets found.",
   "Preset excluído":"Preset deleted","Preset \"{x}\" salvo":"Preset \"{x}\" saved",
   "Pôr do Sol":"Sunset","Roxo Profundo":"Deep Purple","Oceano":"Ocean","Fogo":"Fire","Branco Frio":"Cool White",
   // automação
-  "Automação":"Automation","O PC muda sozinho quando você joga ou na hora certa.":"Your PC changes on its own when you play or at the right time.",
-  "Restaurar ao ligar o PC":"Restore on PC start","Devolve suas cores e fecha sozinho.":"Brings your colors back and closes itself.",
+  "Automação":"Automation",
+  "Restaurar ao ligar o PC":"Restore on PC start",
   "Recomendado: {x} perde a cor ao desligar. ":"Recommended: {x} loses its color when off. ",
-  "Fica aberto em segundo plano (~30 MB) por causa das automações ou do efeito animado.":"Stays open in the background (~30 MB) because of your automations or animated effect.",
-  "Modo noite":"Night mode","Diminui o brilho à noite e volta ao normal de manhã.":"Dims the lights at night and brings them back in the morning.",
+  "Modo noite":"Night mode",
   "Das":"From","às":"to","brilho":"brightness",
-  "Modo jogo":"Game mode","Abriu o jogo, o PC usa o preset dele. Fechou, volta ao seu visual.":"Open a game and your PC uses its preset. Close it and your look comes back.",
-  "Achar meus jogos":"Find my games","Procura jogos na Steam, Epic, Riot e Xbox":"Looks for games on Steam, Epic, Riot and Xbox",
-  "Adicionar outro jogo pelo executável":"Add another game by its executable","Ex.: VALORANT-Win64-Shipping.exe":"E.g. VALORANT-Win64-Shipping.exe","Adicionar":"Add",
+  "Modo jogo":"Game mode",
+  "Achar meus jogos":"Find my games",
+  "Ex.: VALORANT-Win64-Shipping.exe":"E.g. VALORANT-Win64-Shipping.exe","Adicionar":"Add",
   "Ligar ou pausar este jogo":"Turn this game on or pause it","Preset usado enquanto o jogo estiver aberto":"Preset used while the game is open","Remover":"Remove",
-  "Nenhum jogo ainda. Clique em \"Achar meus jogos\".":"No games yet. Click \"Find my games\".","{x} removido":"{x} removed",
-  "Procurando jogos instalados...":"Looking for installed games...","Nenhum jogo conhecido encontrado. Adicione pelo executável.":"No known games found. Add one by its executable.",
-  "Adicionado: {x}":"Added: {x}","Seus jogos já estão na lista":"Your games are already listed",
-  "Horários":"Schedules","Troque as cores sozinho em um horário do dia.":"Change colors automatically at a time of day.","Novo horário":"New schedule",
+  "{x} removido":"{x} removed",
+  "Procurando jogos instalados...":"Looking for installed games...",
+  "Horários":"Schedules","Novo horário":"New schedule",
   "Às":"At","aplicar o preset":"apply preset","mudar o brilho para":"set brightness to","apagar as luzes":"turn lights off","voltar ao meu visual":"go back to my look",
-  "Nenhum horário. Use \"Novo horário\" para trocar as cores numa hora certa.":"No schedules. Use \"New schedule\" to change colors at a set time.","Horário removido":"Schedule removed",
+  "Horário removido":"Schedule removed",
   "Modo noite ligado: brilho {b}% das {f} às {t}":"Night mode on: {b}% brightness from {f} to {t}","Modo noite desligado":"Night mode off",
   "Aceite o pedido de administrador do Windows":"Accept the Windows administrator prompt","Pronto: suas cores voltam sozinhas ao ligar o PC":"Done: your colors come back on their own when the PC starts",
   "Desativado":"Turned off","Não foi possível mudar (o pedido de administrador foi recusado?)":"Couldn't change it (was the administrator prompt declined?)",
   // avisos
   "Aplicando...":"Applying...","Aplicando e gravando na placa...":"Applying and saving to the board...","Aplicado":"Applied",
   "Aplicado e gravado. As cores continuam depois de reiniciar.":"Applied and saved. Colors stay after a reboot.","Falhou em: {x}":"Failed on: {x}",
-  "Alterações descartadas":"Changes discarded","Luzes apagadas. Clique em qualquer cor para acender de novo.":"Lights off. Click any color to turn them back on.",
+  "Alterações descartadas":"Changes discarded","Luzes apagadas":"Lights off","Luzes acesas":"Lights on","Acender as luzes":"Turn lights on",
   "Efeito parado. As cores ficaram fixas e salvas assim.":"Effect stopped. Colors are now fixed and saved.",
   "{x}: deixe o EasyRGB aberto para o efeito continuar.":"{x}: keep EasyRGB open for the effect to keep running.",
   "Abrindo o OpenRGB e procurando dispositivos...":"Opening OpenRGB and looking for devices...","dispositivo encontrado":"device found","dispositivos encontrados":"devices found",
   "Não consegui conectar ao OpenRGB":"Couldn't connect to OpenRGB","dispositivo":"device","dispositivos":"devices",
   "Código copiado. Mande para quem quiser o mesmo visual.":"Code copied. Send it to anyone who wants the same look.","Copie o código no campo abaixo":"Copy the code from the field below",
   "{x} importado. Clique em Aplicar para manter.":"{x} imported. Click Apply to keep it.","Visual":"Look",
-  "O EasyRGB está fechado. Abra o EasyRGB.bat de novo.":"EasyRGB is closed. Open EasyRGB.bat again.","O servidor do EasyRGB não respondeu.":"The EasyRGB server didn't respond.","Erro desconhecido":"Unknown error",
+  "O EasyRGB está fechado. Abra o EasyRGB de novo.":"EasyRGB is closed. Open it again.","O servidor do EasyRGB não respondeu.":"The EasyRGB server didn't respond.","Erro desconhecido":"Unknown error",
   // atalhos e música
   "Música":"Music","Atalhos de teclado":"Keyboard shortcuts",
-  "Troque cores sem abrir o app. O EasyRGB fica no ícone ao lado do relógio.":"Change colors without opening the app. EasyRGB stays in the icon next to the clock.",
   "Próximo preset":"Next preset","Preset anterior":"Previous preset","Trocar efeito":"Change effect","Apagar / acender":"Lights off / on",
-  "Atalhos ligados: Ctrl+Alt+setas, E e L":"Shortcuts on: Ctrl+Alt+arrows, E and L","Atalhos desligados":"Shortcuts off",
+  "Atalhos desligados":"Shortcuts off",
   // presets e teclado
   "Meus presets":"My presets","Padrão":"Built-in","só seus, dá para apagar":"yours, can be deleted","vêm com o app":"come with the app",
   "Monte suas cores e salve aqui embaixo para criar o seu primeiro preset.":"Pick your colors and save them below to create your first preset.",
-  "Salvar as cores atuais como meu preset...":"Save current colors as my preset...",
   "Teclas em destaque":"Highlight keys","Escolher a cor destas teclas":"Pick a color for these keys","Cor só destas teclas":"Color for these keys only",
   "Seguir a paleta":"Follow the palette","Setas":"Arrows","Números":"Numbers","Espaço":"Space","Indicadores":"Indicators",
   "{x} está aberto e pode trocar as cores dos seus periféricos. Feche-o ou desative a iluminação nele.":"{x} is open and may change your peripherals' colors. Close it or turn off its lighting.",
@@ -1040,8 +1034,6 @@ const EN={
   "Os presets padrão não podem ser apagados":"Built-in presets can't be deleted",
   // layout novo
   "Salvar preset":"Save preset","Salvar estas cores nos seus presets":"Save these colors to your presets","Nome do seu preset (ex.: Meu setup)":"Your preset's name (e.g. My setup)",
-  "O jeito mais fácil: a IA detecta seu PC, pergunta o que você quer e configura tudo.":"The easiest way: AI detects your PC, asks what you want and sets everything up.",
-  "Recurso principal":"Main feature","Modo jogo, horários, modo noite e atalhos.":"Game mode, schedules, night mode and shortcuts.",
   "Guarda a cor":"Keeps its color","Guarda 1 cor fixa":"Keeps 1 fixed color","Perde a cor ao desligar":"Loses its color when off",
   "Guarda a cor sozinho ao desligar o PC":"Keeps its color when the PC is off",
   "Não guarda a cor: volta ao padrão ao religar o PC. Ative \"Restaurar ao ligar o PC\" na Automação.":"Loses its color when off. Turn on \"Restore on PC start\" in Automation.",
@@ -1059,40 +1051,22 @@ const EN={
   "O EasyRGB pinta por cima do programa do fabricante (ex.: G HUB), sem brigar com ele. Se o EasyRGB fechar, o programa volta ao perfil dele.":"EasyRGB paints on top of the maker's app (e.g. G HUB) without fighting it. If EasyRGB closes, the app goes back to its own profile.",
   "Mousepad":"Mousepad","Headset":"Headset","Caixa de som":"Speaker","Luzes da marca":"Brand lights",
   // layout com menu lateral
-  "Iluminação":"Lighting","Dispositivos":"Devices","Automação":"Automation","Cores com IA":"AI colors",
-  "Cores, efeitos e presets para o PC inteiro.":"Colors, effects and presets for your whole PC.",
-  "Cada peça com RGB do seu PC, zona por zona.":"Every RGB part of your PC, zone by zone.",
-  "Modo jogo, horários, modo noite e atalhos.":"Game mode, schedules, night mode and shortcuts.",
-  "Peça um visual em palavras para qualquer agente de IA.":"Ask any AI agent for a look, in your own words.",
-  "O PC muda sozinho quando você joga, na hora certa ou pelo teclado.":"Your PC changes by itself when you play, on a schedule or from the keyboard.",
-  "Efeitos":"Effects","Ajustes":"Settings","Como as cores se espalham e a força da luz.":"How colors spread and how bright they are.",
-  "Apagar luzes":"Lights off","Aplicado no PC":"Applied to your PC","Paleta personalizada":"Custom palette",
-  "Onde o efeito roda":"Where the effect runs","só em: {x}":"only on: {x}",
-  "Anima. Clique para deixar com a paleta parada":"Animated. Click to keep the still palette",
-  "Fica com a paleta parada. Clique para animar":"Keeps the still palette. Click to animate",
-  "Deixe pelo menos um dispositivo com o efeito":"Keep at least one device with the effect",
-  "{n} dispositivo fica com a paleta parada.":"{n} device keeps the still palette.",
-  "{n} dispositivos ficam com a paleta parada.":"{n} devices keep the still palette.",
-  "O efeito roda em todos os dispositivos.":"The effect runs on every device.",
-  "Diga o visual em palavras (\"tema GTA VI\", \"roxo e azul calmo\") e a IA aplica no PC inteiro. Ela também configura o PC na primeira vez.":"Describe a look in words (\"GTA VI theme\", \"calm purple and blue\") and AI applies it to your whole PC. It also sets up your PC the first time.",
-  "PC inteiro":"Whole PC","Placa-mãe, memórias, fitas e também o teclado":"Motherboard, memory, strips and the keyboard too",
-  "Só no teclado":"Keyboard only","Usam a posição de cada tecla. Ao escolher, só o teclado anima":"They use each key's position. Picking one animates only the keyboard",
+  "Dispositivos":"Devices","Automação":"Automation","Cores com IA":"AI colors",
+  "Efeitos":"Effects","Ajustes":"Settings",
+  "Aplicado no PC":"Applied to your PC","Paleta personalizada":"Custom palette",
+  "PC inteiro":"Whole PC",
   "Cores":"Colors","Computador":"Computer","Periféricos":"Peripherals","Placa-mãe, memórias, fitas de LED e coolers.":"Motherboard, memory, LED strips and coolers.",
   "Peças que recebem a paleta":"Parts that get the palette","Todas":"All","Efeito do computador":"Computer effect",
   "Os animados rodam enquanto o EasyRGB está aberto":"Animated ones run while EasyRGB is open",
   "Copia o prompt para você colar no seu agente de IA (Claude, ChatGPT, Gemini...)":"Copies the prompt for you to paste into your AI agent (Claude, ChatGPT, Gemini...)",
-  "Copiado! Cole no seu agente de IA.":"Copied! Paste it into your AI agent.","Igual ao computador":"Same as computer","Paleta":"Palette",
+  "Copiado! Cole no seu agente de IA.":"Copied! Paste it into your AI agent.","Copiado! Cole na sua IA e escreva o visual que você quer.":"Copied! Paste it into your AI and write the look you want.","Igual ao computador":"Same as computer","Paleta":"Palette",
   "Recebe a paleta":"Gets the palette","Fica com as cores atuais":"Keeps its current colors",
-  "Só de teclado (usam a posição de cada tecla)":"Keyboard only (they use each key's position)",
-  "Ajuste fino por zona":"Fine-tune by zone","Zonas e teclas":"Zones and keys","Apagar":"Off",
-  "Clique numa zona para dar uma cor só para ela, ou escolha um efeito do próprio chip.":"Click a zone to give it its own color, or pick an effect from the chip itself.",
-  "Modo jogo, horários, modo noite e atalhos":"Game mode, schedules, night mode and shortcuts",
-  "Usar no Claude Desktop":"Use in Claude Desktop","Conectar a uma IA":"Connect an AI",
-  "Um clique e você muda as luzes conversando com a sua IA, por exemplo: \"deixa tudo roxo com onda no teclado\".":"One click and you change the lights by chatting with your AI, e.g. \"make everything purple with a wave on the keyboard\".",
+  
+  "Apagar":"Off",
+  "Conectar a uma IA":"Connect an AI",
   "Outra IA (configuração para copiar)":"Other AI (settings to copy)",
   "Qualquer app com MCP local (stdio) funciona. Cole isto na configuração de MCP dele:":"Any app with local (stdio) MCP works. Paste this into its MCP settings:",
   "Copiar":"Copy","O ChatGPT ainda não aceita programas do próprio PC; nele, use \"Copiar pedido para a IA\".":"ChatGPT can't run programs on your PC yet; there, use \"Copy request for the AI\".",
-  "Não usa IA? Tudo funciona pela tela; a IA é só um atalho.":"Don't use AI? Everything works from the screen; AI is just a shortcut.",
   "Conectado":"Connected","Encontrado neste PC":"Found on this PC","Não encontrado":"Not found","Conectar de novo":"Connect again","Conectar":"Connect",
   "Nenhuma IA conhecida encontrada neste PC.":"No known AI app found on this PC.","Mostrar outras ({n})":"Show others ({n})",
   "Conectado! ":"Connected! ","Copiado! Cole na configuração de MCP da sua IA.":"Copied! Paste it into your AI's MCP settings.",
@@ -1104,8 +1078,6 @@ const EN={
   "Abra uma nova sessão do Gemini CLI e peça as cores.":"Start a new Gemini CLI session and ask for colors.",
   "Abra uma nova sessão do Codex e peça as cores.":"Start a new Codex session and ask for colors.",
   "No LM Studio: Program → Install → recarregue o MCP.":"In LM Studio: Program → Install → reload MCP.",
-  "Deixa o Claude Desktop mudar as luzes direto pelo chat":"Lets Claude Desktop change your lights right from the chat",
-  "Pronto! Reinicie o Claude Desktop e peça as cores pelo chat.":"Done! Restart Claude Desktop and ask for colors in the chat.",
   // assistente da primeira vez
   "Pular":"Skip","Bem-vindo ao EasyRGB":"Welcome to EasyRGB","Encontrei estas peças com RGB no seu PC:":"I found these RGB parts in your PC:",
   "Continuar":"Continue",
@@ -1126,24 +1098,14 @@ const EN={
   "Pronto! Seu PC está configurado. Escolha as cores e os efeitos quando quiser.":"Done! Your PC is set up. Pick colors and effects whenever you like.",
   "Como usar":"How to use","Mais opções":"More options","Procurar dispositivos de novo":"Search for devices again","Apagar as luzes":"Turn lights off",
   "Ajuste fino":"Fine-tune","cor de cada zona da placa e das memórias, e efeitos do próprio chip":"color of each board and memory zone, and the chip's own effects",
-  "cor de grupos de teclas e de cada zona":"color of key groups and of each zone","cor de cada zona":"color of each zone",
+  "cor de cada zona":"color of each zone",
   "Nenhuma peça do computador com RGB encontrada.":"No RGB computer parts found.","Conectado ao OpenRGB":"Connected to OpenRGB",
   "Fechar":"Close","Copiar pedido para a IA":"Copy request for the AI",
-  "Clique numa cor da paleta para trocar, ou escolha um preset. O PC mostra na hora; use":"Click a palette color to change it, or pick a preset. Your PC shows it right away; use",
-  "para salvar.":"to save.","na barra de baixo para salvar.":"in the bottom bar to save.",
-  "Placa-mãe, memórias e fitas de LED. Escolha quais peças recebem a paleta e o efeito delas. Em":"Motherboard, memory and LED strips. Choose which parts get the palette and their effect. In",
-  "dá para pintar cada zona com uma cor.":"you can paint each zone its own color.",
-  "Teclado, mouse e outros, cada um com o próprio efeito. No":"Keyboard, mouse and others, each with its own effect. In",
-  "de cada um você pinta grupos de teclas (WASD, setas, F1–F12...).":"for each one you paint key groups (WASD, arrows, F1–F12...).",
-  "Modo jogo (muda a cor quando o jogo abre), horários, modo noite, atalhos de teclado e":"Game mode (changes colors when a game opens), schedules, night mode, keyboard shortcuts and",
-  ". Fica no menu":". It's in the menu",
-  "Diga o visual em palavras, como \"tema GTA VI\" ou \"roxo e azul calmo\", e a IA aplica no PC inteiro.":"Describe a look in words, like \"GTA VI theme\" or \"calm purple and blue\", and AI applies it to your whole PC.",
-  "Bom saber":"Good to know",
-  "Efeitos animados rodam com o EasyRGB aberto (ele fica no ícone perto do relógio).":"Animated effects run while EasyRGB is open (it stays in the icon by the clock).",
-  "guarda uma cor fixa no chip, sem programa nenhum.":"keeps a fixed color in the chip, with no program running.",
-  "Seu idioma":"Your language","Traduzir com IA":"Translate with AI",
-  "O EasyRGB vem em inglês e português. Para usar no seu idioma, peça para um agente de IA traduzir: leva poucos minutos.":"EasyRGB comes in English and Portuguese. To use it in your language, ask an AI agent to translate it: it takes a few minutes.",
-  "último visual feito pela IA":"last look made by AI","Este PC ainda não foi configurado":"This PC isn't set up yet",
+  "para salvar.":"to save.",
+  "Idioma":"Language","Automático":"Automatic",
+  "Aplique ou descarte as alterações antes de trocar o idioma.":"Apply or discard your changes before switching the language.",
+  "Traduzir com IA":"Translate with AI",
+  
   "Configurado pelo assistente":"Set up by the wizard",
   // automação nova
   "Muda sozinho quando você joga ou na hora certa.":"Changes by itself when you play or at set times.","Criar com IA":"Create with AI",
@@ -1162,9 +1124,9 @@ const EN={
   "Nenhum jogo ainda.":"No games yet.","Nenhum horário.":"No schedules.","{n} jogo encontrado":"{n} game found","{n} jogos encontrados":"{n} games found",
   "Adicionar todos":"Add all","Na lista":"Added","Nenhum jogo encontrado. Adicione pelo executável.":"No games found. Add one by its executable.",
   "Copiado! Cole no seu agente de IA. A Automação atualiza sozinha quando ele terminar.":"Copied! Paste it into your AI agent. Automation updates by itself when it's done.",
-  "Ajustes deste aparelho":"Settings for this device","Velocidade":"Speed","Teclas e zonas":"Keys and zones","Zonas":"Zones",
+  "Velocidade":"Speed","Teclas e zonas":"Keys and zones","Zonas":"Zones",
   "clique para dar uma cor":"click to give it a color","Efeito":"Effect","Pedir cores à IA":"Ask AI for colors",
-  "Código, novidades e ajuda no GitHub":"Code, news and help on GitHub","GitHub":"GitHub",
+  "GitHub":"GitHub",
   "EasyRGB, criado por lucianookdp":"EasyRGB, created by lucianookdp","Software livre (GPL-3.0), sem garantia":"Free software (GPL-3.0), no warranty",
   "Exportar configurações":"Export settings","Importar configurações":"Import settings","Desfazer tudo...":"Undo everything...",
   "Cancelar":"Cancel","Backup salvo na pasta Downloads":"Backup saved to your Downloads folder",
@@ -1189,6 +1151,15 @@ const EN={
   // erros do servidor
   "OpenRGB não está rodando (servidor SDK na porta 6742).":"OpenRGB is not running (SDK server on port 6742).","Paleta vazia":"Empty palette",
   "Aplique um visual antes de compartilhar":"Apply a look before sharing","Código inválido: precisa começar com EASYRGB1-":"Invalid code: it must start with EASYRGB1-",
+  "Escolha um preset ou clique numa cor da paleta. O PC mostra na hora. Para salvar, clique em Aplicar.":"Pick a preset or click a palette color. Your PC shows it right away. To save it, click Apply.",
+  "Computador e periféricos":"Computer and peripherals",
+  "Cada um tem o próprio efeito. Em Ajuste fino você pinta zonas e grupos de teclas.":"Each one has its own effect. Use Fine-tune to color zones and groups of keys.",
+  "Efeitos animados precisam do EasyRGB aberto. Ele fica no ícone perto do relógio.":"Animated effects need EasyRGB open. It stays in the icon by the clock.",
+  "Modo jogo, horários, modo noite e atalhos ficam no fim da página.":"Game mode, schedules, night mode and shortcuts are at the bottom of the page.",
+  "Copie o pedido, cole na sua IA e escreva o visual que você quer. Ou conecte a IA e peça direto no chat.":"Copy the request, paste it into your AI and write the look you want. Or connect the AI and ask right in the chat.",
+  "Troque no menu de três pontinhos. Se a sua língua não estiver lá, configure com seu agente de IA.":"Change it in the three-dot menu. If yours isn't there, set it up with your AI agent.",
+  "Mostrar ou minimizar a barra":"Show or minimize the bar",
+  "Efeito do chip":"Chip effect","Nenhum":"None",
 };
 const trKey=s=>XT[s]!==undefined&&XT[s]!==""?XT[s]:EN[s];   // idioma extra > inglês > texto original
 function tr(s, vars){
@@ -1197,11 +1168,17 @@ function tr(s, vars){
   return r;
 }
 /* traduz o HTML fixo e tudo que aparece depois na tela */
+const trDone=new WeakMap();   // o que já foi escrito em cada lugar: sem isso, "Importar" -> "Importar" se repete para sempre
 function trNode(n){
   if(LANG==="pt"||!n) return;
-  if(n.nodeType===3){ const v=n.nodeValue, k=v.trim(), w=k&&trKey(k); if(w!==undefined && w && !k.includes("{")) n.nodeValue=v.replace(k,w); return; }
+  if(n.nodeType===3){
+    const v=n.nodeValue, k=v.trim(), w=k&&trKey(k);
+    if(trDone.get(n)!==v && w && w!==k && !k.includes("{")){ const r=v.replace(k,()=>w); trDone.set(n,r); n.nodeValue=r; }
+    return; }
   if(n.nodeType!==1||n.tagName==="SCRIPT"||n.tagName==="STYLE") return;
-  for(const a of ["title","placeholder","aria-label"]){ const v=n.getAttribute(a), w=v&&trKey(v); if(w) n.setAttribute(a,w); }
+  for(const a of ["title","placeholder","aria-label"]){
+    const v=n.getAttribute(a), w=v&&trKey(v), done=trDone.get(n)||{};
+    if(w && w!==v && done[a]!==v){ trDone.set(n,{...done,[a]:w}); n.setAttribute(a,w); } }
   n.childNodes.forEach(trNode);
 }
 if(LANG!=="pt"){
@@ -1230,7 +1207,9 @@ function closeMenu(){ $("#menu").hidden=true; }
 $("#menuBtn").onclick=e=>{ e.stopPropagation(); $("#menu").hidden=!$("#menu").hidden; };
 document.addEventListener("click",e=>{ if(!e.target.closest(".menuw")) closeMenu(); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeMenu(); $("#help").hidden=true; if(!$("#ask").hidden) $("#askNo").click(); } });
-$("#helpBtn").onclick=()=>{ renderAI(); renderPC(); $("#help").hidden=false; };
+$("#helpBtn").onclick=()=>$("#help").hidden=false;
+try{ $("#player").classList.toggle("min",localStorage.getItem("easyrgb-bar-min")==="1"); }catch{}
+$("#npc").onclick=$("#barMin").onclick=()=>{ const m=$("#player").classList.toggle("min"); try{ localStorage.setItem("easyrgb-bar-min",m?"1":"0"); }catch{} };
 $("#helpClose").onclick=()=>$("#help").hidden=true;
 $("#help").onclick=e=>{ if(e.target.id==="help") $("#help").hidden=true; };
 const snap = () => JSON.stringify({c:S.colors,m:S.mode,b:S.bri,o:S.overrides,d:[...S.disabled].sort(),l:S.links,f:S.fx,s:S.speed,w:S.dir,x:cleanPfx(),pb:S.pbri,ps:S.pspd,h:S.hw});
@@ -1294,7 +1273,7 @@ function payload(extra={}){
 /* ===================== API ===================== */
 async function api(path, body){
   let r; try{ r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined}); }
-  catch{ throw new Error("O EasyRGB está fechado. Abra o EasyRGB.bat de novo."); }
+  catch{ throw new Error("O EasyRGB está fechado. Abra o EasyRGB de novo."); }
   let j; try{ j=await r.json(); }catch{ throw new Error("O servidor do EasyRGB não respondeu."); }
   if(!r.ok||j.ok===false) throw new Error(j.error||"Erro desconhecido"); return j;
 }
@@ -1325,7 +1304,7 @@ async function commit(save){
   toast(save?"Aplicando e gravando na placa...":"Aplicando...","busy",0);
   const j=await api("/api/apply",payload({save}));
   if(anim()) await api("/api/effect",payload({on:true}));
-  S.applied=snap(); renderDirty();
+  S.applied=snap(); setOff(false); renderDirty();
   if(!failures(j)) toast(save?"Aplicado e gravado. As cores continuam depois de reiniciar.":"Aplicado","ok");
 }
 
@@ -1338,7 +1317,6 @@ function renderNow(){
   const c=S.colors.length?S.colors:["#27272a"], r=document.documentElement.style;
   r.setProperty("--g",grad(c.length>1?c:[c[0],c[0]])); r.setProperty("--g2",`linear-gradient(90deg,${[...c,c[0]].join(",")})`);
   r.setProperty("--c1",c[0]); r.setProperty("--c2",c[Math.floor(c.length/2)]||c[0]);
-  $("#npStrip").style.background=grad(c);
   const key=c.join(","), named=S.preset||Object.keys(S.palettes||{}).find(n=>(S.palettes[n]||[]).join(",").toUpperCase()===key.toUpperCase());
   $("#npName").textContent=named?tr(named):tr("Paleta personalizada");
   const fxn=v=>tr(v&&v!=="static"?FXNAME[v]:"Estático");
@@ -1353,26 +1331,17 @@ function renderPeriph(){
   $("#perCard").previousElementSibling.hidden=$("#perCard").hidden=!ps.length;
   box.innerHTML=ps.map(d=>{
     const on=!S.disabled.has(d.id), cur=S.pfx[d.id]||"";
-    const pill=(v,label,cls="")=>`<button class="pill ${cls} ${cur===v?"sel":""}" data-pe="${d.id}" data-v="${v}">${v?icon(FXICON[v]):icon("link")}${esc(tr(label))}</button>`;
-    const kb=d.type==="KEYBOARD";
+    const pill=(v,label)=>`<button class="pill ${cur===v?"sel":""}" data-pe="${d.id}" data-v="${v}">${v?icon(FXICON[v]):icon("link")}${esc(tr(label))}</button>`;
     return `<div class="per ${on?"":"off"}">
-      <div class="perh"><div class="uic">${icon(tIcon(d.type))}</div><div class="un"><b>${esc(tName(d.type))}</b><small>${esc(nick(d)||d.name)}</small></div>
+      <div class="perh"><div class="uic">${icon(tIcon(d.type))}</div><div class="un"><b>${esc(tName(d.type))}</b><small title="${esc(tr(PERSIST_TIP[d.persist||"none"]))}">${esc(nick(d)||d.name)} · ${esc(tr(PERSIST[d.persist||"none"][1]))}</small></div>
         <label class="ptog" title="${on?"Recebe a paleta":"Fica com as cores atuais"}">${tr("Paleta")}<span class="switch"><input type="checkbox" data-pt="${d.id}" ${on?"checked":""}><span></span></span></label></div>
-      <div class="pbody"><div class="pfx">
-      <div class="plab">${icon("waves")}${esc(tr("Efeito"))}</div>
-      <div class="pills">${pill("","Igual ao computador")}${PCFX.map(v=>pill(v,v==="static"?"Estático":FXNAME[v])).join("")}
-        ${kb?`<span class="plabel">${tr("Só de teclado (usam a posição de cada tecla)")}</span>${KBFX.map(v=>pill(v,FXNAME[v],"kbfx")).join("")}`:""}</div>
-      </div>
-      <div class="pset">
-        <div class="plab">${icon("sun")}${esc(tr("Ajustes deste aparelho"))}</div>
+      <div class="perow"><div class="plab">${esc(tr("Efeito"))}</div>
+        <div class="pills">${pill("","Igual ao computador")}${[...PCFX,...(d.type==="KEYBOARD"?KBFX:[])].map(v=>pill(v,v==="static"?"Estático":FXNAME[v])).join("")}</div></div>
+      <div class="perow"><div class="plab">${esc(tr("Ajustes"))}</div><div class="psets">
         <label class="prange"><span>${esc(tr("Brilho"))}</span><input type="range" min="5" max="100" step="5" value="${S.pbri[d.id]??100}" data-pbri="${d.id}"><b>${S.pbri[d.id]??100}%</b></label>
         ${fxOf(d)!=="static"?`<label class="prange"><span>${esc(tr("Velocidade"))}</span><input type="range" min="1" max="10" value="${S.pspd[d.id]??S.speed}" data-pspd="${d.id}"><b>${S.pspd[d.id]??S.speed}</b></label>`:""}
-      </div>
-      </div>
-      <div class="pkeys">
-        <div class="plab">${icon(kb?"keyboard":"bulb")}${esc(tr(kb?"Teclas e zonas":"Zonas"))}<small>${esc(tr("clique para dar uma cor"))}</small></div>
-        <div id="pdev-${d.id}"></div>
-      </div>
+      </div></div>
+      <div id="pdev-${d.id}"></div>
     </div>`;
   }).join("");
   box.querySelectorAll("[data-pe]").forEach(b=>b.onclick=()=>{ const id=+b.dataset.pe, v=b.dataset.v;
@@ -1427,7 +1396,7 @@ function renderPalette(fromText){
   document.querySelectorAll("#fxseg button").forEach(b=>b.classList.toggle("sel",b.dataset.v===(S.fx||"static")));
   $("#speedrow").classList.toggle("hide",!anim()); $("#spdv").textContent=S.speed;
   const live=[...new Set(S.devices.map(fxOf).filter(v=>v!=="static"))];
-  $("#fxpill").hidden=!anim(); if(anim()) $("#fxpilltxt").textContent=tr("{x} ligado",{x:live.map(v=>tr(FXNAME[v])).join(" + ")||tr(FXNAME[S.fx]||"Efeito")});
+  $("#fxpill").hidden=!!S.off||!anim();
   $("#bri").value=S.bri; $("#briv").textContent=S.bri+"%"; $("#spd").value=S.speed;
   $("#wdirRow").hidden=!live.includes("onda"); $("#wdir").value=S.dir;
   const FXNOTE={tela:"As luzes copiam as cores da sua tela (no teclado, cada tecla pega a parte da tela em cima dela).",
@@ -1468,7 +1437,7 @@ const nick=d=>{ const n=S.pc?.nicknames||{}; return n[d.id]||n[String(d.id)]||n[
 function hwRow(d, ids){
   const fx=d.effects||[]; if(!fx.length) return "";
   const cur=S.hw[d.id], sel=cur?.mode||"", info=fx.find(e=>e.name===sel);
-  const opts=`<option value="">Cores do EasyRGB</option><optgroup label="Efeitos do chip">`+fx.map(e=>`<option value="${esc(e.name)}" ${e.name===sel?"selected":""}>${esc(fxName(e.name))}</option>`).join("")+`</optgroup>`;
+  const opts=`<option value="">Cores do EasyRGB</option><optgroup label="${esc(tr("Efeitos do chip"))}">`+fx.map(e=>`<option value="${esc(e.name)}" ${e.name===sel?"selected":""}>${esc(fxName(e.name))}</option>`).join("")+`</optgroup>`;
   return `<div class="hwrow"><span data-ii="cpuchip"></span><select class="fxsel" data-hw="${ids.join(",")}" title="Efeito gravado no próprio chip: roda mesmo com o EasyRGB fechado">${opts}</select></div>
     ${info?.speed?`<div class="hwspdrow"><span>Velocidade</span><input type="range" data-hwspd="${ids.join(",")}" min="0" max="100" value="${cur.speed??50}"></div>`:""}
     ${info?`<div class="hwnote">${tr(info.colors==="none"?"Este efeito usa as cores próprias do chip.":"Efeito do chip usando as cores da sua paleta.")} ${tr("Funciona mesmo com o app fechado.")}</div>`:""}`;
@@ -1476,20 +1445,35 @@ function hwRow(d, ids){
 const KEYGROUPS=[["wasd","WASD",/^Key: [WASD]$/],["arrows","Setas",/Arrow$/],["nums","Números",/^Key: [0-9]$/],
   ["fkeys","F1–F12",/^Key: F([1-9]|1[0-2])$/],["esc","Esc",/^Key: Escape$/],["space","Espaço",/^Key: Space$/],
   ["logo","Logo",/^Logo$/],["ind","Indicadores",/Indicator$|^Game Mode$|^Lighting$/]];
-function keysHTML(d, ids, p){
+function keyChips(d, ids, p){
   if(!d.led_names) return "";
   const cols=p[d.id]||[];
-  const chips=KEYGROUPS.map(([g,label,re])=>{
+  return KEYGROUPS.map(([g,label,re])=>{
     const leds=d.led_names.map((n,i)=>re.test(n)?i:-1).filter(i=>i>=0); if(!leds.length) return "";
     const manual=leds.some(i=>(S.overrides[d.id]||{})["L"+i]), cur=cols[leds[0]]||"#FFFFFF";
     return `<button class="kchip ${manual?"on":""}" data-kids="${ids.join(",")}" data-leds="${leds.join(",")}" data-cur="${cur}" title="${tr("Escolher a cor destas teclas")}">
-      <span class="chip" style="background:${manual?cur:"transparent"}"></span>${esc(tr(label))}</button>`;
+      <span class="chip" style="background:${cur}"></span>${esc(tr(label))}</button>`;
   }).join("");
+}
+function keysHTML(d, ids, p){
+  const chips=keyChips(d,ids,p);
   return chips?`<div class="keysec"><div class="kh">${icon("keyboard")}${tr("Teclas em destaque")}</div><div class="kgroups">${chips}</div></div>`:"";
 }
 function unitBody(d, ids, p, rows){
   const hwOn=S.hw[d.id], info=(d.effects||[]).find(e=>e.name===hwOn?.mode), noColor=info&&info.colors==="none";
   return `${hwRow(d,ids)}<div class="${noColor?"muted-leds":""}">${ledsHTML(rows)}</div>${noColor?"":`<div class="zones">${zonesHTML(d,ids,zoneCols(p,d))}</div>${keysHTML(d,ids,p)}`}`;
+}
+
+/* linhas do cartão de um periférico: cores (zonas e grupos de teclas juntos) e efeito do próprio chip */
+function periphRows(d, p){
+  const ids=[d.id], fx=d.effects||[], cur=S.hw[d.id], info=fx.find(e=>e.name===cur?.mode), noColor=info?.colors==="none";
+  const opt=(v,l)=>`<option value="${esc(v)}" ${v===(info?.name||"")?"selected":""}>${esc(l)}</option>`;
+  return (noColor?"":`<div class="perow"><div class="plab">${esc(tr(d.type==="KEYBOARD"?"Teclas e zonas":"Zonas"))}<small>${esc(tr("clique para dar uma cor"))}</small></div>
+      <div>${ledsHTML([p[d.id]||[]])}<div class="kgroups">${zonesHTML(d,ids,zoneCols(p,d))}${keyChips(d,ids,p)}</div></div></div>`)
+    +(fx.length?`<div class="perow"><div class="plab">${esc(tr("Efeito do chip"))}</div><div class="pchip">
+      <select class="fxsel" data-hw="${d.id}" aria-label="${esc(tr("Efeito do chip"))}">${opt("",tr("Nenhum"))}${fx.map(e=>opt(e.name,fxName(e.name))).join("")}</select>
+      ${info?.speed?`<label class="prange"><span>${esc(tr("Velocidade"))}</span><input type="range" data-hwspd="${d.id}" min="0" max="100" value="${cur.speed??50}"></label>`:""}
+      <span>${esc(tr(noColor?"Este efeito usa as cores próprias do chip.":"Funciona mesmo com o app fechado."))}</span></div></div>`:"");
 }
 
 /* "Ajuste fino" aberto ou fechado fica lembrado (não fecha sozinho quando a tela atualiza) */
@@ -1500,7 +1484,7 @@ function bindFine(root){
 }
 function renderDevices(){
   const box=$("#devsPc");
-  renderPC(); bindFine(document);
+  bindFine(document);
   if(!S.connected){ box.innerHTML=`<div class="empty unit">${icon("plug")}<div>O OpenRGB não está conectado.</div><button class="btn primary" id="cbtn">Conectar</button></div>`; $("#cbtn").onclick=e=>connect(e.currentTarget); return; }
   if(!S.devices.length){ box.innerHTML=`<div class="empty unit">${icon("alert")}<div>Conectado, mas nenhum dispositivo RGB foi encontrado. Peça para o seu agente de IA rodar o diagnóstico.</div></div>`; return; }
   const p=plan(), html=[];
@@ -1535,7 +1519,7 @@ function renderDevices(){
   box.innerHTML=html.join("")||`<p class="thint">${esc(tr("Nenhuma peça do computador com RGB encontrada."))}</p>`;
   // periféricos: zonas, teclas e efeitos do chip dentro do bloco de cada um
   S.devices.filter(isPeriph).forEach(d=>{ const el=document.getElementById("pdev-"+d.id);
-    if(el) el.innerHTML=`<div class="body">${unitBody(d,[d.id],p,[p[d.id]||[]])}</div>${persistHTML([d])}`; });
+    if(el) el.innerHTML=periphRows(d,p); });
   wireDevices(box); S.devices.filter(isPeriph).forEach(d=>{ const el=document.getElementById("pdev-"+d.id); if(el) wireDevices(el); });
   renderConflicts();
 }
@@ -1569,14 +1553,6 @@ function persistHTML(ds){
   const k=ds.map(d=>d.persist||"none").sort((a,b)=>["none","vendor","manual","auto"].indexOf(a)-["none","vendor","manual","auto"].indexOf(b))[0];
   const [ic,txt]=PERSIST[k]; return `<div class="persist ${k}" title="${esc(tr(PERSIST_TIP[k]))}">${icon(ic)}${tr(txt)}</div>`;
 }
-function renderPC(){
-  const el=$("#pcinfo"), pc=S.pc;
-  if(!pc){ el.innerHTML=`<span class="pcchip dim">${icon("scan")}${tr("Este PC ainda não foi configurado")}</span>`; return; }
-  const when=(pc.configured||"").slice(5,10).split("-").reverse().join("/");
-  const byApp=!pc.agent||pc.agent==="EasyRGB";   // o assistente do próprio app grava agent "EasyRGB"
-  el.innerHTML=`<span class="pcchip ${byApp?"":"ai"}" title="${esc(pc.summary||"")}">${icon(byApp?"check":"sparkles")}${byApp?tr("Configurado pelo assistente"):tr("Configurado por IA")+" · "+esc(pc.agent)}${when?" · "+when:""}</span>`;
-}
-
 function renderDirty(){ $("#dirty").classList.toggle("show", S.applied!==null && snap()!==S.applied); }
 
 function renderPresets(){
@@ -1606,13 +1582,36 @@ function renderPresets(){
 
 const MODE={gradiente:"Gradiente",alternado:"Alternado",zona:"Por zona"};
 const FXNAME={fluir:"Fluir",respirar:"Respirar",ciclo:"Ciclo de cores",arcoiris:"Arco-íris",musica:"Música",onda:"Onda de cores",estrelas:"Estrelas",tela:"Cor da tela",teclas:"Reação às teclas"};
-/* o mesmo prompt fica no COMECE-AQUI.txt e no README */
-const SETUP_PROMPT = LANG==="pt" ? `Configure o EasyRGB no meu PC seguindo o AGENTS.md desta pasta. Faça tudo sozinho e rápido (eu aceito o pedido de administrador do Windows). Só me pergunte o estilo de cores que eu curto. No fim, abra o app e me diga em poucas linhas o que ficou. O efeito eu escolho depois, no app.`
-: `Set up EasyRGB on my PC following the AGENTS.md file in this folder. Do everything yourself, quickly (I'll accept the Windows administrator prompt). Only ask me which color style I like. When done, open the app and tell me in a few lines what you set up. I'll pick the effect later in the app. Answer in my language (if unsure, use my Windows language).`;
+/* pedido de cores: diz onde o EasyRGB está e como a IA se conecta a ele (o de instalar fica no START-HERE.txt e no README) */
+function colorPrompt(){
+  const dir=S.folder||"EasyRGB";
+  return LANG==="pt" ? `Mude as cores RGB do meu PC pelo EasyRGB, que já está instalado e aberto neste computador.
+Pasta do EasyRGB: ${dir}
+
+1. Conecte primeiro. Se você tem as ferramentas easyrgb_*, chame easyrgb_status. Se não tem, mas roda comandos neste PC, leia a seção "Connect to EasyRGB" do AGENTS.md dessa pasta e rode o comando listar. Se der erro, resolva antes de seguir.
+2. Crie o visual com cores vivas e aplique no PC inteiro (easyrgb_apply_look ou o comando ia).
+3. Confira a resposta e me diga em poucas linhas o que mudou. Só diga que aplicou se o EasyRGB confirmou.
+
+Se você não tem acesso a este PC (um chat no navegador, por exemplo), avise logo e me mande de 2 a 5 cores em uma linha, como #FF2E88, #9B3DFF, para eu colar no campo da paleta do EasyRGB.
+
+O visual que eu quero (se estiver vazio, me pergunte): `
+: `Change my PC's RGB colors with EasyRGB, which is already installed and open on this computer.
+EasyRGB folder: ${dir}
+
+1. Connect first. If you have the easyrgb_* tools, call easyrgb_status. If you don't, but you can run commands on this PC, read the "Connect to EasyRGB" section of AGENTS.md in that folder and run the listar command. If it fails, fix that before going on.
+2. Create the look with vivid colors and apply it to the whole PC (easyrgb_apply_look or the ia command).
+3. Check the reply and tell me in a few lines what changed. Only say it was applied if EasyRGB confirmed it.
+
+If you can't reach this PC (a chat in the browser, for example), say so right away and send me 2 to 5 colors on one line, like #FF2E88, #9B3DFF, so I can paste them into EasyRGB's palette field.
+
+Answer in my language${LANG_CODE==="en"?"":` (${langName(LANG_CODE)})`}.
+The look I want (if empty, ask me): `;
+}
 async function copyPromptQuick(){
-  try{ await navigator.clipboard.writeText(SETUP_PROMPT); }
-  catch{ const ta=document.createElement("textarea"); ta.value=SETUP_PROMPT; ta.style.cssText="position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
-  toast(tr("Copiado! Cole no seu agente de IA."),"ai",3500);
+  const txt=colorPrompt();
+  try{ await navigator.clipboard.writeText(txt); }
+  catch{ const ta=document.createElement("textarea"); ta.value=txt; ta.style.cssText="position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  toast(tr("Copiado! Cole na sua IA e escreva o visual que você quer."),"ai",5000);
 }
 $("#aiCopy").onclick=copyPromptQuick;
 $("#helpAi").onclick=copyPromptQuick;
@@ -1629,7 +1628,7 @@ $("#langAi").onclick=async()=>{
   catch{ const ta=document.createElement("textarea"); ta.value=txt; ta.style.cssText="position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
   toast(tr("Copiado! Cole no seu agente de IA."),"ai",3500);
 };
-if(XT_NAME) $("#langInfo").textContent=`${XT_NAME}: ${Object.keys(XT).length} / ${Object.keys(EN).length}`;
+if(XT_NAME && Object.keys(XT).length<Object.keys(EN).length) $("#langInfo").textContent=`${XT_NAME}: ${Object.keys(XT).length} / ${Object.keys(EN).length}`;
 /* ---- conectar a uma IA (MCP): as mais usadas com um clique, "Outra IA" para copiar ---- */
 const AI_HINTS={"claude-desktop":"Reinicie o Claude Desktop e peça as cores pelo chat.",
   "claude-code":"Abra uma nova sessão do Claude Code e peça as cores.",
@@ -1645,7 +1644,7 @@ function renderAiApps(apps){
   const shown=AI_ALL?sorted:sorted.filter(a=>a.found||a.connected), hidden=sorted.length-shown.length;
   const row=a=>`<div class="aiapp${a.found||a.connected?"":" dim"}"><span><b>${esc(a.name)}</b>
       <small class="${a.connected?"ok":""}">${esc(tr(a.connected?"Conectado":a.found?"Encontrado neste PC":"Não encontrado"))}</small></span>
-      <button class="btn sm${a.connected?"":" ai"}" data-aiapp="${a.key}">${icon(a.connected?"check":"plug")}${esc(tr(a.connected?"Conectar de novo":"Conectar"))}</button></div>`;
+      <button class="btn sm" data-aiapp="${a.key}">${icon(a.connected?"check":"plug")}${esc(tr(a.connected?"Conectar de novo":"Conectar"))}</button></div>`;
   $("#aiList").innerHTML=(shown.length?shown.map(row).join(""):`<p class="aisub">${esc(tr("Nenhuma IA conhecida encontrada neste PC."))}</p>`)
     +(hidden?`<button class="btn ghost sm" id="aiOthers">${esc(tr("Mostrar outras ({n})",{n:hidden}))}</button>`:"");
   $("#aiList").querySelectorAll("[data-aiapp]").forEach(b=>b.onclick=()=>run(b,async()=>{
@@ -1664,21 +1663,6 @@ $("#aiManualCopy").onclick=async()=>{
   catch{ const ta=document.createElement("textarea"); ta.value=txt; ta.style.cssText="position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
   toast(tr("Copiado! Cole na configuração de MCP da sua IA."),"ai",3500);
 };
-function renderAI(){
-  const box=$("#ai"), a=S.claude.active;
-  if(!a){ box.innerHTML=""; return; }
-  box.innerHTML=`<div class="airow"><span class="mini" style="background:${grad(a.colors||[])}"></span>
-    <div class="un"><b>${esc(a.name||tr("Perfil da IA"))}</b><small>${esc(tr("último visual feito pela IA"))} · ${esc((a.created||"").slice(11,16))}</small></div>
-    <span class="sp"></span><button class="btn sm" id="aiRe">${icon("refresh")}${tr("Reaplicar")}</button>
-    <button class="btn sm ghost" id="aiSave" title="${esc(tr("Salvar como preset"))}">${icon("bookmark")}</button></div>`;
-  $("#aiRe").onclick=e=>run(e.currentTarget,()=>useAI(a));
-  $("#aiSave").onclick=e=>run(e.currentTarget,async()=>{ S.palettes=(await api("/api/preset",{name:"IA · "+(a.name||"perfil"),colors:a.colors})).palettes; renderPresets(); toast("Salvo nos presets"); });
-}
-async function useAI(p){
-  toast("Aplicando perfil da IA...","busy",0);
-  const j=await api("/api/claude",p); S.claude=await api("/api/claude"); S.claudeSeen=S.claude.active?.created||"";
-  await loadState(true); if(!failures(j)) toast(tr("{x} aplicado",{x:p.name||tr("Perfil da IA")}),"ai");
-}
 
 /* ===================== seletor de cor ===================== */
 const QUICK=["#FF0000","#FF4D00","#FF9500","#FFD000","#A8FF00","#00FF3C","#00FFB3","#00E5FF","#0095FF","#2B4BFF","#6A00FF","#B000FF","#FF00D4","#FF2E88","#FFB070","#FFFFFF"];
@@ -1694,6 +1678,7 @@ function drawPicker(skipHex){
 }
 function setPicked(hex){
   if(!picking) return;
+  if(picking.kind==="pal" && picking.i>=S.colors.length) return closePicker();   // a paleta mudou com o seletor aberto
   if(picking.kind==="pal"){ S.colors[picking.i]=hex; S.preset=null; }
   else if(picking.kind==="keys") picking.ids.forEach(id=>{ const o=(S.overrides[id] ||= {}); picking.leds.forEach(i=>o["L"+i]=hex); });
   else picking.ids.forEach(id=>{ (S.overrides[id] ||= {})[picking.zi]=hex; });
@@ -1704,7 +1689,7 @@ function openPicker(anchor, hex, ctx){
   const foot=$("#pfoot"); foot.innerHTML="";
   if(ctx.kind==="pal" && S.colors.length>1){
     foot.innerHTML=`<button class="btn sm ghost" id="pRemove">${icon("trash")}Remover cor</button>`;
-    $("#pRemove").onclick=()=>{ S.colors.splice(ctx.i,1); S.preset=null; closePicker(); changed(); };
+    $("#pRemove").onclick=()=>{ if(S.colors.length>1) S.colors.splice(ctx.i,1); S.preset=null; closePicker(); changed(); };
   }
   if(ctx.kind==="keys"){
     const manual=ctx.ids.some(id=>ctx.leds.some(i=>(S.overrides[id]||{})["L"+i]));
@@ -1750,7 +1735,12 @@ $("#apply").onclick=e=>run(e.currentTarget,()=>commit(false));
 $("#applySave").onclick=e=>run(e.currentTarget,()=>commit(true));
 $("#burn").onclick=e=>run(e.currentTarget,()=>{ closeMenu(); return commit(true); });
 $("#discard").onclick=()=>{ if(!S.applied) return; closePicker(); restore(S.applied); S.preset=null; render(); preview(); toast("Alterações descartadas"); };
-$("#off").onclick=e=>run(e.currentTarget,async()=>{ closeMenu(); await api("/api/off",{}); S.fx="static"; S.pfx={}; render(); toast("Luzes apagadas. Clique em qualquer cor para acender de novo."); });
+$("#off").onclick=e=>run(e.currentTarget,async()=>{ closeMenu(); await api("/api/quick",{action:"toggle"}); await loadState(!S.applied||snap()===S.applied); toast(S.off?"Luzes apagadas":"Luzes acesas"); });
+function setOff(v){   // apagado: o menu oferece acender, e a barra não diz que as cores estão no PC
+  S.off=!!v; $("#off").innerHTML=icon("power")+tr(S.off?"Acender as luzes":"Apagar as luzes");
+  $(".okstate").innerHTML=S.off?icon("power")+tr("Luzes apagadas"):icon("check")+tr("Aplicado no PC");
+  $(".okstate").classList.toggle("off",S.off); $("#fxpill").hidden=S.off||!anim();
+}
 $("#fxpill").onclick=e=>run(e.currentTarget,async()=>{ S.fx="static"; S.pfx={}; await api("/api/effect",{on:false}); await commit(false); render();
   toast("Efeito parado. As cores ficaram fixas e salvas assim."); });
 $("#reconnect").onclick=e=>{ closeMenu(); connect(e.currentTarget); };
@@ -1933,14 +1923,19 @@ $("#importCode").onkeydown=e=>{ if(e.key==="Enter") run(null,importCode); };
 async function loadState(useLast){
   const s=await api("/api/state");
   if(s.version) document.querySelectorAll(".appver").forEach(e=>e.textContent="v"+s.version);
+  if(s.langs && document.activeElement!==$("#langSel")){
+    $("#langSel").innerHTML=[["",tr("Automático")],...Object.entries(s.langs)].map(([c,n])=>`<option value="${esc(c)}">${esc(n)}</option>`).join("");
+    $("#langSel").value=$("#langSel").dataset.cur=s.lang||"";
+  }
   S.connected=s.connected; S.devices=s.devices||[]; S.palettes=s.palettes||{}; S.userPresets=s.user_presets||[]; S.conflicts=s.conflicts||[];
   $("#status").classList.toggle("on",s.connected);
   $("#stxt").textContent=s.connected?plural(S.devices.length,"dispositivo","dispositivos"):tr("Desconectado");
   $("#status").title=s.connected?tr("Conectado ao OpenRGB"):tr("Desconectado");
   if(s.error) toast(s.error,"err",5000);
+  setOff(s.off);
   if(s.claude){ S.claude=s.claude; if(S.claudeSeen===null) S.claudeSeen=s.claude.active?.created||""; }
   S.pc=s.pc||null; if(S.pcSeen===null) S.pcSeen=S.pc?.configured||""; S.folder=s.folder||"";
-  const liveFx = s.effect ? (s.effect_kind||"fluir") : "static";
+  const liveFx = s.effect ? (s.effect_kind||"fluir") : s.off ? (s.last?.ui?.effect||"static") : "static";   // apagado: guarda o efeito salvo
   if(useLast){
     const L=s.last||{};
     if(L.palette?.length) S.colors=L.palette;
@@ -1953,7 +1948,7 @@ async function loadState(useLast){
     S.hw={}; Object.entries(L.hw||{}).forEach(([k,v])=>S.hw[+k]=v);
     S.speed=ui.speed||3; S.dir=ui.dir||"direita"; S.fx=liveFx;
     // efeito de cada periférico: os parados valem sempre; os animados só se o efeito estiver rodando
-    S.pfx=Object.fromEntries(Object.entries(ui.pfx||{}).filter(([,v])=>s.effect||v==="static"));
+    S.pfx=Object.fromEntries(Object.entries(ui.pfx||{}).filter(([,v])=>s.effect||s.off||v==="static"));
     S.pbri={...(ui.pbri||{})}; S.pspd={...(ui.pspd||{})};
     if(s.effect){
       if(Array.isArray(ui.fxdevs)){   // formato antigo: "só estes animam"
@@ -1963,8 +1958,8 @@ async function loadState(useLast){
     }
     S.preset=null;
     S.applied=snap();
-  }else{ S.fx=liveFx; if(!s.effect) S.pfx=Object.fromEntries(Object.entries(S.pfx).filter(([,v])=>v==="static")); }
-  renderPresets(); renderAI(); render(); maybeWizard();
+  }else if(!s.off){ S.fx=liveFx; if(!s.effect) S.pfx=Object.fromEntries(Object.entries(S.pfx).filter(([,v])=>v==="static")); }
+  renderPresets(); render(); maybeWizard();
 }
 
 /* ===================== confirmação, backup e desfazer ===================== */
@@ -1997,6 +1992,11 @@ $("#importFile").onchange=async e=>{
     ok:"Importar"});
   if(!ok) return;
   run(null,async()=>{ const j=await api("/api/restore",data); await loadState(true); await loadAuto(); toast(tr("Configurações importadas ({n} partes)",{n:j.restored.length})); });
+};
+$("#langSel").onchange=e=>{
+  const sel=e.target;
+  if($("#dirty").classList.contains("show")){ sel.value=sel.dataset.cur; toast(tr("Aplique ou descarte as alterações antes de trocar o idioma."),"err"); return; }
+  run(null,async()=>{ await api("/api/lang",{lang:sel.value}); location.replace(location.pathname); });
 };
 $("#undoBtn").onclick=async()=>{
   closeMenu();
@@ -2102,6 +2102,7 @@ setInterval(async()=>{
       S.claudeSeen=created; S.claude=c; closePicker(); await loadState(true);
       toast(tr("IA aplicou: {x}",{x:c.active.name||tr("Perfil da IA")}),"ai",4500);
     }
+    if(!!c.off!==!!S.off) setOff(c.off);
     if(S.revSeen===undefined) S.revSeen=c.state_rev;
     else if(c.state_rev!==S.revSeen){ S.revSeen=c.state_rev; if(!S.applied||snap()===S.applied) await loadState(true); }
     if(S.pcSeen!==null && c.pc_configured && c.pc_configured!==S.pcSeen){
@@ -2112,7 +2113,7 @@ setInterval(async()=>{
   }catch{}
 },3000);
 
-render(); renderAI();
+render();
 loadState(true).then(loadAuto).catch(e=>toast(e.message,"err",6000));
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) loadState(!S.applied||snap()===S.applied).catch(()=>{}); });
 setInterval(()=>!document.hidden&&api("/api/auto").then(j=>{ if(j.status!==A.status || j.autostart!==A.autostart){ A.status=j.status; A.autostart=j.autostart; renderAuto(); } }).catch(()=>{}),5000);

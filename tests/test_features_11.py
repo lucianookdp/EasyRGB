@@ -317,7 +317,7 @@ class TestLanguages(unittest.TestCase):
         self.assertEqual(src["Desconectado"], "Disconnected")
 
     def test_template_check_and_keep_existing(self):
-        f, todo, total = rc.lang_template("es")
+        f, todo, total = rc.lang_template("eo")
         self.assertEqual(todo, total)
         d = json.loads(f.read_text(encoding="utf-8"))
         d["name"] = "Español"
@@ -325,15 +325,39 @@ class TestLanguages(unittest.TestCase):
         k = next(k for k in d["strings"] if "{n}" in k)
         d["strings"][k] = "sin marcador"
         f.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
-        rep = rc.lang_check("es")
+        rep = rc.lang_check("eo")
         self.assertEqual(rep["missing"], 0)
         self.assertIn(k, rep["broken_placeholders"])
-        _, todo2, _ = rc.lang_template("es")   # rodar de novo mantém o que já foi traduzido
+        _, todo2, _ = rc.lang_template("eo")   # rodar de novo mantém o que já foi traduzido
         self.assertEqual(todo2, 0)
 
     def test_bad_code(self):
         with self.assertRaises(ValueError):
             rc.lang_template("../x")
+
+    def test_choose_language(self):
+        d = self.tmp / "lang"
+        d.mkdir()
+        (d / "eo.json").write_text('{"name": "Esperanto", "strings": {}}', encoding="utf-8")
+        self.assertEqual(rc.ui_langs(), {"en": "English", "pt": "Português", "eo": "Esperanto",
+                                         "es": "Español", "fr": "Français", "zh": "简体中文"})
+        self.assertEqual(rc.ui_lang(), "")                 # sem escolha: segue o Windows
+        rc.set_ui_lang("pt")
+        self.assertTrue(rc._pt())
+        rc.set_ui_lang("eo")
+        self.assertEqual((rc.ui_lang(), rc._pt()), ("eo", False))
+        with self.assertRaises(ValueError):
+            rc.set_ui_lang('x"><script>')
+        (d / "eo.json").unlink()
+        self.assertEqual(rc.ui_lang(), "")                 # a tradução sumiu: volta para automático
+        for bad in ('{"lang": 5}', '{"lang": "\\"><b>"}', "[]", "{"):
+            (self.tmp / "settings.json").write_text(bad, encoding="utf-8")
+            self.assertEqual(rc.ui_lang(), "")
+
+    def test_bundled_translations_are_complete(self):
+        for code in ("es", "fr", "zh"):
+            rep = rc.lang_check(code)
+            self.assertEqual((code, rep["missing"], rep["broken_placeholders"]), (code, 0, []))
 
     def test_page_loads_extra_language(self):
         html = (APP / "index.html").read_text(encoding="utf-8")

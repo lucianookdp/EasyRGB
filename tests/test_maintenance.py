@@ -37,7 +37,7 @@ class TestBackup(Base):
     def test_roundtrip(self):
         self.write("pc.json", {"agent": "x"})
         self.write("last_state.json", {"colors": ["#ff0000"]})
-        self.write("my_presets.json", [{"name": "A"}])
+        self.write("my_presets.json", {"A": ["#ff0000"]})
         b = rc.make_backup()
         self.assertEqual(b["easyrgb_backup"], 1)
         self.assertEqual(b["version"], rc.VERSION)
@@ -83,6 +83,15 @@ class TestDiagnostics(Base):
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("rgb_controller.py diagnostico", agents)
         self.assertIn("restaurar", agents)
+
+    def test_color_request_matches_agents_md(self):   # o pedido do botão aponta para esta seção e estes comandos
+        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("## Connect to EasyRGB", agents)
+        prompt = HTML[HTML.index("function colorPrompt"):HTML.index("async function copyPromptQuick")]
+        self.assertEqual(prompt.count("Connect to EasyRGB"), 2)   # pt e en
+        for tool in ("easyrgb_status", "easyrgb_apply_look"):
+            self.assertEqual(prompt.count(tool), 2)
+            self.assertIn(tool, agents)
 
 
 class TestUndo(Base):
