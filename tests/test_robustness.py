@@ -618,7 +618,7 @@ class TestErrorMessages(TestApiFuzz):
         with mock.patch.object(rc, "client", side_effect=ConnectionRefusedError()):
             code, data = self.raw("/api/apply", json.dumps({"colors": ["#FF0000"]}).encode())
         self.assertEqual(code, 503)
-        self.assertIn("Reconectar", json.loads(data)["error"])
+        self.assertIn("Procurar dispositivos de novo", json.loads(data)["error"])
 
 
 class TestUpdateSafety(Isolated):

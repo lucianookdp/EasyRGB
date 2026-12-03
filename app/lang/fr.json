@@ -388,7 +388,7 @@
   "Nenhum": "Aucun",
   "Paleta vazia: escolha pelo menos uma cor.": "Palette vide : choisissez au moins une couleur.",
   "Não consegui acessar a internet. Confira a conexão e tente de novo.": "Impossible d'accéder à Internet. Vérifiez la connexion et réessayez.",
-  "Não consegui falar com o OpenRGB. Clique em Reconectar (ícone de setas no topo) e tente de novo.": "Impossible de joindre OpenRGB. Ouvrez le menu ⋯, relancez la recherche d'appareils et réessayez.",
+  "Não consegui falar com o OpenRGB. Abra o menu ⋯, clique em Procurar dispositivos de novo e tente outra vez.": "Impossible de joindre OpenRGB. Ouvrez le menu ⋯, relancez la recherche d'appareils et réessayez.",
   "Algo deu errado aqui dentro. O detalhe foi salvo em app/easyrgb.log.": "Un problème est survenu dans EasyRGB. Le détail est enregistré dans app/easyrgb.log.",
   "Escolha um estilo": "Choisissez un style",
   "Você já está na versão mais nova.": "Vous avez déjà la dernière version.",

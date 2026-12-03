@@ -839,7 +839,7 @@ def friendly_error(exc):
     if type(exc).__module__ == "urllib.error":
         return 503, "Não consegui acessar a internet. Confira a conexão e tente de novo."
     if isinstance(exc, (ConnectionError, TimeoutError, OSError)):
-        return 503, "Não consegui falar com o OpenRGB. Clique em Reconectar (ícone de setas no topo) e tente de novo."
+        return 503, "Não consegui falar com o OpenRGB. Abra o menu ⋯, clique em Procurar dispositivos de novo e tente outra vez."
     return 500, "Algo deu errado aqui dentro. O detalhe foi salvo em app/easyrgb.log."
 
 

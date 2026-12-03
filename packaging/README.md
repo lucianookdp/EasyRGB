@@ -1,6 +1,16 @@
-# Packaging: winget and code signing
+# Releasing, winget and code signing
 
-Notes for the maintainer. Nothing here runs by itself.
+Notes for the maintainer.
+
+## Release
+
+1. Set the version in `app/rgb_controller.py` (`VERSION`) and `app/mcp_server.py`, and rewrite `release-notes.md`
+   (tests check both).
+2. `git push origin main` and wait for **Test and build** to pass. If it fails, fix it before going on.
+3. `git tag vX.Y.Z` and `git push origin vX.Y.Z`. The workflow builds, then publishes the release with
+   `release-notes.md`. Don't push the same tag again: it would replace the published files.
+4. Check the release page: `EasyRGB-Setup.exe`, `EasyRGB-windows.zip` and the notes. Install it once.
+5. Send the new version to winget (below).
 
 ## winget (`winget install lucianookdp.EasyRGB`)
 

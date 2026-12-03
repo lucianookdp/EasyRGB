@@ -149,6 +149,8 @@ class TestPackaging(unittest.TestCase):
         self.assertIn("InstallerType: inno", inst)
         self.assertIn("Scope: user", inst)
         self.assertEqual(wm.version_from_code(), rc.VERSION)
+        # o GitHub publica estas notas junto do release: não podem ser as da versão passada
+        self.assertIn(f"EasyRGB {rc.VERSION} ", (ROOT / "packaging" / "release-notes.md").read_text(encoding="utf-8"))
         self.assertIn(f'"version": "{rc.VERSION}"', (ROOT / "app" / "mcp_server.py").read_text(encoding="utf-8"))
 
     def test_hardware_issue_form(self):
