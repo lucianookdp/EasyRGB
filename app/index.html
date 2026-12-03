@@ -37,7 +37,6 @@
   .brand{display:flex;align-items:center;gap:9px;font-size:15px}
   .brand img{width:28px;height:28px}
   .brand b{font-weight:700;letter-spacing:-.02em}
-  .ver{font-size:10.5px;font-weight:600;color:var(--dim);border:1px solid var(--border2);border-radius:6px;padding:0 6px}
   .status{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);padding:0 2px 0 8px}
   .dot{width:7px;height:7px;border-radius:50%;background:var(--err)}
   .status.on .dot{background:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 15%,transparent)}
@@ -393,12 +392,13 @@
   .npt small{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .okstate{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ok-text)}
   .okstate .i{width:14px;height:14px}
-  .player:has(.dirty.show) .okstate{display:none}
+  .pver{font-size:12px;color:var(--muted)}
+  .player:has(.dirty.show) :is(.okstate,.pver){display:none}
   .dirty{display:none;align-items:center;gap:8px}
   .dirty.show{display:flex}
   .dirty .msg{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--muted);margin-right:6px}
   .dirty .msg b{color:var(--text);font-weight:500}
-  @media(max-width:760px){.dirty .msg,.okstate,#applySave{display:none!important}}
+  @media(max-width:760px){.dirty .msg,.okstate,.pver,#applySave{display:none!important}}
   .pulse{width:8px;height:8px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 18%,transparent);flex:none}
 
   /* ---------- seletor de cor ---------- */
@@ -415,6 +415,7 @@
   .menu button .i{width:16px;height:16px;color:var(--muted)}
   .menu #off{color:var(--warn-text)}
   .menu .msep{height:1px;margin:5px 4px;background:var(--border2)}
+  .menu .mver{padding:5px 10px;font-size:12px;color:var(--muted)}
   .menu .danger{color:#fca5a5}
   .menu .danger .i{color:#fca5a5}
   .askbox{width:min(480px,100%)}
@@ -585,13 +586,13 @@
     #toast{left:12px;right:12px;top:64px;max-width:none}
     .srow{font-size:12.5px}
   }
-  @media(max-width:420px){ .brand .ver,.fxpill,.okstate{display:none!important} .swatch{width:40px;height:40px} }
+  @media(max-width:420px){ .fxpill,.okstate{display:none!important} .swatch{width:40px;height:40px} }
 </style>
 </head>
 <body>
 
 <header class="top"><div class="in">
-  <div class="brand"><img src="/icon.png" alt="" width="28" height="28"><b>EasyRGB</b><span class="ver">v1</span></div>
+  <div class="brand"><img src="/icon.png" alt="" width="28" height="28"><b>EasyRGB</b></div>
   <div class="sp"></div>
   <button class="updpill" id="updPill" hidden title="Instala a versão nova e abre o EasyRGB de novo"><span data-i="download"></span><span id="updTxt">Atualizar</span></button>
   <div class="status" id="status" title="Desconectado"><span class="dot"></span><span id="stxt">Desconectado</span></div>
@@ -609,6 +610,8 @@
       <div class="msep"></div>
       <button id="undoBtn" class="danger"><span data-i="reset"></span>Desfazer tudo...</button>
       <input type="file" id="importFile" accept=".json,application/json" hidden>
+      <div class="msep"></div>
+      <div class="mver">EasyRGB <span class="appver"></span></div>
     </div>
   </div>
 </div></header>
@@ -761,6 +764,7 @@
   <button class="fxpill" id="fxpill" hidden title="As cores estão mudando sozinhas por causa deste efeito. Clique para parar."><span data-i="waves"></span><span id="fxpilltxt">Efeito ativo</span><span class="stopx">Parar</span></button>
   <div class="sp"></div>
   <span class="okstate"><span data-i="check"></span>Aplicado no PC</span>
+  <span class="pver appver"></span>
   <div class="dirty" id="dirty">
   <div class="msg"><span class="pulse"></span><span><b>Pré-visualizando no PC.</b> As alterações ainda não foram aplicadas.</span></div>
   <button class="btn ghost" id="discard">Descartar</button>
@@ -836,7 +840,7 @@
     </div>
     <div class="hfoot"><div id="pcinfo"></div><span class="sp"></span>
       <a class="hlink" href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener" title="Código, novidades e ajuda no GitHub"><span data-i="github"></span>GitHub</a>
-      <span class="dim" id="helpVer"></span>
+      <span class="dim">EasyRGB <span class="appver"></span></span>
       <div class="hcredit"><a href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener">EasyRGB, criado por lucianookdp</a><span>© 2026</span><a href="https://github.com/lucianookdp/EasyRGB/blob/main/LICENSE" target="_blank" rel="noopener">Software livre (GPL-3.0), sem garantia</a></div></div>
   </div>
 </div>
@@ -1226,7 +1230,7 @@ function closeMenu(){ $("#menu").hidden=true; }
 $("#menuBtn").onclick=e=>{ e.stopPropagation(); $("#menu").hidden=!$("#menu").hidden; };
 document.addEventListener("click",e=>{ if(!e.target.closest(".menuw")) closeMenu(); });
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeMenu(); $("#help").hidden=true; if(!$("#ask").hidden) $("#askNo").click(); } });
-$("#helpBtn").onclick=()=>{ renderAI(); renderPC(); $("#helpVer").textContent="EasyRGB "+($(".ver").textContent||""); $("#help").hidden=false; };
+$("#helpBtn").onclick=()=>{ renderAI(); renderPC(); $("#help").hidden=false; };
 $("#helpClose").onclick=()=>$("#help").hidden=true;
 $("#help").onclick=e=>{ if(e.target.id==="help") $("#help").hidden=true; };
 const snap = () => JSON.stringify({c:S.colors,m:S.mode,b:S.bri,o:S.overrides,d:[...S.disabled].sort(),l:S.links,f:S.fx,s:S.speed,w:S.dir,x:cleanPfx(),pb:S.pbri,ps:S.pspd,h:S.hw});
@@ -1928,7 +1932,7 @@ $("#importCode").onkeydown=e=>{ if(e.key==="Enter") run(null,importCode); };
 /* ===================== estado do servidor ===================== */
 async function loadState(useLast){
   const s=await api("/api/state");
-  if(s.version) document.querySelector(".ver").textContent="v"+s.version.split(".").slice(0,2).join(".");
+  if(s.version) document.querySelectorAll(".appver").forEach(e=>e.textContent="v"+s.version);
   S.connected=s.connected; S.devices=s.devices||[]; S.palettes=s.palettes||{}; S.userPresets=s.user_presets||[]; S.conflicts=s.conflicts||[];
   $("#status").classList.toggle("on",s.connected);
   $("#stxt").textContent=s.connected?plural(S.devices.length,"dispositivo","dispositivos"):tr("Desconectado");

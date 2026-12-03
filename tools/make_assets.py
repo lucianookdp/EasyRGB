@@ -106,7 +106,7 @@ def social_preview():
     mark = tray_logo(120)
     img.paste(mark, (80, 90), mark)
     d.text((80, 240), "EasyRGB", font=font(84, True), fill=(250, 250, 250))
-    d.text((84, 345), "Your PC's RGB, set up by AI.", font=font(34), fill=(212, 212, 216))
+    d.text((84, 345), "All your PC's RGB in one light app.", font=font(34), fill=(212, 212, 216))
     d.text((84, 402), "Open-source RGB controller for Windows", font=font(24), fill=(161, 161, 170))
     d.text((84, 438), "Palettes · effects · music · game mode", font=font(24), fill=(161, 161, 170))
     bar = [(255, 46, 136), (255, 107, 61), (255, 181, 71), (155, 61, 255), (0, 217, 200)]
