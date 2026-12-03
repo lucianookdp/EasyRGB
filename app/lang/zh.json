@@ -388,7 +388,7 @@
   "Nenhum": "无",
   "Paleta vazia: escolha pelo menos uma cor.": "调色板为空：请至少选择一种颜色。",
   "Não consegui acessar a internet. Confira a conexão e tente de novo.": "无法连接互联网。请检查网络后重试。",
-  "Não consegui falar com o OpenRGB. Clique em Reconectar (ícone de setas no topo) e tente de novo.": "无法连接 OpenRGB。请打开 ⋯ 菜单，重新搜索设备后再试。",
+  "Não consegui falar com o OpenRGB. Abra o menu ⋯, clique em Procurar dispositivos de novo e tente outra vez.": "无法连接 OpenRGB。请打开 ⋯ 菜单，重新搜索设备后再试。",
   "Algo deu errado aqui dentro. O detalhe foi salvo em app/easyrgb.log.": "EasyRGB 内部出错。详情已保存到 app/easyrgb.log。",
   "Escolha um estilo": "请选择一种风格",
   "Você já está na versão mais nova.": "你使用的已是最新版本。",

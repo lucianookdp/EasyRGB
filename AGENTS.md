@@ -94,7 +94,7 @@ animated effect or a vendor bridge. It runs through Windows' `pyw.exe`, so Pytho
      (scheduled task or service set to manual). Never uninstall anything.
    - A board or RAM with RGB that doesn't show in `openrgb_devices`: check https://openrgb.org/devices.html, whether
      OpenRGB runs as admin and whether RGB is disabled in the BIOS. Tell the user what you found.
-3. **Save the PC profile** with what you found. The app shows "Set up by AI" and uses the nicknames:
+3. **Save the PC profile** with what you found. The app uses the nicknames:
    ```bash
    python rgb_controller.py configurar - <<'EOF'
    {"agent": "Agent name",
@@ -159,7 +159,7 @@ In PowerShell, save the JSON to a file and run `python rgb_controller.py ia look
 - `links`: groups devices of the same type: `separate`, `mirror` or `span`.
 - `exclude`: devices left out.
 - `save: true` writes to the board/RAM memory (survives reboots). Only when the user wants to lock it in.
-- The look shows in the app's AI area with history, and the page updates by itself.
+- The page updates by itself when the look is applied.
 - Prefer vivid, saturated colors: grays and dark tones look bad on LEDs.
 - Ready-made presets (games and classics) are in `app/palettes.json`; use them as a starting point.
 
@@ -260,7 +260,7 @@ Before any risky change, save the person's settings and give them back if needed
   `app/antes-de-restaurar.json`). The person can do the same from the app (⋯ → Export / Import settings).
 
 **Undo everything** (⋯ → Undo everything, two confirmations in the app) re-enables ASRock Polychrome, removes the
-startup task, gives the keyboard back to the brand app and removes EasyRGB from Claude Desktop. Never trigger
+startup task, gives the keyboard back to the brand app and removes EasyRGB from every connected AI app. Never trigger
 `/api/undo` yourself unless the person clearly asked to remove EasyRGB.
 
 ## Tests
