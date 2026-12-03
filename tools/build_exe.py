@@ -1,3 +1,5 @@
+# Copyright (C) 2026 lucianookdp
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Builds EasyRGB.exe (no Python needed on the user's PC) and the download zip.
 
     python tools/build_exe.py
@@ -31,14 +33,31 @@ def run(*cmd, **kw):
 
 
 OPENRGB_URL = "https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_1.1/OpenRGB_1.1_Windows_64_8e16de2.zip"
-NOTICE = """EasyRGB includes, unmodified, these programs made by others:
+NOTICE = """EasyRGB {ver} - Copyright (C) 2026 lucianookdp
+License: GPL-3.0-or-later (see LICENSE). It comes with no warranty.
+Source code: https://github.com/lucianookdp/EasyRGB/tree/v{ver}
+
+The parts below were made by others, are included unmodified and keep their own licenses.
+The license texts are in the "licenses" folder.
+
+Separate programs:
 
 - OpenRGB 1.1 (folder OpenRGB) - GPL-2.0 - https://openrgb.org
   Source code: https://codeberg.org/OpenRGB/OpenRGB/src/tag/release_1.1
-- PawnIO driver installer (download/PawnIO_setup.exe) - signed by its author - https://github.com/namazso/PawnIO.Setup
+  Its package also brings Qt 6 (LGPL-3.0, https://code.qt.io), libusb (LGPL-2.1, https://github.com/libusb/libusb),
+  hidapi (https://github.com/libusb/hidapi) and PawnIO modules (LGPL-2.1, https://github.com/namazso/PawnIO.Modules).
+- PawnIO driver installer (download/PawnIO_setup.exe) - GPL-2.0 - https://pawnio.eu
+  Source code: https://github.com/namazso/PawnIO and https://github.com/namazso/PawnIO.Setup
 
-EasyRGB itself is MIT licensed (see LICENSE).
+Inside EasyRGB.exe and the _internal folder:
+
+- Python {python} - PSF-2.0 - https://www.python.org/downloads/source/
+{libs}
 """
+# bibliotecas que o PyInstaller põe no programa (as do REQS e as que elas puxam)
+LIB_LICENSES = {"openrgb-python": "GPL-3.0", "pystray": "LGPL-3.0", "pycaw": "MIT", "comtypes": "MIT", "pillow": "MIT-CMU",
+                "psutil": "BSD-3-Clause", "six": "MIT", "setuptools": "MIT",
+                "pyinstaller": "GPL-2.0-or-later with the bootloader exception"}
 
 
 def _download(url, dest):
@@ -72,7 +91,27 @@ def bundle_openrgb(out):
                      cache / "PawnIO_setup.exe")
     (out / "download").mkdir(exist_ok=True)
     shutil.copy2(pawn, out / "download" / "PawnIO_setup.exe")
-    (out / "THIRD-PARTY-NOTICES.txt").write_text(NOTICE, encoding="utf-8")
+
+
+def bundle_licenses(out, ver):
+    """Textos das licenças de tudo que vai no pacote, copiados das versões exatas usadas neste build."""
+    dest = out / "licenses"
+    shutil.copytree(ROOT / "packaging" / "licenses", dest, dirs_exist_ok=True)
+    (dest / "python").mkdir()
+    shutil.copy2(Path(sys.base_prefix) / "LICENSE.txt", dest / "python")
+    libs = []
+    for name, lic in LIB_LICENSES.items():
+        info = next((VENV / "Lib" / "site-packages").glob(name.replace("-", "_") + "-*.dist-info"))
+        texts = [p for p in info.rglob("*") if p.is_file() and p.name.upper().startswith(("LICENSE", "COPYING"))]
+        if not texts:
+            raise SystemExit(f"Sem texto de licença: {name}")
+        (dest / name).mkdir()
+        for p in texts:
+            shutil.copy2(p, dest / name)
+        v = info.name[:-len(".dist-info")].rsplit("-", 1)[1]
+        libs.append(f"- {name} {v} - {lic} - https://pypi.org/project/{name}/{v}/")
+    (out / "THIRD-PARTY-NOTICES.txt").write_text(
+        NOTICE.format(ver=ver, python=sys.version.split()[0], libs="\n".join(libs)), encoding="utf-8")
 
 
 def _iscc():
@@ -114,7 +153,7 @@ def main():
     StringStruct('CompanyName', 'EasyRGB (open source)'),
     StringStruct('FileDescription', 'EasyRGB - RGB controller set up by AI'),
     StringStruct('FileVersion', '{ver}'), StringStruct('InternalName', 'EasyRGB'),
-    StringStruct('LegalCopyright', 'MIT license'), StringStruct('OriginalFilename', 'EasyRGB.exe'),
+    StringStruct('LegalCopyright', 'Copyright (C) 2026 lucianookdp. GPL-3.0-or-later'), StringStruct('OriginalFilename', 'EasyRGB.exe'),
     StringStruct('ProductName', 'EasyRGB'), StringStruct('ProductVersion', '{ver}')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])])
 """, encoding="utf-8")
@@ -133,6 +172,7 @@ def main():
             shutil.copy2(ROOT / f, out / f)
     (out / "app").mkdir(exist_ok=True)   # dados de cada PC (estado, perfil, presets) ficam aqui
     bundle_openrgb(out)
+    bundle_licenses(out, ver)
     z = DIST / "EasyRGB-windows.zip"
     if z.exists():
         z.unlink()

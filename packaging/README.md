@@ -20,7 +20,7 @@ Unsigned installers are accepted, but Microsoft's validation may flag them for m
 
 - **SignPath Foundation** (free for open-source): apply at signpath.org with the public repo. They sign builds
   made by GitHub Actions, so the release workflow gets a signing step that uploads the exe and Setup and waits for
-  the signed files. Requirements: OSI license (MIT ok), reproducible CI build, a code-signing policy in the README.
+  the signed files. Requirements: OSI license (GPL-3.0-or-later ok), reproducible CI build, a code-signing policy in the README.
 - **Azure Trusted Signing** (paid, about US$10/month): needs identity validation (individual or company with
   3+ years of history). Signs with `signtool` + the Trusted Signing dlib inside the workflow.
 - **Classic OV/EV certificate** (US$200-400/year, hardware token): works, but is the most expensive and hardest

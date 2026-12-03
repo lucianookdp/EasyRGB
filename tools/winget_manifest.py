@@ -1,3 +1,5 @@
+# Copyright (C) 2026 lucianookdp
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Gera os manifestos do winget (packaging/winget/<versão>/) a partir do EasyRGB-Setup.exe de um release.
 
 Uso:  python tools/winget_manifest.py [versão] [caminho-do-Setup.exe]
@@ -42,8 +44,8 @@ Publisher: lucianookdp
 PublisherUrl: https://github.com/lucianookdp
 PackageName: EasyRGB
 PackageUrl: {REPO}
-License: MIT
-LicenseUrl: {REPO}/blob/main/LICENSE
+License: GPL-3.0-or-later
+LicenseUrl: {REPO}/blob/v{version}/LICENSE
 ShortDescription: Control all your PC RGB lights in one light app, set up by an AI agent. Built on OpenRGB.
 Description: |-
   EasyRGB controls motherboard, RAM, keyboard and other RGB lights in one place, with per-device effects,
