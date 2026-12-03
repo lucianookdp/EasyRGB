@@ -1,3 +1,5 @@
+# Copyright (C) 2026 lucianookdp
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Pontes com Razer Synapse (Chroma), SteelSeries GG (GameSense) e Corsair iCUE.
 
 Mesma ideia da ponte Logitech (vendors.py): o EasyRGB pinta por cima do programa do fabricante usando o kit

@@ -15,6 +15,7 @@ AppName=EasyRGB
 AppVersion={#AppVersion}
 AppVerName=EasyRGB {#AppVersion}
 AppPublisher=EasyRGB (open source)
+AppCopyright=Copyright (C) 2026 lucianookdp. GPL-3.0-or-later
 AppPublisherURL=https://github.com/lucianookdp/EasyRGB
 AppSupportURL=https://github.com/lucianookdp/EasyRGB/issues
 AppUpdatesURL=https://github.com/lucianookdp/EasyRGB/releases

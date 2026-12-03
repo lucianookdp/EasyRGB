@@ -20,7 +20,7 @@
   <img alt="OpenRGB" src="https://img.shields.io/badge/OpenRGB-1.1-22c55e?style=flat-square">
   <img alt="MCP" src="https://img.shields.io/badge/MCP-server-22c55e?style=flat-square">
   <a href="https://glama.ai/mcp/servers/lucianookdp/EasyRGB"><img alt="lucianookdp/EasyRGB MCP server" src="https://glama.ai/mcp/servers/lucianookdp/EasyRGB/badges/score.svg"></a>
-  <img alt="MIT" src="https://img.shields.io/badge/license-MIT-71717a?style=flat-square">
+  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-71717a?style=flat-square"></a>
 </p>
 
 <p align="center"><sub>English · <a href="#resumo-em-português">Resumo em português</a> · The app follows your Windows language.</sub></p>
@@ -150,6 +150,17 @@ Claude, Cursor, GitHub Copilot, Windsurf, Gemini CLI ou Codex, e aí é só pedi
 Tem um periférico de outra marca (Razer, Corsair, ASUS, MSI, HyperX...)? Teste e conte como foi num
 [relatório de teste](../../issues/new?template=hardware-test.yml).
 
+## License
+
+Copyright (C) 2026 lucianookdp
+
+EasyRGB is free software under the [GNU General Public License](LICENSE), version 3 or (at your option) any later
+version. You can use, study, change and share it. If you distribute a changed version, it must stay under the GPL and
+come with its source code. There is no warranty.
+
+Versions up to 1.2.5 were released under the MIT license and keep it. OpenRGB, the PawnIO driver and the Python
+libraries in the download keep their own licenses, listed in `THIRD-PARTY-NOTICES.txt` in the EasyRGB folder.
+
 ---
 
-<p align="center"><sub>Built on <a href="https://openrgb.org">OpenRGB</a>, <a href="https://github.com/namazso/PawnIO.Setup">PawnIO</a> and <a href="https://github.com/jath03/openrgb-python">openrgb-python</a>. Use at your own risk. MIT license.</sub></p>
+<p align="center"><sub>Built on <a href="https://openrgb.org">OpenRGB</a>, <a href="https://github.com/namazso/PawnIO.Setup">PawnIO</a> and <a href="https://github.com/jath03/openrgb-python">openrgb-python</a>. Use at your own risk. GPL-3.0-or-later.</sub></p>

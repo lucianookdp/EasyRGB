@@ -1,3 +1,5 @@
+# Copyright (C) 2026 lucianookdp
+# SPDX-License-Identifier: GPL-3.0-or-later
 """EasyRGB v1 - controlador RGB por paletas, em cima do OpenRGB (servidor SDK na porta 6742).
 
 Uso:
