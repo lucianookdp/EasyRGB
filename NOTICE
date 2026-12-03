@@ -7,19 +7,23 @@ as published by the Free Software Foundation, either version 3 of the License, o
 It is distributed WITHOUT ANY WARRANTY. See the LICENSE file for details.
 
 
-Additional term: author credit (GNU GPL version 3, section 7(b))
+Additional terms: author credit (GNU GPL version 3, section 7)
 
-If you convey EasyRGB, or a work based on it, you must preserve this author attribution, including the link:
+If you convey EasyRGB, or a work based on it, you must preserve this author attribution, including the link
+(section 7(b)):
 
     Based on EasyRGB by lucianookdp - https://github.com/lucianookdp/EasyRGB
 
 Keep it:
 
 1. in the source code, by keeping this NOTICE file and the copyright lines at the top of the source files; and
-2. in the Appropriate Legal Notices the work displays, if it has an interactive user interface. In EasyRGB they are at
-   the bottom of the "How to use" screen. An unmodified copy already meets this with the credit shown there.
+2. in one place people can easily see, your choice: the README (or other documentation that comes with the work), or
+   the work's own screen. An unmodified copy already meets this.
+
+Additional permission: if the credit is in the README or documentation, your work's user interface does not have to
+display Appropriate Legal Notices, even though EasyRGB's own "How to use" screen does (an exception to section 5(d)).
 
 You may translate the words around the name and the link, and add your own credits next to it.
 
-This term covers only the material in EasyRGB whose copyright belongs to lucianookdp. Third-party parts keep their own
-licenses. It does not apply to versions 1.2.5 and earlier, which were released under the MIT license.
+These terms cover only the material in EasyRGB whose copyright belongs to lucianookdp. Third-party parts keep their own
+licenses. They do not apply to versions 1.2.5 and earlier, which were released under the MIT license.
