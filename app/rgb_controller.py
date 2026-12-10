@@ -672,7 +672,7 @@ def _blackout(c):
 
 # ---------------------------------------------------------------- efeitos animados pelo app
 # Funcionam em qualquer dispositivo, mas só enquanto o EasyRGB está aberto.
-EFFECTS = ("fluir", "respirar", "ciclo", "arcoiris", "musica", "onda", "estrelas", "tela", "teclas")
+EFFECTS = ("fluir", "respirar", "ciclo", "arcoiris", "musica", "onda", "estrelas", "tela", "teclas", "capa")
 SPATIAL = {"onda": 20, "estrelas": 15, "tela": 12, "teclas": 30}   # efeitos LED por LED -> quadros por segundo
 WAVE_DIRS = ("direita", "esquerda", "baixo", "cima", "centro", "dentro")
 RAINBOW = [(255, 0, 0), (255, 140, 0), (255, 255, 0), (0, 255, 60), (0, 200, 255), (60, 0, 255), (220, 0, 255)]
@@ -904,6 +904,9 @@ def effect_colors(kind, palette, cols, pos, kb, now, speed, ctx):
         return gradient(palette, n, ((now * f) % 1.0) or 1e-6)
     if kind == "arcoiris":
         return gradient(RAINBOW, n, ((now * f) % 1.0) or 1e-6)
+    if kind == "capa":   # sem música (ou capa sem cor): volta para a paleta normal, também suave
+        goal = (ctx.get("cover") or {}).get(ctx["idx"]) or cols
+        return cover_fade(goal, cols, ctx.setdefault("fade", {}), ctx["idx"], ctx.get("step", 0.15))
     if kind == "musica":
         lv = 0.1 + 0.9 * ctx["level"] ** 0.7
         return [tuple(round(v * lv) for v in c) for c in gradient(palette, n, ctx["shift"] or 1e-6)]
@@ -966,6 +969,7 @@ def start_effect(palette, brightness, mode, devices, speed, overrides=None, grou
                "dir": opts.get("dir") if opts.get("dir") in WAVE_DIRS else "direita", "shot": None, "idx": 0}
         fps = max([SPATIAL.get(k, 10) for k in need] + [20 if meter else 10])
         live, t0 = sorted(kinds), time.time()
+        ctx["step"] = 1 - math.exp(-2.0 / fps)   # cerca de 1,5 s para trocar de cor
         while not ev.is_set():
             if _lights["away"]:
                 ev.wait(0.5)
@@ -981,6 +985,9 @@ def start_effect(palette, brightness, mode, devices, speed, overrides=None, grou
                     ctx["shot"] = None
             if ctx["keys"]:
                 ctx["keys"].poll(now)
+            if "capa" in need:
+                cover = media_colors()
+                ctx["cover"] = plan_colors(devs, live, cover, mode, 0.0, overrides or {}, groups or []) if cover else None
 
             def fr(idx, dev, cols, now=now):
                 pos, kb = _positions(idx, dev, len(cols))
@@ -1074,6 +1081,148 @@ def image_colors(data, most=5):
     # um empurrão em saturação e brilho: nos LEDs, cor lavada vira branco
     return [to_hex(tuple(round(c * 255) for c in colorsys.hsv_to_rgb(h, max(s, 0.7), max(v, 0.85))))
             for h, s, v in hsv]
+
+
+# ---------------------------------------------------------------- cores da capa que está tocando
+# O Windows já sabe o que toca (Spotify, YouTube no navegador...): controles de mídia, API
+# Windows.Media.Control. O PowerShell do Windows lê isso sem biblioteca nova; só a capa é lida (nem o nome
+# da música) e cada linha que ele devolve é a capa em base64, ou vazia quando nada toca.
+# Sem aspas duplas no script: ele vai como argumento de -Command.
+_MEDIA_PS = r"""
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$manager = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
+$props = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
+$cover = [Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
+$input_ = [Windows.Storage.Streams.IInputStream,Windows.Storage.Streams,ContentType=WindowsRuntime]
+$read = [System.IO.WindowsRuntimeStreamExtensions].GetMethod('AsStreamForRead', [type[]]@($input_))
+$asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
+function Wait-Op($op, $type) { $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op)); if (-not $t.Wait(5000)) { throw 'timeout' }; $t.Result }
+$mgr = Wait-Op ($manager::RequestAsync()) $manager
+$last = $null
+while (Get-Process -Id __PID__ -ErrorAction SilentlyContinue) {
+  $art = ''
+  try {
+    $s = @($mgr.GetCurrentSession()) + @($mgr.GetSessions()) | Where-Object { $_ -and $_.GetPlaybackInfo().PlaybackStatus -eq 'Playing' } | Select-Object -First 1
+    if ($s) {
+      $p = Wait-Op ($s.TryGetMediaPropertiesAsync()) $props
+      if ($p.Thumbnail) {
+        $net = $read.Invoke($null, @((Wait-Op ($p.Thumbnail.OpenReadAsync()) $cover)))
+        $mem = New-Object System.IO.MemoryStream
+        $buf = New-Object byte[] 65536
+        while ($mem.Length -le 8000000 -and ($n = $net.Read($buf, 0, $buf.Length)) -gt 0) { $mem.Write($buf, 0, $n) }
+        $net.Dispose()
+        if ($mem.Length -le 8000000) { $art = [Convert]::ToBase64String($mem.ToArray()) }
+      }
+    }
+  } catch {}
+  if ($art -cne $last) { $last = $art; [Console]::Out.WriteLine($art); [Console]::Out.Flush() }
+  Start-Sleep -Milliseconds 1500
+}
+"""
+MEDIA_IDLE = 20   # segundos sem nenhum efeito pedindo a capa: fecha o leitor
+MEDIA_GRACE = 5    # entre uma música e outra a capa some por um instante: só vale "nada tocando" depois disso
+_media = {"proc": None, "used": 0.0, "retry": 0.0, "fails": 0, "colors": None, "gone": None}
+_media_lock = threading.Lock()
+
+
+def _spawn_media():
+    if os.name != "nt":
+        return None
+    # o PowerShell do próprio Windows, pelo caminho completo (o 7 não abre essa API, e um nome solto
+    # também procuraria um "powershell.exe" na pasta do app)
+    exe = Path(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    return subprocess.Popen([str(exe), "-NoProfile", "-NonInteractive", "-Command",
+                             _MEDIA_PS.replace("__PID__", str(os.getpid()))],
+                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def cover_palette(line):
+    """Uma linha do leitor -> paleta (lista RGB), ou None: nada tocando, capa sem cor viva ou estragada."""
+    import base64
+    try:
+        return parse_colors(image_colors(base64.b64decode(line.strip(), validate=True))) if line.strip() else None
+    except ValueError:
+        return None
+
+
+def media_line(colors):
+    """O leitor viu uma capa nova (paleta) ou nenhuma (None)."""
+    _media["fails"] = 0
+    if colors:
+        _media.update(colors=colors, gone=None)
+    elif _media["gone"] is None:
+        _media["gone"] = time.time()
+
+
+def _media_failed():
+    """Espera cada vez mais antes de tentar de novo (30 s, 1 min, 2 min... até 5 min)."""
+    _media["retry"] = time.time() + min(300, 30 * 2 ** _media["fails"])
+    _media["fails"] += 1
+
+
+def _read_media(proc):
+    try:
+        for line in proc.stdout:
+            colors = cover_palette(line)
+            if _media["proc"] is proc:
+                media_line(colors)
+    except Exception as e:
+        _log_once(f"capa da música: {e!r}")
+    finally:
+        if _media["proc"] is proc:   # morreu sozinho (não fomos nós que fechamos)
+            _log_once("capa da música: o leitor de mídia do Windows parou")
+
+
+def _watch_media(proc):
+    while proc.poll() is None and time.time() - _media["used"] < MEDIA_IDLE:
+        time.sleep(1)
+    stop_media(proc)
+
+
+def stop_media(proc=None):
+    with _media_lock:
+        cur = _media["proc"]
+        if not cur or (proc and proc is not cur):
+            return
+        alive = cur.poll() is None
+        _media.update(proc=None, colors=None, gone=None)
+        if alive:
+            _media["retry"] = 0.0   # fechado por falta de uso: pode abrir de novo na hora
+            cur.kill()
+        else:
+            _media_failed()
+
+
+def media_colors():
+    """Paleta da capa que está tocando, ou None. A primeira chamada liga o leitor; sem chamadas, ele fecha."""
+    _media["used"] = time.time()
+    with _media_lock:
+        if not _media["proc"] and time.time() >= _media["retry"]:
+            try:
+                proc = _spawn_media()
+            except OSError as e:
+                proc = None
+                _log_once(f"capa da música: {e!r}")
+            if not proc:
+                _media_failed()
+            else:
+                _media["proc"] = proc
+                for fn in (_read_media, _watch_media):
+                    threading.Thread(target=fn, args=(proc,), daemon=True).start()
+    if _media["gone"] is not None and time.time() - _media["gone"] >= MEDIA_GRACE:
+        return None
+    return _media["colors"]
+
+
+def cover_fade(goal, cols, state, key, step):
+    """Aproxima as cores atuais do aparelho das cores novas, um pouco por quadro (transição suave)."""
+    cur = state.get(key)
+    if cur is None or len(cur) != len(cols):
+        cur = cols
+    state[key] = cur = [tuple(a + (b - a) * step for a, b in zip(c, g)) for c, g in zip(cur, goal)]
+    return [tuple(round(v) for v in c) for c in cur]
 
 
 # ---------------------------------------------------------------- presets
@@ -2652,7 +2801,7 @@ def quick(action, value=None):
         names = {"static": ("Estático", "Static"), "fluir": ("Fluir", "Flow"), "respirar": ("Respirar", "Breathe"),
                  "musica": ("Música", "Music"), "ciclo": ("Ciclo de cores", "Color cycle"),
                  "arcoiris": ("Arco-íris", "Rainbow"), "onda": ("Onda de cores", "Color wave"),
-                 "estrelas": ("Estrelas", "Starlight"), "tela": ("Cor da tela", "Screen color"),
+                 "estrelas": ("Estrelas", "Starlight"), "tela": ("Cor da tela", "Screen color"), "capa": ("Capa do álbum", "Album cover"),
                  "teclas": ("Reação às teclas", "Key ripple")}
         _bump(("Efeito: " if pt else "Effect: ") + names.get(ui["effect"], (ui["effect"],) * 2)[0 if pt else 1])
 
@@ -2806,7 +2955,7 @@ def start_tray(url):
     def build():   # refeito quando a pessoa troca o idioma
         fx = [("static", T("Estático", "Static")), ("fluir", T("Fluir", "Flow")), ("respirar", T("Respirar", "Breathe")),
               ("musica", T("Música", "Music")), ("ciclo", T("Ciclo de cores", "Color cycle")),
-              ("arcoiris", T("Arco-íris", "Rainbow"))]
+              ("arcoiris", T("Arco-íris", "Rainbow")), ("capa", T("Capa do álbum", "Album cover"))]
         return Menu(
             Item(lambda it: f"{APP_NAME}  ·  {_tray_summary()}", None, enabled=False),
             Item(T("Abrir o EasyRGB", "Open EasyRGB"), lambda i, it: open_ui(url), default=True),

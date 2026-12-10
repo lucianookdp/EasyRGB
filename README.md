@@ -56,6 +56,7 @@ Prefer no installer? Download **EasyRGB-windows.zip** from [Releases](../../rele
 | **Per-zone & per-key colors** | Give any zone or key group (WASD, arrows, F-keys...) its own color. RAM sticks separate, mirrored or continuous. |
 | **Works with brand apps** | Keep Logitech G HUB open: EasyRGB paints the keyboard directly over USB and takes the lights back when G HUB resets them. **Beta:** Razer Synapse, Corsair iCUE and SteelSeries GG. |
 | **Game mode** | **Find my games** reads Steam, Epic, GOG, Ubisoft, Xbox, EA, Riot and Battle.net; each game can switch to its own preset. |
+| **Album cover colors** | An effect that follows the cover of whatever is playing (Spotify, YouTube in the browser, any player in Windows' media controls), fading from song to song. No account or password. |
 | **Colors from an image** | Pick or drag a wallpaper, game cover or photo onto the palette and get 3 to 5 vivid colors from it, previewed before you apply. |
 | **Lights off when the PC sleeps** | The lights go dark when you lock the screen, the PC suspends or the monitor turns off, and your look comes back afterwards. On by default under Automation; it works while EasyRGB is open. |
 | **Schedules & shortcuts** | Night mode dims at night and restores in the morning. Global shortcuts you choose yourself. |

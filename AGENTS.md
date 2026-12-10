@@ -146,7 +146,8 @@ In PowerShell, save the JSON to a file and run `python rgb_controller.py ia look
 - `effect`: app-driven animated effect for the computer: `static`, `fluir` (flow), `respirar` (breathe),
   `ciclo` (color cycle), `arcoiris` (rainbow), `musica` (reacts to PC audio), `onda` (color wave with the palette;
   `"direction"`: `direita`, `esquerda`, `baixo`, `cima`, `centro` or `dentro`), `estrelas` (starlight),
-  `tela` (copies screen colors) or `teclas` (each key press sends out a ring of color).
+  `tela` (copies screen colors), `teclas` (each key press sends out a ring of color) or `capa` (colors of the album
+  cover now playing, read from Windows' media controls; the palette stays when nothing plays).
   On keyboards these follow the real key positions. `speed` goes from 1 to 10. Runs only while EasyRGB is open.
 - `peripheral_effects` (optional): a peripheral's own effect, separate from the computer. E.g.
   `"effect": "static", "peripheral_effects": {"teclado": "onda"}` keeps board and RAM still and only the keyboard waves.
