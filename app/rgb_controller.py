@@ -20,6 +20,7 @@ Uso:
   python rgb_controller.py desligar
 """
 import json
+import math
 import os
 import re
 import subprocess
@@ -1007,6 +1008,72 @@ def stop_effect():
     if th and th.is_alive() and th is not threading.current_thread():
         th.join(timeout=2)
     _effect.update(thread=None, on=False)
+
+
+# ---------------------------------------------------------------- cores de uma imagem
+# só formatos comuns: o Pillow também abre formatos exóticos (EPS chama um programa externo)
+IMAGE_FORMATS = ("PNG", "JPEG", "WEBP", "BMP", "GIF")
+IMAGE_MAX_BYTES, IMAGE_MAX_PIXELS = 8_000_000, 40_000_000
+_BAD_IMAGE = "Não consegui ler essa imagem. Use PNG, JPG, WEBP, BMP ou GIF."
+
+
+def image_colors(data, most=5):
+    """De 3 a 5 cores vivas de uma imagem (bytes), em #RRGGBB. Cinza, preto e cores apagadas ficam de fora."""
+    import colorsys
+    import io
+    from PIL import Image
+    if len(data) > IMAGE_MAX_BYTES:
+        raise ValueError("Imagem grande demais.")
+    try:
+        im = Image.open(io.BytesIO(data), formats=IMAGE_FORMATS)   # só lê o cabeçalho
+    except Exception:
+        raise ValueError(_BAD_IMAGE) from None
+    with im:
+        if im.width * im.height > IMAGE_MAX_PIXELS:   # antes de descompactar: arquivo pequeno, imagem gigante
+            raise ValueError("Imagem grande demais.")
+        try:
+            im.draft("RGB", (128, 128))
+            small = im.convert("RGBA")
+            small.thumbnail((128, 128))
+        except Exception:
+            raise ValueError(_BAD_IMAGE) from None
+    bins = [[0.0] * 5 for _ in range(36)]   # por matiz (10° cada): peso, x, y, saturação, brilho
+    seen = vivid = 0
+    for n, (r, g, b, a) in small.getcolors(small.width * small.height):
+        if a < 128:
+            continue
+        seen += n
+        h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+        if s < 0.35 or v < 0.3:
+            continue
+        vivid += n
+        w = n * s * v
+        box = bins[int(h * 36) % 36]
+        for i, x in enumerate((1, math.cos(h * math.tau), math.sin(h * math.tau), s, v)):
+            box[i] += w * x
+    if not vivid or vivid < seen * 0.005:
+        raise ValueError("Não achei cores vivas nessa imagem. Tente uma mais colorida.")
+    near = [[sum(bins[(k + d) % 36][i] for d in (-1, 0, 1)) for i in range(5)] for k in range(36)]
+    total, picked = sum(b[0] for b in bins), []
+    for k in sorted(range(36), key=lambda k: (-near[k][0], -bins[k][0])):
+        if len(picked) == most or near[k][0] < total * 0.03:
+            break
+        if all(min((k - p) % 36, (p - k) % 36) >= 3 for p in picked):
+            picked.append(k)
+    hsv = []
+    for k in picked:
+        w, x, y, s, v = near[k]
+        hsv.append((math.atan2(y, x) / math.tau % 1, s / w, v / w))
+    h0, s0, v0 = hsv[0]
+    for step in (25, -25):   # imagem de um ou dois tons: completa com vizinhos da cor principal
+        if len(hsv) < 3:
+            hsv.append(((h0 + step / 360) % 1, s0, v0))
+    hsv.sort()   # em volta do círculo de cores, começando depois do maior vão: o gradiente fica sem tons barrentos
+    gap = max(range(len(hsv)), key=lambda i: (hsv[i][0] - hsv[i - 1][0]) % 1)
+    hsv = hsv[gap:] + hsv[:gap]
+    # um empurrão em saturação e brilho: nos LEDs, cor lavada vira branco
+    return [to_hex(tuple(round(c * 255) for c in colorsys.hsv_to_rgb(h, max(s, 0.7), max(v, 0.85))))
+            for h, s, v in hsv]
 
 
 # ---------------------------------------------------------------- presets
@@ -2953,6 +3020,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True})
             if self.path == "/api/autostart":
                 return self._send(200, {"ok": True, "autostart": set_autostart(bool(body.get("on")))})
+            if self.path == "/api/image":   # {"image": base64} -> cores; nada é gravado em disco
+                import base64
+                try:
+                    data = base64.b64decode(body.get("image"), validate=True)
+                except (TypeError, ValueError):
+                    raise ValueError(_BAD_IMAGE) from None
+                return self._send(200, {"ok": True, "colors": image_colors(data)})
             if self.path == "/api/share":
                 if body.get("code"):
                     return self._send(200, {"ok": True, "look": read_share_code(body["code"])})

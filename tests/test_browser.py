@@ -68,6 +68,10 @@ class TestBrowser(Isolated):
         self.assertGreater(out["clicks"], 10)
         self.assertFalse(out["xss_after_clicks"])
         self.assertEqual(out["es"], "es")
+        img = out["image"]
+        self.assertEqual(len(img["png_colors"]), 3, img)
+        self.assertEqual(img["after_svg"], img["png_colors"])
+        self.assertTrue(img["outside"], "soltar fora do cartão abriria o arquivo")
 
 
 if __name__ == "__main__":

@@ -58,6 +58,21 @@ try {
   })()`);
   await sleep(1500);
   out.xss_after_clicks = await evalJs("!!window.__xss");
+  // imagem arrastada: PNG vira paleta, SVG é recusado e soltar fora do cartão não abre o arquivo
+  out.image = await evalJs(`(async () => {
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const c = document.createElement('canvas'); c.width = c.height = 40;
+    const x = c.getContext('2d'); x.fillStyle = '#00c853'; x.fillRect(0, 0, 40, 40);
+    const png = new File([await new Promise(r => c.toBlob(r))], 'g.png', {type: 'image/png'});
+    const drop = async (sel, file) => { const dt = new DataTransfer(); dt.items.add(file);
+      const ev = new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: dt});
+      document.querySelector(sel).dispatchEvent(ev); await sleep(1500); return ev.defaultPrevented; };
+    S.colors = ['#FF0000'];
+    await drop('#palCard h2', png); const png_colors = [...S.colors];
+    await drop('#palCard h2', new File(['<svg/>'], 'a.svg', {type: 'image/svg+xml'})); const after_svg = [...S.colors];
+    const outside = await drop('header', png);
+    return {png_colors, after_svg, outside};
+  })()`);
   // em espanhol muitos textos são iguais ao original: a tradução não pode se repetir para sempre (a página travava)
   await send("Page.navigate", { url: url + "?lang=es" });
   await sleep(2500);

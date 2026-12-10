@@ -161,6 +161,8 @@ In PowerShell, save the JSON to a file and run `python rgb_controller.py ia look
 - `save: true` writes to the board/RAM memory (survives reboots). Only when the user wants to lock it in.
 - The page updates by itself when the look is applied.
 - Prefer vivid, saturated colors: grays and dark tones look bad on LEDs.
+- Colors from a picture: the person can drag it onto the palette card (**From image**). The app keeps the vivid colors
+  only; nothing is saved to disk.
 - Ready-made presets (games and classics) are in `app/palettes.json`; use them as a starting point.
 
 ## 3. Automation: games, schedules and start with Windows
