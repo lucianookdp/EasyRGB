@@ -48,6 +48,7 @@ class TestBrowser(Isolated):
     def tearDown(self):
         self.srv.shutdown()
         self.srv.server_close()
+        rc.stop_effect()   # antes de tirar os aparelhos simulados: um efeito vivo iria para o hardware real
         for p in self.more:
             p.stop()
         super().tearDown()

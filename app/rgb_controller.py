@@ -534,11 +534,12 @@ RESEND = 2.0
 
 
 def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, offset=0.0, fast=False,
-          overrides=None, groups=None, persist=True, ui=None, hw=None, frame=None, dev_bri=None):
+          overrides=None, groups=None, persist=True, ui=None, hw=None, frame=None, dev_bri=None, remember=True):
     """Envia as cores para o hardware.
     devices: ids incluídos (None = todos) | overrides: {"<id>": {"<zona>": "#RRGGBB"}}
     hw: {"<id>": {"mode": "Breathing", "speed": 0-100}} -> efeito nativo do chip nesse dispositivo
     persist=False: só pré-visualização (não grava o estado salvo do app).
+    remember=False: repintura parcial (não vira o "visual de antes" devolvido quando o PC acorda).
     frame: função (id, dispositivo, cores) -> cores, usada pelos efeitos que pintam LED por LED (onda...)."""
     if not palette:
         raise ValueError("Paleta vazia: escolha pelo menos uma cor.")
@@ -556,6 +557,9 @@ def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, o
     # brilho próprio de um aparelho (ex.: teclado em 60%), multiplicado pelo brilho geral
     pb = dev_bri if dev_bri is not None else ui.get("pbri")
     dev_bri = {str(k): v for k, v in (pb if isinstance(pb, dict) else {}).items()}
+    if remember and not fast:
+        _last.update(palette=list(palette), brightness=brightness, mode=mode, devices=devices, overrides=overrides,
+                     groups=groups, hw=hw, ui=ui, dev_bri=dev_bri)
     for attempt in (1, 2):
         try:
             c = client()
@@ -568,6 +572,9 @@ def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, o
                 for idx in ids:
                     dev, cols = devs[idx], plan.get(idx) or []
                     if not cols:
+                        continue
+                    if _lights["away"]:   # PC dormindo: fica apagado; o visual é pintado quando ele voltar
+                        report.append({"id": idx, "device": dev.name, "leds": len(cols), "ok": True})
                         continue
                     bri = brightness * max(0, min(100, float(dev_bri.get(str(idx), 100)))) / 100
                     if frame:
@@ -646,7 +653,10 @@ def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, o
 def turn_off():
     diag("lights-off", by=sys._getframe(1).f_code.co_name)
     _lights["off"] = True
-    c = client()
+    _blackout(client())
+
+
+def _blackout(c):
     with _lock:
         for dev in all_devices(c):
             try:
@@ -956,6 +966,9 @@ def start_effect(palette, brightness, mode, devices, speed, overrides=None, grou
         fps = max([SPATIAL.get(k, 10) for k in need] + [20 if meter else 10])
         live, t0 = sorted(kinds), time.time()
         while not ev.is_set():
+            if _lights["away"]:
+                ev.wait(0.5)
+                continue
             now = time.time() - t0
             if meter:
                 ctx["level"] = max(meter.peak(), ctx["level"] * 0.82)   # sobe na hora, desce suave
@@ -1463,6 +1476,7 @@ def load_auto():
     a["games"] = [g for g in a.get("games", []) if isinstance(g, dict)] if isinstance(a.get("games"), list) else []
     a["schedule"] = [s for s in a.get("schedule", []) if isinstance(s, dict)] if isinstance(a.get("schedule"), list) else []
     a.setdefault("hotkeys", False)
+    a["sleep_off"] = bool(a.get("sleep_off", True))
     a["hotkey_map"] = clean_hotkeys(a.get("hotkey_map"))
     a.pop("extras", None)   # sobra da versão com "temperatura do PC" (removida)
     return a
@@ -1473,6 +1487,7 @@ def save_auto(a):
     rows = lambda k: [x for x in a.get(k) or [] if isinstance(x, dict)] if isinstance(a.get(k), list) else []  # noqa: E731
     clean = {"enabled": bool(a.get("enabled", True)),
              "hotkeys": bool(a.get("hotkeys", False)),
+             "sleep_off": bool(a.get("sleep_off", True)),
              "hotkey_map": clean_hotkeys(a.get("hotkey_map")),
              "games": [{"process": str(g["process"]).strip(), "preset": g.get("preset", ""),
                         "enabled": g.get("enabled", True), **({"name": str(g["name"])[:80]} if g.get("name") else {})}
@@ -1532,7 +1547,8 @@ def run_schedule(s):
             apply_saved(persist=True, palette=hexes, overrides={}, hw={})
 
 
-_lights = {"off": False, "preview": 0.0, "keep": 0.0, "idle": False}
+# off: a pessoa apagou | away: apagado sozinho porque o PC está bloqueado, suspenso ou com a tela desligada
+_lights = {"off": False, "preview": 0.0, "keep": 0.0, "idle": False, "away": False}
 
 
 def idle_seconds():
@@ -1566,7 +1582,7 @@ def vendor_keepalive(now=None, force=False):
     _lights["idle"] = idle
     if idle or (not back and not force and now - _lights["keep"] < 10):
         return False
-    if _lights["off"]:   # a pessoa apagou: se o G HUB reacender o teclado com o perfil dele, apaga de novo
+    if _lights["off"] or _lights["away"]:   # apagado: se o G HUB reacender o teclado com o perfil dele, apaga de novo
         if force or back:
             diag("keepalive-off", reason="luzes apagadas pela pessoa: apaga de novo")
         _lights["keep"] = now
@@ -1597,7 +1613,7 @@ def vendor_keepalive(now=None, force=False):
             for i in ids:
                 _hw_cache.pop(i, None)   # efeito do chip: manda o modo de novo
         apply(pal, L.get("brightness", 100), L.get("mode", "gradiente"), ids, overrides=L.get("overrides"),
-              groups=L.get("groups"), persist=False, fast=not (force or back), ui=ui, hw=L.get("hw"))
+              groups=L.get("groups"), persist=False, fast=not (force or back), ui=ui, hw=L.get("hw"), remember=False)
     except Exception as e:
         _log_once(f"repintar {e!r}")
         return False
@@ -1655,6 +1671,9 @@ def vendor_off():
 
 def restore_look():
     """Volta a pintar o que a pessoa está vendo agora: apagado, o visual do jogo ou o visual salvo."""
+    if _lights["away"]:
+        _blackout(client(autostart=False))
+        return True
     if _lights["off"]:
         return vendor_off()
     if time.time() - _lights["preview"] < 120:
@@ -1754,6 +1773,137 @@ def heartbeat(now=None):
                   if b.key in _vend["keys"]},
          devices=_layout_mem.get("seen"), paint=stats)
     return True
+
+
+# ---------------------------------------------------------------- apagar quando o PC dorme
+_away = set()    # motivos atuais: "lock" (tela bloqueada), "sleep" (suspenso), "display" (monitor desligado)
+_last = {}       # última pintura completa pedida ao apply(): é o que volta quando o PC acorda
+
+
+def power_event(reason, away, retry=2.0):
+    """Um aviso do Windows. Apaga no primeiro motivo e devolve o visual quando não sobra nenhum."""
+    if away:
+        _away.add(reason)
+    elif reason == "lock":
+        _away.clear()   # desbloqueou: tem gente na frente, mesmo que algum aviso de volta tenha se perdido
+    else:
+        _away.discard(reason)
+    diag("power", reason=reason, away=away, still=sorted(_away))
+    want = bool(_away) and load_auto()["sleep_off"]
+    if want == _lights["away"] or (want and not (_last or load_state())):   # sem visual para devolver: não apaga
+        return
+    _lights["away"] = want
+    if not openrgb_running():
+        return
+    if want:
+        if not _lights["off"]:
+            try:
+                _blackout(client(autostart=False))
+            except Exception as e:
+                _log_once(f"apagar {e!r}")
+        return
+    if _lights["off"]:   # a pessoa apagou: continua apagado
+        return
+    # em outra tarefa: um novo bloqueio enquanto o USB não voltou precisa ser atendido na hora
+    th = threading.Thread(target=_wake, args=(retry,), daemon=True)
+    th.start()
+    return th
+
+
+def _wake(retry):
+    for attempt in range(5):   # ao voltar da suspensão o OpenRGB e o USB demoram um pouco
+        if _lights["away"] or _lights["off"]:
+            return
+        try:
+            _hw_cache.clear()
+            _sent.clear()
+            retake(all_devices(client(autostart=False)))
+            if _last:
+                rep = apply(**_last, persist=False)
+            else:
+                rep = apply_saved(**game_look())
+            if rep and all(r.get("ok") for r in rep):   # vazio: o OpenRGB ainda relê a lista
+                return
+        except Exception as e:
+            reset_client()
+            _log_once(f"acordar {e!r}")
+        time.sleep(retry)
+
+
+def start_power_watch(on_event=power_event):
+    """Janela escondida que recebe do Windows: suspender/voltar, monitor ligado/desligado e bloqueio de tela."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    from ctypes import wintypes as w
+    user32, kernel32 = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+    LRESULT = ctypes.c_ssize_t
+    WNDPROC = ctypes.WINFUNCTYPE(LRESULT, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
+
+    class WNDCLASS(ctypes.Structure):
+        _fields_ = [("style", w.UINT), ("lpfnWndProc", WNDPROC), ("cbClsExtra", ctypes.c_int),
+                    ("cbWndExtra", ctypes.c_int), ("hInstance", w.HINSTANCE), ("hIcon", w.HICON),
+                    ("hCursor", w.HANDLE), ("hbrBackground", w.HBRUSH), ("lpszMenuName", w.LPCWSTR),
+                    ("lpszClassName", w.LPCWSTR)]
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("a", w.DWORD), ("b", w.WORD), ("c", w.WORD), ("d", ctypes.c_ubyte * 8)]
+
+    class SETTING(ctypes.Structure):   # POWERBROADCAST_SETTING (o único aviso registrado é o do monitor)
+        _fields_ = [("guid", GUID), ("length", w.DWORD), ("data", w.DWORD)]
+
+    # GUID_CONSOLE_DISPLAY_STATE: 0 = desligado, 1 = ligado, 2 = escurecido (ignorado)
+    display = GUID(0x6FE69556, 0x704A, 0x47A0, (ctypes.c_ubyte * 8)(0x8F, 0x24, 0xC2, 0x8D, 0x93, 0x6F, 0xDA, 0x47))
+    user32.DefWindowProcW.restype = LRESULT
+    user32.DefWindowProcW.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPARAM]
+    user32.CreateWindowExW.restype = w.HWND
+    user32.CreateWindowExW.argtypes = [w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD] + [ctypes.c_int] * 4 + [
+        w.HWND, w.HMENU, w.HINSTANCE, w.LPVOID]
+    user32.RegisterPowerSettingNotification.restype = w.HANDLE
+    user32.RegisterPowerSettingNotification.argtypes = [w.HANDLE, ctypes.POINTER(GUID), w.DWORD]
+    kernel32.GetModuleHandleW.restype = w.HMODULE
+
+    def proc(hwnd, msg, wp, lp):
+        try:
+            if msg == 0x0218:   # WM_POWERBROADCAST
+                if wp == 0x4:                       # PBT_APMSUSPEND (o Windows espera uns 2 s)
+                    on_event("sleep", True)
+                elif wp in (0x7, 0x12):             # voltou da suspensão
+                    on_event("sleep", False)
+                elif wp == 0x8013 and lp:           # PBT_POWERSETTINGCHANGE
+                    state = ctypes.cast(lp, ctypes.POINTER(SETTING)).contents.data
+                    if state in (0, 1):
+                        on_event("display", state == 0)
+            elif msg == 0x02B1 and wp in (7, 8):    # WM_WTSSESSION_CHANGE: bloqueou / desbloqueou
+                on_event("lock", wp == 7)
+        except Exception as e:
+            log_error("energia", e)
+        return user32.DefWindowProcW(hwnd, msg, wp, lp)
+
+    ready, box = threading.Event(), {}
+
+    def loop():
+        try:
+            wc = WNDCLASS(lpfnWndProc=WNDPROC(proc), hInstance=kernel32.GetModuleHandleW(None),
+                          lpszClassName=f"EasyRGBPower{threading.get_ident()}")
+            user32.RegisterClassW(ctypes.byref(wc))
+            # janela comum e invisível: uma "message-only" não recebe o aviso de suspensão
+            hwnd = user32.CreateWindowExW(0, wc.lpszClassName, None, 0, 0, 0, 0, 0, None, None, wc.hInstance, None)
+            box["hwnd"] = hwnd
+            box["display"] = bool(user32.RegisterPowerSettingNotification(hwnd, ctypes.byref(display), 0))
+            box["lock"] = bool(ctypes.WinDLL("wtsapi32").WTSRegisterSessionNotification(w.HWND(hwnd), 0))
+        finally:
+            ready.set()
+        msg = w.MSG()
+        while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
+            user32.DispatchMessageW(ctypes.byref(msg))
+
+    threading.Thread(target=loop, daemon=True, name="energia").start()
+    ready.wait(5)
+    diag("power-watch", display=box.get("display"), lock=box.get("lock"))
+    if not (box.get("display") and box.get("lock")):   # o resto continua funcionando; fica registrado no log
+        log_error("energia", RuntimeError(f"o Windows não registrou todos os avisos: {box}"))
+    return box
 
 
 def auto_tick():
@@ -2948,6 +3098,10 @@ def serve():
     threading.Thread(target=vendor_sdks, daemon=True).start()     # kit da Corsair, só se o iCUE existir
     start_tray(url)
     sync_hotkeys()
+    try:
+        start_power_watch()
+    except Exception as e:   # sem os avisos do Windows o app abre normalmente, só não apaga ao dormir
+        log_error("energia", e)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

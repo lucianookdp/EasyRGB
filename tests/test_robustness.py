@@ -43,6 +43,8 @@ class Isolated(unittest.TestCase):
         self.patches = [mock.patch.object(rc, "HERE", self.tmp),
                         mock.patch.object(rc, "PALETTES_FILE", self.tmp / "palettes.json")]
         self.patches += [mock.patch.object(rc, k, self.tmp / v) for k, v in DATA_FILES.items()]
+        # nenhum teste (nem uma tarefa que sobre dele) pode abrir ou falar com o OpenRGB de verdade
+        self.patches += [mock.patch.object(rc, n, return_value=False) for n in ("openrgb_running", "start_openrgb")]
         for p in self.patches:
             p.start()
         rc._hw_cache.clear()

@@ -99,11 +99,14 @@ class TempFiles(unittest.TestCase):
         self.patches = [mock.patch.object(rc, n, self.tmp / f) for n, f in (
             ("STATE_FILE", "last_state.json"), ("PALETTES_FILE", "palettes.json"), ("CLAUDE_FILE", "claude.json"),
             ("PC_FILE", "pc.json"), ("AUTO_FILE", "automations.json"), ("USER_PRESETS_FILE", "my_presets.json"))]
+        # nenhum teste (nem uma tarefa que sobre dele) pode abrir ou falar com o OpenRGB de verdade
+        self.patches += [mock.patch.object(rc, n, return_value=False) for n in ("openrgb_running", "start_openrgb")]
         for p in self.patches:
             p.start()
         rc._hw_cache.clear()
 
     def tearDown(self):
+        rc.stop_effect()
         rc.stop_effect()
         for p in self.patches:
             p.stop()
@@ -595,6 +598,7 @@ class TestApi(TempFiles):
     def tearDown(self):
         self.srv.shutdown()
         self.srv.server_close()
+        rc.stop_effect()   # antes de tirar os aparelhos simulados: um efeito vivo iria para o hardware real
         for p in self.more:
             p.stop()
         super().tearDown()

@@ -185,7 +185,9 @@ When the user asks for something like "when I open Valorant, make it red" or "di
    - `games`: while the executable is open, its preset is used; when it closes, the user's look comes back.
      The preset must exist in `app/palettes.json` or the user's presets (create it first if new).
    - `schedule[].action`: `preset` (value = name), `brightness` (value = %), `off` or `restore` (saved look).
-   - Works while EasyRGB is open (or started with Windows).
+   - `sleep_off` (default `true`): lights off while the screen is locked, the PC is suspended or the monitor is off,
+     then the same look comes back. Lights the person turned off stay off. Send `false` to disable it.
+   - Works while EasyRGB is open (or started with Windows). `sleep_off` alone doesn't keep a startup restore running.
 3. `python rgb_controller.py iniciar-com-windows sim` creates a logon task that restores colors after a reboot and
    closes by itself when nothing needs to keep running (asks for admin once). Outside quick setup, **ask first**: it is
    a system change. `nao` removes it.
