@@ -1411,7 +1411,8 @@ function renderPalette(fromText){
   box.appendChild(a);
   document.querySelectorAll("#mode button").forEach(b=>b.classList.toggle("sel",b.dataset.v===S.mode));
   document.querySelectorAll("#fxseg button").forEach(b=>b.classList.toggle("sel",b.dataset.v===(S.fx||"static")));
-  $("#speedrow").classList.toggle("hide",![S.fx,...Object.values(S.pfx)].some(v=>v&&v!=="static"&&v!=="capa"));   // a capa não tem velocidade $("#spdv").textContent=S.speed;
+  $("#speedrow").classList.toggle("hide",![S.fx,...Object.values(S.pfx)].some(v=>v&&v!=="static"&&v!=="capa"));   // a capa não tem velocidade
+  $("#spdv").textContent=S.speed;
   const live=[...new Set(S.devices.map(fxOf).filter(v=>v!=="static"))];
   $("#fxpill").hidden=!!S.off||!anim();
   $("#bri").value=S.bri; $("#briv").textContent=S.bri+"%"; $("#spd").value=S.speed;
