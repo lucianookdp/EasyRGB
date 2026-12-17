@@ -83,6 +83,23 @@ class KeyboardMap(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "Node não está instalado")
+class ClickableKeys(unittest.TestCase):
+    def test_each_key_knows_its_led_and_name_and_custom_ones_are_marked(self):
+        n = names(lambda k: k["y"] >= 1 and k["x"] < 14.5 and not k["name"].startswith("Number Pad"))
+        js = ("const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\"/g,'&quot;'), tr=s=>s;\n" + CODE +
+              "\nconst n=" + json.dumps(n) + ";\nconst r=kbMapSvg(n,[],new Set([3]));console.log(JSON.stringify({own:(r.svg.match(/class=\"own\"/g)||[]).length,"
+              "idx:(r.svg.match(/data-i=\"\\d+\"/g)||[]).length,title:r.svg.includes('<title>Tab</title>'),noPrefix:!r.svg.includes('Key:')}));")
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "t.js"
+            f.write_text(js, encoding="utf-8")
+            res = subprocess.run([NODE, str(f)], capture_output=True, text=True, encoding="utf-8", timeout=30,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.assertEqual(res.returncode, 0, res.stderr)
+        got = json.loads(res.stdout)
+        self.assertEqual(got, {"own": 1, "idx": len(n), "title": True, "noPrefix": True})
+
+
+@unittest.skipUnless(NODE, "Node não está instalado")
 class LayoutMatchesDriverNames(unittest.TestCase):
     def test_every_named_key_in_the_driver_table_has_a_place(self):
         """Toda tecla que a tabela do app conhece (menos as ISO) cai no layout, não na fileira de sobras."""

@@ -181,6 +181,8 @@
   .recents small{display:block;color:var(--dim);font-size:11.5px;margin-top:2px}
   .recents .tag{font-size:11px;color:var(--muted);border:1px solid var(--border2);border-radius:999px;padding:2px 8px}
   .per.off .kbmap{opacity:.35}
+  .kbmap rect{cursor:pointer;transition:opacity .12s} .kbmap rect:hover{stroke:var(--text);stroke-width:.08}
+  .kbmap rect.own{stroke:var(--text);stroke-width:.06;stroke-dasharray:.18 .12}
   .paltools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .harm{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
   .harm[hidden]{display:none}
@@ -1548,7 +1550,7 @@ function kbLayout(){
   return KB_LAYOUT;
 }
 const kbName=n=>String(n||"").trim().toLowerCase().replace(/^key:\s*/,"");
-function kbMapSvg(names, colors){
+function kbMapSvg(names, colors, custom=new Set()){
   const L=kbLayout(), has=new Set(names.map(kbName)), keys=[], extra=[];
   names.forEach((n,i)=>{
     let k=kbName(n), p=L[k];
@@ -1558,7 +1560,7 @@ function kbMapSvg(names, colors){
   if(keys.length<8) return null;   // não parece um teclado de verdade: sem desenho
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   keys.forEach(({p})=>{ x0=Math.min(x0,p.x); y0=Math.min(y0,p.y); x1=Math.max(x1,p.x+p.w); y1=Math.max(y1,p.y+p.h); });
-  const cols=Math.max(8,Math.floor(x1-x0)), rect=(x,y,w,h,i)=>`<rect x="${x-x0}" y="${y-y0}" width="${w-.1}" height="${h-.1}" rx=".18" fill="${colors[i]||"#27272a"}"/>`;
+  const cols=Math.max(8,Math.floor(x1-x0)), rect=(x,y,w,h,i)=>`<rect data-i="${i}" x="${x-x0}" y="${y-y0}" width="${w-.1}" height="${h-.1}" rx=".18" fill="${colors[i]||"#27272a"}"${custom.has(i)?' class="own"':""}><title>${esc(String(names[i]??"").replace(/^key:\s*/i,""))}</title></rect>`;
   let out=keys.map(({p,i})=>rect(p.x,p.y,p.w,p.h,i)).join(""), h=y1-y0;
   extra.slice(0,60).forEach(({i},n)=>{ out+=rect(x0+n%cols,y1+.4+Math.floor(n/cols),1,1,i); });
   if(extra.length) h+=.4+Math.ceil(Math.min(extra.length,60)/cols);
@@ -1574,7 +1576,7 @@ function renderPeriph(){
   $("#perCard").previousElementSibling.hidden=$("#perCard").hidden=!ps.length;
   const colorsOf=plan();
   box.innerHTML=ps.map(d=>{
-    const on=!S.disabled.has(d.id), cur=S.pfx[d.id]||"", kb=d.type==="KEYBOARD"&&d.led_names?.length?kbMapSvg(d.led_names,colorsOf[d.id]||[]):null;
+    const on=!S.disabled.has(d.id), cur=S.pfx[d.id]||"", kb=d.type==="KEYBOARD"&&d.led_names?.length?kbMapSvg(d.led_names,colorsOf[d.id]||[],new Set(Object.keys(S.overrides[d.id]||{}).filter(k=>/^L\d+$/.test(k)).map(k=>+k.slice(1)))):null;
     const pill=(v,label)=>`<button class="pill ${cur===v?"sel":""}" data-pe="${d.id}" data-v="${v}">${v?icon(FXICON[v]):icon("link")}${esc(tr(label))}</button>`;
     return `<div class="per ${on?"":"off"}">
       <div class="perh"><div class="uic">${icon(tIcon(d.type))}</div><div class="un"><b>${esc(tName(d.type))}</b><small title="${esc(tr(PERSIST_TIP[d.persist||"none"]))}">${esc(nick(d)||d.name)} · ${esc(tr(PERSIST[d.persist||"none"][1]))}</small></div>
@@ -1585,10 +1587,12 @@ function renderPeriph(){
         <label class="prange"><span>${esc(tr("Brilho"))}</span><input type="range" min="5" max="100" step="5" value="${S.pbri[d.id]??100}" data-pbri="${d.id}"><b>${S.pbri[d.id]??100}%</b></label>
         ${!["static","tela"].includes(fxOf(d))?`<label class="prange"><span>${esc(tr("Velocidade"))}</span><input type="range" min="1" max="10" value="${S.pspd[d.id]??S.speed}" data-pspd="${d.id}"><b>${S.pspd[d.id]??S.speed}</b></label>`:""}
       </div></div>
-      ${kb?kb.svg:""}
+      ${kb?kb.svg.replace("<svg ",`<svg data-dev="${d.id}" `):""}
       <div id="pdev-${d.id}"></div>
     </div>`;
   }).join("");
+  box.querySelectorAll(".kbmap").forEach(svg=>svg.onclick=e=>{ const r=e.target.closest("rect[data-i]"); if(!r) return;
+    const id=+svg.dataset.dev, i=+r.dataset.i; openPicker(r, r.getAttribute("fill"), {kind:"keys", ids:[id], leds:[i]}); });
   box.querySelectorAll("[data-pe]").forEach(b=>b.onclick=()=>{ const id=+b.dataset.pe, v=b.dataset.v;
     if(v) S.pfx[id]=v; else delete S.pfx[id]; changed();
     if(v&&v!=="static") toast(tr("{x}: deixe o EasyRGB aberto para o efeito continuar.",{x:tr(FXNAME[v])})); });
