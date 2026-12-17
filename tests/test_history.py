@@ -67,5 +67,39 @@ class History(Isolated):
                 rc.quick("recent", bad)
 
 
+class Undo(History):
+    def test_undo_walks_back_one_step_at_a_time(self):
+        applied = []
+        for i, c in enumerate(("#111111", "#222222", "#333333")):
+            self.put([c], now=1000 + i * 100)
+        orig = rc.apply_saved
+        rc.apply_saved = lambda L, **k: applied.append(L["palette"])
+        self.addCleanup(setattr, rc, "apply_saved", orig)
+        rc.undo_look()
+        self.assertEqual(applied[-1], ["#222222"])
+        self.assertEqual([x["palette"][0] for x in rc.history_list()], ["#222222", "#111111"])
+        rc.undo_look()
+        self.assertEqual(applied[-1], ["#111111"])
+        with self.assertRaises(ValueError):   # sem mais nada para trás
+            rc.undo_look()
+        self.assertEqual(len(rc.history_list()), 1)
+
+    def test_undo_with_empty_or_broken_history(self):
+        with self.assertRaises(ValueError):
+            rc.undo_look()
+        rc._save(rc._history_file(), "{não é json")
+        with self.assertRaises(ValueError):
+            rc.undo_look()
+
+    def test_phone_command_is_registered_and_state_reports_it(self):
+        import phone
+        self.assertIn("back", phone.COMMANDS)
+        self.assertNotIn("undo", phone.COMMANDS)   # "Desfazer tudo" nunca chega ao celular
+        self.assertFalse(len(rc.history_list()) > 1)
+        self.put(["#111111"], now=1000)
+        self.put(["#222222"], now=2000)
+        self.assertTrue(len(rc.history_list()) > 1)
+
+
 if __name__ == "__main__":
     unittest.main()

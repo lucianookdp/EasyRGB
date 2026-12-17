@@ -241,7 +241,7 @@ def state():
             "brightness": L["brightness"], "effect": ui.get("effect") or "static", "music": ui.get("music") if ui.get("music") in rc.MUSIC_STYLES else "fluxo", "speed": ui.get("speed", 3),
             "pfx": ui.get("pfx") or {}, "pbri": ui.get("pbri") or {}, "pspd": ui.get("pspd") or {},
             "devices": device_list() if connected else [], "presets": rc.load_palettes(),
-            "user": list(rc.user_presets())}
+            "user": list(rc.user_presets()), "back": len(rc.history_list()) > 1}
 
 
 def _awake():
@@ -254,6 +254,7 @@ def _awake():
 def _paint(L):
     _awake()
     rc.apply_saved(L, persist=True)
+    rc.push_history()   # cada mudança do celular entra na lista de recentes, e o "Desfazer" volta por ela
     rc._bump()   # a tela do PC recarrega sozinha (sem notificação)
 
 
@@ -327,7 +328,14 @@ def cmd_image(body):
     cmd_look({"colors": rc.image_colors(data)})
 
 
-COMMANDS = {"look": cmd_look, "power": cmd_power, "preset": cmd_preset, "image": cmd_image}
+def cmd_back(body):
+    """Volta ao visual anterior. Só mexe nas luzes: nada de configurações."""
+    _awake()
+    rc.undo_look()
+    rc._bump()
+
+
+COMMANDS = {"look": cmd_look, "power": cmd_power, "preset": cmd_preset, "image": cmd_image, "back": cmd_back}
 
 
 # ---------------------------------------------------------------- servidor

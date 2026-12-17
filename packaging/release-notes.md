@@ -9,6 +9,7 @@ EasyRGB 1.4.0 adds control from your phone, music that follows the bass, colors 
 - **Game cover in game mode:** a Steam game can light the PC with the colors of its cover. EasyRGB reads the cover Steam already keeps on your PC and downloads nothing.
 - **Keyboard color map:** the keyboard card draws your keyboard with the color of each key.
 - **Palette tools:** color combinations, a shuffle button, an eyedropper where the browser supports it, and drag to reorder colors.
+- **Undo on the phone:** a button at the top of the phone page goes back to the previous look, one step at a time.
 - **Recent looks:** go back to any of your last looks from the **⋯** menu or the tray icon.
 - **Refresh button:** the bar at the bottom can send the look to every device again.
 - **Light theme and accessibility:** a light theme in the **⋯** menu, focus rings, and less motion if Windows asks for it.

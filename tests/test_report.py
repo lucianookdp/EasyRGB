@@ -40,6 +40,21 @@ class Report(Isolated):
             rep = rc.diagnostics(update=False)
         self.assertNotIn("update", rep)
 
+    def test_open_external_only_accepts_project_links(self):
+        ok = ["https://github.com/lucianookdp/EasyRGB", "https://github.com/lucianookdp/EasyRGB/issues/new?template=hardware-test.yml",
+              "https://github.com/lucianookdp/EasyRGB/releases/latest"]
+        bad = ["http://github.com/lucianookdp/EasyRGB", "https://github.com/lucianookdp/EasyRGB-evil", "https://github.com/lucianookdp/EasyRGBx/a",
+               "https://evil.example/https://github.com/lucianookdp/EasyRGB", "https://github.com.evil.example/lucianookdp/EasyRGB",
+               "file:///C:/Windows/System32/calc.exe", "javascript:alert(1)", "https://github.com/lucianookdp/EasyRGB x", "", None, 5, "https://github.com/lucianookdp/EasyRGB/" + "a" * 400]
+        with mock.patch.object(rc.webbrowser, "open") as op:
+            for u in ok:
+                rc.open_external(u)
+            self.assertEqual(op.call_count, len(ok))
+            for u in bad:
+                with self.subTest(u), self.assertRaises(ValueError):
+                    rc.open_external(u)
+            self.assertEqual(op.call_count, len(ok))
+
     def test_phone_server_has_no_desktop_routes(self):
         src = (Path(__file__).resolve().parent.parent / "app" / "phone.py").read_text(encoding="utf-8")
         for word in ("report", "history", "cover", "star", "wallpaper", "/api/", "settings", "import", "export"):

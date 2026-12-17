@@ -2560,6 +2560,27 @@ def push_history(now=None):
         _save(_history_file(), json.dumps(items[:HISTORY_MAX], ensure_ascii=False))
 
 
+_OPEN_OK = re.compile(r"https://github\.com/lucianookdp/EasyRGB(?:[/?#][^\s]*)?\Z")
+
+
+def open_external(url):
+    """Abre um link do próprio EasyRGB no navegador PADRÃO da pessoa (a janela do app roda no Edge ou no Chrome, que
+    podem não ser o navegador dela). Só aceita páginas do projeto no GitHub."""
+    if not isinstance(url, str) or len(url) > 300 or not _OPEN_OK.match(url):
+        raise ValueError("Esse link não pode ser aberto por aqui")
+    webbrowser.open(url)
+
+
+def undo_look():
+    """Volta ao visual anterior (o celular usa isto). Tira o visual de agora da lista; pedir de novo volta mais um passo."""
+    with _history_lock:
+        items = history_list()
+        if len(items) < 2:
+            raise ValueError("Não há visual anterior")
+        _save(_history_file(), json.dumps(items[1:], ensure_ascii=False))
+    apply_saved(items[1], persist=True)
+
+
 def recent_label(entry, pt=True):
     """Texto de um visual recente no menu da bandeja: o preset (ou 'Cores personalizadas') e o efeito."""
     ui = entry.get("ui") if isinstance(entry.get("ui"), dict) else {}
@@ -3438,6 +3459,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True})
             if self.path == "/api/autostart":
                 return self._send(200, {"ok": True, "autostart": set_autostart(bool(body.get("on")))})
+            if self.path == "/api/open-url":   # abre no navegador padrão (só links do projeto)
+                open_external(body.get("url"))
+                return self._send(200, {"ok": True})
             if self.path == "/api/image":   # {"image": base64} -> cores; nada é gravado em disco
                 import base64
                 try:
