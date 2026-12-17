@@ -1,7 +1,9 @@
 """Rotas novas (recentes, capa, relatório, estrela): só a janela do app fala com elas; site aberto no navegador não."""
 import sys
 import threading
+import time
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -31,6 +33,47 @@ class NewRoutesAreLocalOnly(Isolated):
                 self.assertEqual(get(path, **{"Sec-Fetch-Site": "cross-site"}), 403)
                 self.assertEqual(get(path, Host="evil.example"), 403)
                 self.assertNotEqual(get(path), 403)   # a janela do app continua passando
+
+
+class QuitForInstaller(Isolated):
+    """O instalador fecha o app por /api/quit (o taskkill não alcança um app de administrador)."""
+
+    def _post(self, port, **headers):
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/quit", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json", **headers})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                return r.status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    def test_quit_is_local_only_and_closes_the_app(self):
+        srv = rc.Server(("127.0.0.1", 0), rc.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        port = srv.server_address[1]
+        before = len(rc._exit_attempts)
+        self.assertEqual(self._post(port, Origin="http://evil.example"), 403)
+        self.assertEqual(self._post(port, **{"Sec-Fetch-Site": "cross-site"}), 403)
+        self.assertEqual(self._post(port, Host="evil.example"), 403)
+        time.sleep(0.6)
+        self.assertEqual(len(rc._exit_attempts), before)   # nada fechou
+        self.assertEqual(self._post(port), 200)
+        for _ in range(30):
+            if len(rc._exit_attempts) > before:
+                break
+            time.sleep(0.2)
+        self.assertEqual(len(rc._exit_attempts), before + 1)
+
+    def test_phone_cannot_quit_the_app(self):
+        import phone
+        self.assertNotIn("quit", phone.COMMANDS)
+        self.assertNotIn("sair", phone.COMMANDS)
+
+    def test_sair_without_a_running_app_does_nothing(self):
+        with mock.patch.object(rc, "UI_PORT", 1):   # porta fechada
+            self.assertFalse(rc.ask_running_app_to_quit())
 
 
 if __name__ == "__main__":

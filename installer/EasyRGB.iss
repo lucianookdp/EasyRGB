@@ -107,6 +107,8 @@ Filename: "{app}\EasyRGB.exe"; Description: "{cm:Open}"; WorkingDir: "{app}"; Fl
 Type: filesandordirs; Name: "{app}\_internal"
 
 [UninstallRun]
+; primeiro pede ao app que feche sozinho (o taskkill não alcança um app que roda como administrador)
+Filename: "{app}\EasyRGB.exe"; Parameters: "sair --openrgb"; Flags: runhidden waituntilterminated; RunOnceId: "QuitApp"
 Filename: "{sys}\taskkill.exe"; Parameters: "/im EasyRGB.exe /f"; Flags: runhidden; RunOnceId: "KillApp"
 ; tira o "Restaurar ao ligar o PC" (a tarefa foi criada como admin: o Windows pede permissão)
 Filename: "{app}\EasyRGB.exe"; Parameters: "iniciar-com-windows nao"; Flags: runhidden waituntilterminated; RunOnceId: "DelTask"
@@ -120,6 +122,15 @@ Type: files; Name: "{app}\configurado.ok"
 Type: files; Name: "{app}\app\easyrgb.log"
 
 [Code]
+// antes de copiar os arquivos (instalar ou atualizar): fecha o EasyRGB que estiver aberto, inclusive o de administrador
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var Code: Integer;
+begin
+  if FileExists(ExpandConstant('{app}\EasyRGB.exe')) then
+    Exec(ExpandConstant('{app}\EasyRGB.exe'), 'sair', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := '';
+end;
+
 function NotConfigured(): Boolean;
 begin
   Result := not FileExists(ExpandConstant('{app}\configurado.ok'));

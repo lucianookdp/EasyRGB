@@ -2397,6 +2397,38 @@ def quit_app_now(code=0):
 _exit_attempts = []
 
 
+def quit_for_installer(stop_openrgb=False):
+    """O instalador não consegue fechar (taskkill) um EasyRGB que roda como administrador; este pedido, que vem de
+    dentro, consegue. O OpenRGB só é fechado na desinstalação."""
+    time.sleep(0.3)   # deixa a resposta chegar
+    try:
+        stop_effect()
+    except Exception:
+        pass
+    if stop_openrgb:
+        subprocess.run(["taskkill", "/im", "OpenRGB.exe", "/f"], capture_output=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    quit_app_now(0)
+
+
+def ask_running_app_to_quit(stop_openrgb=False):
+    """CLI 'sair': pede ao EasyRGB que está rodando para fechar e espera ele sair. Sem app rodando, não faz nada."""
+    import urllib.request
+    req = urllib.request.Request(f"http://127.0.0.1:{UI_PORT}/api/quit", data=json.dumps({"openrgb": stop_openrgb}).encode(),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        urllib.request.urlopen(req, timeout=3).read()
+    except Exception:
+        return False
+    for _ in range(40):
+        time.sleep(0.25)
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{UI_PORT}/api/state", timeout=1).read()
+        except Exception:
+            return True
+    return False
+
+
 def _launch_outside(cmdline):
     """Abre um processo FORA do EasyRGB, pelo serviço de gerenciamento do Windows (WMI), escondido.
     Quando o EasyRGB foi aberto pela tarefa "Restaurar ao ligar o PC", o Windows encerra tudo o que ele abriu
@@ -3459,6 +3491,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": True})
             if self.path == "/api/autostart":
                 return self._send(200, {"ok": True, "autostart": set_autostart(bool(body.get("on")))})
+            if self.path == "/api/quit":   # usado pelo instalador/desinstalador: fecha o app mesmo se ele rodar como administrador
+                threading.Thread(target=quit_for_installer, args=(bool(body.get("openrgb")),), daemon=True).start()
+                return self._send(200, {"ok": True})
             if self.path == "/api/open-url":   # abre no navegador padrão (só links do projeto)
                 open_external(body.get("url"))
                 return self._send(200, {"ok": True})
@@ -3707,6 +3742,9 @@ def cli(argv):
         return
     if cmd == "restaurar":   # restaurar arquivo.json
         print("OK:", restore_backup(json.loads(Path(argv[1]).read_text(encoding="utf-8")), apply_now=False))
+        return
+    if cmd == "sair":   # usado pelo instalador e pelo desinstalador
+        ask_running_app_to_quit("--openrgb" in argv[1:])
         return
     if cmd == "celular" and argv[1:] == ["remover"]:   # usado pelo desinstalador: tira a regra do firewall
         phone.remove(sys.modules[__name__])
