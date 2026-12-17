@@ -1,0 +1,47 @@
+"""Relatório de suporte: sem nome de usuário nem pastas, e só pela janela do app."""
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_robustness import Isolated, rc  # noqa: E402
+
+
+class Report(Isolated):
+    def test_redact_removes_user_and_paths(self):
+        home = str(Path.home())
+        user = os.environ.get("USERNAME", "zzuser")
+        text = f"erro em {home}\\AppData\\x.log e {home.replace(chr(92), '/')}/y e C:\\Users\\Outra Pessoa\\z, user={user}"
+        out = rc.redact(text)
+        self.assertNotIn(home, out)
+        self.assertNotIn("Outra", out)
+        if len(user) >= 3:
+            self.assertNotIn(user.lower(), out.lower())
+        self.assertIn("<home>", out)
+
+    def test_redact_leaves_normal_text(self):
+        self.assertEqual(rc.redact("Teclado Logitech G512 ok"), "Teclado Logitech G512 ok")
+
+    def test_support_report_is_clean_and_small(self):
+        rep = {"easyrgb": "1.4.0", "windows": f"Windows em {Path.home()}", "devices": [{"name": "Teclado"}],
+               "log_tail": [f"ERRO ao abrir {Path.home()}\\a.txt", "tudo certo"], "diag_tail": ["x falhou"], "token": "SEGREDO"}
+        with mock.patch.object(rc, "diagnostics", return_value=rep):
+            out = rc.support_report()
+        self.assertNotIn(str(Path.home()), out)
+        self.assertNotIn("SEGREDO", out)            # só entram os campos da lista
+        self.assertIn("ERRO ao abrir", out)
+        self.assertNotIn("tudo certo", out)         # linhas normais do log ficam de fora
+        self.assertLess(len(out), 20000)
+
+    def test_phone_server_has_no_desktop_routes(self):
+        src = (Path(__file__).resolve().parent.parent / "app" / "phone.py").read_text(encoding="utf-8")
+        for word in ("report", "history", "cover", "star", "wallpaper", "/api/", "settings", "import", "export"):
+            with self.subTest(word):
+                self.assertNotIn(f'route == "{word}', src)
+                self.assertNotIn(f'"{word}"', src.replace('"star"', "").replace('"import"', "")) if word in ("report", "history", "cover", "wallpaper") else None
+
+
+if __name__ == "__main__":
+    unittest.main()

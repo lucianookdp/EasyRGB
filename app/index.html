@@ -21,6 +21,19 @@
     --ai:#a78bfa; --ai-bg:#a78bfa14; --ai-text:#ddd6fe; --ai-border:#a78bfa40; --ai-hover:#c4b5fd;
     --r:12px;
   }
+  /* tema claro: só troca as variáveis; fica escondido no menu ⋯ */
+  :root[data-theme=light]{color-scheme:light;
+    --bg:#f6f6f7; --surface:#ffffff; --surface2:#ffffff; --surface3:#ececef;
+    --border:#e1e1e6; --border2:#cfcfd6; --text:#18181b; --muted:#52525b; --dim:#6b6b76;
+    --on-text:#ffffff; --primary-hover:#2c2c31; --hover-border:#b4b4bd; --sel-border:#71717a;
+    --line-soft:#0000001f; --top-bg:#f6f6f7d9; --shadow:#00000033; --knob-off:#ffffff;
+    --ok:#16a34a; --ok-text:#166534; --ok-strong:#14532d; --err:#dc2626;
+    --warn:#d97706; --warn-text:#92400e; --warn-strong:#78350f;
+    --ai:#7c3aed; --ai-bg:#7c3aed14; --ai-text:#5b21b6; --ai-border:#7c3aed40; --ai-hover:#6d28d9}
+  :root[data-theme=light] .menu{box-shadow:0 18px 50px -12px #0000003d}
+  /* teclado e leitor de tela: anel de foco visível em tudo que se clica */
+  :focus-visible{outline:2px solid var(--c2);outline-offset:2px;border-radius:6px}
+  @media(prefers-reduced-motion:reduce){ *,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important} }
   *{box-sizing:border-box}
   [hidden]{display:none!important}
   html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
@@ -168,6 +181,27 @@
   .menu a.mlink .i{width:16px;height:16px;color:var(--muted)}
   .starnote .btn{text-decoration:none}
   @media(max-width:520px){.starnote{left:12px;right:12px;max-width:none}}
+  .recents{display:grid;gap:8px;margin-top:12px}
+  .recents button{display:grid;grid-template-columns:96px 1fr auto;gap:12px;align-items:center;text-align:left;width:100%;padding:8px;border:1px solid var(--border);border-radius:11px;background:var(--bg);color:var(--text);font-size:13px}
+  .recents button:hover{border-color:var(--border2);background:var(--surface2)}
+  .recents .rg{height:30px;border-radius:7px}
+  .recents small{display:block;color:var(--dim);font-size:11.5px;margin-top:2px}
+  .recents .tag{font-size:11px;color:var(--muted);border:1px solid var(--border2);border-radius:999px;padding:2px 8px}
+  .per.off .kbmap{opacity:.35}
+  .paltools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .harm{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+  .harm[hidden]{display:none}
+  .harm button{display:flex;flex-direction:column;gap:6px;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text);font-size:12.5px;text-align:left}
+  .harm button:hover{border-color:var(--border2);background:var(--surface2)}
+  .harm i{display:block;height:22px;border-radius:6px}
+  .swatch[draggable=true]{cursor:grab} .swatch.dragging{opacity:.4} .swatch.over{outline:2px solid var(--dim);outline-offset:2px}
+  @keyframes pshift{to{background-position:100% 0}}
+  @keyframes pulse{35%{transform:scale(1.012);filter:brightness(1.3)}}
+  @media(prefers-reduced-motion:no-preference){
+    .preset:hover .bar{background:var(--pg2);background-size:200% 100%;animation:pshift 2.4s linear infinite}
+    .strip.pulse{animation:pulse .55s ease-out}
+  }
+  .kbmap{display:block;width:100%;max-width:560px;height:auto;margin:14px 0 4px}
   .imgopts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:2px 0 12px}
   .imgopts .seg button{padding:0 12px}
   .fxnote{margin:8px 0 0;font-size:11.5px;color:var(--dim)}
@@ -274,6 +308,7 @@
   .game{border:1px solid var(--border);border-radius:11px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
   .game.off{opacity:.55}
   .game .gbar{height:6px}
+  .game .gbar.cover{height:56px;background-size:cover;background-position:center;border-radius:10px 10px 0 0}
   .game .gb{padding:10px 12px;display:flex;flex-direction:column;gap:8px;flex:1}
   .game .gt{display:flex;align-items:center;gap:8px}
   .game .gt b{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -426,6 +461,7 @@
   @media(max-width:480px){#stxt{display:none}}
   .menuw{position:relative}
   .menu{position:absolute;right:0;top:40px;z-index:40;min-width:250px;padding:6px;background:var(--surface2);border:1px solid var(--border2);border-radius:12px;box-shadow:0 18px 50px -12px #000}
+  .menu button.mini{height:30px;font-size:12px;color:var(--dim)}
   .menu button{display:flex;align-items:center;gap:10px;width:100%;height:38px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--text);font-size:13px;text-align:left}
   .menu button:hover{background:var(--surface3)}
   .menu button .i{width:16px;height:16px;color:var(--muted)}
@@ -600,6 +636,19 @@
   #toast.ok .i{color:var(--ok)} #toast.err .i{color:var(--err)} #toast.ai .i{color:var(--ai)}
   .spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
   /* ---------- telas pequenas (celular / janela estreita) ---------- */
+  /* navegação entre seções: fica colada no topo, marca onde você está */
+  .jump{position:sticky;top:58px;z-index:15;display:flex;gap:6px;padding:8px 0;margin:-8px 0 -4px;overflow-x:auto;scrollbar-width:none;background:linear-gradient(var(--bg) 70%,transparent)}
+  .jump::-webkit-scrollbar{display:none}
+  .jump a{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:13px;font-weight:500;text-decoration:none;white-space:nowrap;flex:none}
+  .jump a:hover{color:var(--text);border-color:var(--border2)}
+  .jump a.on{color:var(--on-text);background:var(--text);border-color:var(--text)}
+  .jump a .i{width:15px;height:15px}
+  .sect{scroll-margin-top:110px}
+  .card{box-shadow:0 1px 0 var(--line-soft) inset,0 10px 30px -22px var(--shadow)}
+  .ch{padding:16px 18px} .cb{padding:18px}
+  @media(min-width:760px) and (max-width:1100px){ main{padding:18px 22px 120px} .presets{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))} .perlist{display:grid;grid-template-columns:1fr 1fr;gap:12px} }
+  @media(max-width:700px){ .jump{top:58px;margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px} .ch{padding:14px} .cb{padding:14px} .ch{flex-wrap:wrap} }
+  @supports(padding:max(0px)){ main{padding-left:max(var(--pl,28px),env(safe-area-inset-left));padding-right:max(var(--pl,28px),env(safe-area-inset-right))} }
   main{overflow-x:clip}
   .lgrid>*,.col,.ctl,.per,.unit{min-width:0}
   .perlist{grid-template-columns:repeat(auto-fit,minmax(min(560px,100%),1fr))}
@@ -637,7 +686,9 @@
       <button id="reconnect"><span data-i="refresh"></span>Procurar dispositivos de novo</button>
       <button id="phoneMenu"><span data-i="phone"></span>Controlar pelo celular</button>
       <div class="msep"></div>
+      <button id="recentBtn"><span data-i="clock"></span>Recentes</button>
       <button id="goAuto"><span data-i="zap"></span>Automação</button>
+      <button id="themeBtn" role="switch" aria-checked="false"><span data-i="sun"></span>Tema claro</button>
       <label class="mlang"><span data-i="globe"></span>Idioma<select id="langSel"></select></label>
       <div class="msep"></div>
       <button id="exportBtn"><span data-i="download"></span>Exportar configurações</button>
@@ -647,6 +698,7 @@
       <button id="undoBtn" class="danger"><span data-i="reset"></span>Desfazer tudo...</button>
       <div class="msep"></div>
       <a id="starMenu" class="mlink" href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener"><span data-i="star"></span>Dar uma estrela no GitHub</a>
+      <button id="reportBtn" class="mini" title="Copia um resumo do seu PC e dos aparelhos para colar num pedido de ajuda. Sem seu nome de usuário e sem pastas. Nada é enviado."><span data-i="clipboard"></span>Copiar relatório para suporte</button>
       <div class="mver"><span class="vlink">EasyRGB <span class="appver"></span></span><a href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener"><span data-i="github"></span>GitHub</a></div>
     </div>
   </div>
@@ -657,7 +709,12 @@
 <main>
   <div class="conflict" id="conflicts" hidden></div>
   <div class="page" data-page="light">
-    <div class="sect"><span>Cores</span></div>
+    <nav class="jump" id="jump" aria-label="Seções">
+    <a href="#sec-cores" data-s="sec-cores"><span data-i="gradient"></span>Cores</a>
+    <a href="#sec-pc" data-s="sec-pc"><span data-i="cpuchip"></span>Computador</a>
+    <a href="#sec-per" data-s="sec-per"><span data-i="keyboard"></span>Periféricos</a>
+  </nav>
+    <div class="sect" id="sec-cores"><span>Cores</span></div>
     <div class="lgrid">
     <section class="card" id="palCard">
       <div class="ch">
@@ -674,6 +731,12 @@
       <div class="cb">
         <div class="strip" id="strip"></div>
         <div class="swatches" id="swatches"></div>
+        <div class="paltools" id="palTools">
+          <button class="btn sm ghost" id="harmBtn" aria-expanded="false" title="Combinações de cores a partir da primeira cor da paleta"><span data-i="palette"></span>Combinações</button>
+          <button class="btn sm ghost" id="randBtn" title="Uma paleta nova ao acaso"><span data-i="dices"></span>Sortear</button>
+          <button class="btn sm ghost" id="pickBtn" hidden title="Pegar uma cor de qualquer lugar da tela"><span data-i="pipette"></span>Conta-gotas</button>
+        </div>
+        <div class="harm" id="harm" hidden></div>
         <div class="hexline"><div class="field"><span data-i="hash"></span><input id="hex" class="mono" spellcheck="false" placeholder="Cole uma paleta: #FF2E88, 9B3DFF, rgb(0,217,200)"></div></div>
         <div class="imgopts" id="imgOpts" hidden><span class="lb2">Cores da imagem</span>
           <div class="seg" id="imgCount"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button><button data-v="6">6</button></div>
@@ -692,7 +755,7 @@
           </div>
           <div class="ctl">
             <label class="lb">Brilho <span id="briv" class="dim">100%</span></label>
-            <input type="range" id="bri" min="5" max="100" value="100" style="margin:12px 0 0">
+            <input type="range" id="bri" aria-label="Brilho" min="5" max="100" value="100" style="margin:12px 0 0">
           </div>
           <div class="ctl full"><div class="speedrow" id="speedrow"><span class="dim">Velocidade</span><input type="range" id="spd" min="1" max="10" value="3"><span id="spdv" class="dim">3</span>
               <label class="wdir" id="wdirRow">Direção <select id="wdir"><option value="direita">Para a direita</option><option value="esquerda">Para a esquerda</option><option value="baixo">Para baixo</option><option value="cima">Para cima</option><option value="centro">Do centro para fora</option><option value="dentro">De fora para o centro</option></select></label></div></div>
@@ -709,7 +772,7 @@
     </section>
     </div>
 
-    <div class="sect"><span>Computador</span></div>
+    <div class="sect" id="sec-pc"><span>Computador</span></div>
     <section class="card zone-card" id="pcCard">
       <div class="ch">
         <div class="tic big"><span data-i="cpuchip"></span></div>
@@ -746,6 +809,7 @@
     </section>
 
     <div class="sect"><span>Periféricos</span></div>
+    <div class="sect" id="sec-per"><span>Periféricos</span></div>
     <section class="card zone-card" id="perCard">
       <div class="cb"><div class="mstyle" hidden><span class="lb2">Estilo da música</span><div class="seg mseg">
           <button data-v="fluxo"><span data-i="waves"></span>Fluxo</button>
@@ -891,6 +955,15 @@
   </div>
 </div>
 
+<div class="wiz" id="recent" hidden role="dialog" aria-modal="true" aria-labelledby="recentTitle">
+  <div class="wbox">
+    <div class="wtop"><h2 id="recentTitle">Recentes</h2><span class="sp"></span>
+      <button class="ib" id="recentClose" title="Fechar"><span data-i="x"></span></button></div>
+    <p class="dim small" id="recentNote">Os últimos visuais que você aplicou. Clique em um para ver no PC; depois é só Aplicar ou Descartar.</p>
+    <div class="recents" id="recentList"></div>
+  </div>
+</div>
+
 <div class="wiz" id="news" hidden role="dialog" aria-modal="true" aria-labelledby="newsTitle">
   <div class="wbox">
     <div class="wtop"><h2 id="newsTitle">What's new</h2><span class="sp"></span>
@@ -967,6 +1040,10 @@ const I = {
   grid:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
   square:'<rect width="14" height="14" x="5" y="5" rx="2"/>',
   star:'<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+  dices:'<rect width="12" height="12" x="2" y="10" rx="2" ry="2"/><path d="m17.92 14 3.5-3.5a2.24 2.24 0 0 0 0-3l-5-4.92a2.24 2.24 0 0 0-3 0L10 6"/><path d="M6 18h.01M10 14h.01M15 6h.01M18 9h.01"/>',
+  pipette:'<path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/>',
+  palette:'<circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/>',
+  clipboard:'<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
   github:'<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/>',
   stop:'<rect x="4" y="4" width="16" height="16" rx="2"/>',
   help:'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
@@ -1035,7 +1112,7 @@ if(!["pt","en"].includes(LANG_CODE)){
 }
 document.documentElement.lang=LANG==="pt"?"pt-BR":(Object.keys(XT).length?LANG_CODE:"en");
 const EN={
-  "Estilo":"Style","Usa o Wallpaper Engine se ele estiver aberto, senão o do Windows":"Uses Wallpaper Engine if it is open, otherwise the Windows one","Wallpaper Engine":"Wallpaper Engine","Windows":"Windows","O Wallpaper Engine não está aberto ou ainda está carregando. Espere um pouco e tente de novo, ou escolha Windows.":"Wallpaper Engine isn't open or is still loading. Wait a moment and try again, or choose Windows.","Gostando do EasyRGB? Uma estrela no GitHub ajuda outras pessoas a encontrar o projeto.":"Enjoying EasyRGB? A star on GitHub helps other people find the project.","Dar uma estrela":"Give a star","Agora não":"Not now","Dar uma estrela no GitHub":"Star on GitHub","Cores da imagem":"Image colors","Sólidas":"Solid","Naturais":"Natural","Cores vivas e cheias, as que mais aparecem nos LEDs":"Vivid, full colors, the ones that show best on LEDs","Mantém o tom real da imagem":"Keeps the real tone of the image","Reaplicar o visual em todos os aparelhos (use se alguma luz ficou diferente)":"Re-apply the look to all devices (use it if a light looks different)","Do wallpaper":"From wallpaper","Usar as cores do papel de parede que você usa agora (Wallpaper Engine ou Windows)":"Use the colors of the wallpaper you have now (Wallpaper Engine or Windows)","Cores do Wallpaper Engine na paleta. Clique em Aplicar para manter.":"Wallpaper Engine colors are in the palette. Click Apply to keep them.","Cores do papel de parede do Windows na paleta. Clique em Aplicar para manter.":"Windows wallpaper colors are in the palette. Click Apply to keep them.","Não achei o seu papel de parede. Use o botão Da imagem para escolher um arquivo.":"Couldn't find your wallpaper. Use the From image button to pick a file.","Estilo da música":"Music style","Fluxo":"Flow","Troca de cor":"Color change","Piscar":"Flash","Onda na batida":"Beat wave","Conecte o celular no mesmo Wi-Fi do PC.":"Connect the phone to the same Wi-Fi as the PC.","Aponte a câmera para o código.":"Point the camera at the code.","Adicione a página à tela inicial.":"Add the page to your home screen.","Copiar link":"Copy link","Link copiado":"Link copied",
+  "Estilo":"Style","Seções":"Sections","Periféricos":"Peripherals","Copiar relatório para suporte":"Copy support report","Copia um resumo do seu PC e dos aparelhos para colar num pedido de ajuda. Sem seu nome de usuário e sem pastas. Nada é enviado.":"Copies a summary of your PC and devices to paste into a help request. No username, no folders. Nothing is sent.","Relatório copiado. Cole onde estiver pedindo ajuda. Nada foi enviado.":"Report copied. Paste it wherever you're asking for help. Nothing was sent.","Tema claro":"Light theme","Combinações":"Combinations","Combinações de cores a partir da primeira cor da paleta":"Color combinations based on the first color of the palette","Sortear":"Shuffle","Uma paleta nova ao acaso":"A new random palette","Conta-gotas":"Eyedropper","Pegar uma cor de qualquer lugar da tela":"Pick a color from anywhere on the screen","Análogas":"Analogous","Complementar":"Complementary","Tríade":"Triadic","Tétrade":"Tetradic","Dividida":"Split","Tons da mesma cor":"Shades of one color","Mapa de cores do teclado":"Keyboard color map","Capa do jogo":"Game cover","As cores vêm da capa que a Steam guarda no seu PC":"The colors come from the cover Steam keeps on your PC","Recentes":"Recent","Os últimos visuais que você aplicou. Clique em um para ver no PC; depois é só Aplicar ou Descartar.":"The last looks you applied. Click one to see it on your PC, then Apply or Discard.","Ainda não há visuais aplicados. Quando você usar Aplicar, eles aparecem aqui.":"No applied looks yet. When you use Apply, they show up here.","Atual":"Current","Visual carregado. Clique em Aplicar para manter ou em Descartar para voltar.":"Look loaded. Click Apply to keep it or Discard to go back.","Usa o Wallpaper Engine se ele estiver aberto, senão o do Windows":"Uses Wallpaper Engine if it is open, otherwise the Windows one","Wallpaper Engine":"Wallpaper Engine","Windows":"Windows","O Wallpaper Engine não está aberto ou ainda está carregando. Espere um pouco e tente de novo, ou escolha Windows.":"Wallpaper Engine isn't open or is still loading. Wait a moment and try again, or choose Windows.","Gostando do EasyRGB? Uma estrela no GitHub ajuda outras pessoas a encontrar o projeto.":"Enjoying EasyRGB? A star on GitHub helps other people find the project.","Dar uma estrela":"Give a star","Agora não":"Not now","Dar uma estrela no GitHub":"Star on GitHub","Cores da imagem":"Image colors","Sólidas":"Solid","Naturais":"Natural","Cores vivas e cheias, as que mais aparecem nos LEDs":"Vivid, full colors, the ones that show best on LEDs","Mantém o tom real da imagem":"Keeps the real tone of the image","Reaplicar o visual em todos os aparelhos (use se alguma luz ficou diferente)":"Re-apply the look to all devices (use it if a light looks different)","Do wallpaper":"From wallpaper","Usar as cores do papel de parede que você usa agora (Wallpaper Engine ou Windows)":"Use the colors of the wallpaper you have now (Wallpaper Engine or Windows)","Cores do Wallpaper Engine na paleta. Clique em Aplicar para manter.":"Wallpaper Engine colors are in the palette. Click Apply to keep them.","Cores do papel de parede do Windows na paleta. Clique em Aplicar para manter.":"Windows wallpaper colors are in the palette. Click Apply to keep them.","Não achei o seu papel de parede. Use o botão Da imagem para escolher um arquivo.":"Couldn't find your wallpaper. Use the From image button to pick a file.","Estilo da música":"Music style","Fluxo":"Flow","Troca de cor":"Color change","Piscar":"Flash","Onda na batida":"Beat wave","Conecte o celular no mesmo Wi-Fi do PC.":"Connect the phone to the same Wi-Fi as the PC.","Aponte a câmera para o código.":"Point the camera at the code.","Adicione a página à tela inicial.":"Add the page to your home screen.","Copiar link":"Copy link","Link copiado":"Link copied",
   "Paleta vazia: escolha pelo menos uma cor.":"Empty palette: pick at least one color.",
   "Não consegui acessar a internet. Confira a conexão e tente de novo.":"Couldn't reach the internet. Check your connection and try again.",
   "Não consegui falar com o OpenRGB. Abra o menu ⋯, clique em Procurar dispositivos de novo e tente outra vez.":"Couldn't reach OpenRGB. Open the ⋯ menu, click Search for devices again, and try once more.",
@@ -1357,7 +1434,7 @@ $("#goAuto").onclick=()=>{ closeMenu(); $("#autoCard").scrollIntoView({behavior:
 function closeMenu(){ $("#menu").hidden=true; }
 $("#menuBtn").onclick=e=>{ e.stopPropagation(); $("#menu").hidden=!$("#menu").hidden; };
 document.addEventListener("click",e=>{ if(!e.target.closest(".menuw")) closeMenu(); });
-document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeMenu(); $("#help").hidden=$("#phone").hidden=$("#news").hidden=true; if(!$("#ask").hidden) $("#askNo").click(); } });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeMenu(); $("#help").hidden=$("#phone").hidden=$("#news").hidden=$("#recent").hidden=true; if(!$("#ask").hidden) $("#askNo").click(); } });
 $("#helpBtn").onclick=()=>$("#help").hidden=false;
 try{ $("#player").classList.toggle("min",localStorage.getItem("easyrgb-bar-min")==="1"); }catch{}
 $("#npc").onclick=$("#barMin").onclick=()=>{ const m=$("#player").classList.toggle("min"); try{ localStorage.setItem("easyrgb-bar-min",m?"1":"0"); }catch{} };
@@ -1456,6 +1533,7 @@ async function commit(save){
   const j=await api("/api/apply",payload({save}));
   if(anim()) await api("/api/effect",payload({on:true}));
   S.applied=snap(); setOff(false); renderDirty();
+  const st=$("#strip"); st.classList.remove("pulse"); void st.offsetWidth; st.classList.add("pulse");
   if(!failures(j)) toast(save?"Aplicado e gravado. As cores continuam depois de reiniciar.":"Aplicado","ok");
 }
 
@@ -1474,14 +1552,58 @@ function renderNow(){
   $("#npFx").textContent=[tr("Computador")+": "+fxn(S.fx),...S.devices.filter(d=>isPeriph(d)&&S.pfx[d.id]).map(d=>tName(d.type)+": "+fxn(S.pfx[d.id]))].join(" · ");
 }
 
+/*KBMAP-START*/
+/* Mapa do teclado: desenha só as teclas que o teclado tem (60%, 80%, 100%), no layout padrão americano, com a cor de
+   cada uma. Os nomes vêm do próprio teclado (OpenRGB); teclas que não estão no layout vão numa fileira embaixo. */
+const KB_ROWS=[
+  "escape|_1|f1|f2|f3|f4|_.5|f5|f6|f7|f8|_.5|f9|f10|f11|f12|_.25|print screen|scroll lock|pause/break",
+  "`|1|2|3|4|5|6|7|8|9|0|-|=|backspace=2|_.25|insert|home|page up|_.25|num lock|number pad /|number pad *|number pad -",
+  "tab=1.5|q|w|e|r|t|y|u|i|o|p|[|]|\\ (ansi)=1.5|_.25|delete|end|page down|_.25|number pad 7|number pad 8|number pad 9|number pad +@2",
+  "caps lock=1.75|a|s|d|f|g|h|j|k|l|;|'|enter=2.25|_.25|_3|_.25|number pad 4|number pad 5|number pad 6",
+  "left shift=2.25|z|x|c|v|b|n|m|,|.|/|right shift=2.75|_.25|_1|up arrow|_1|_.25|number pad 1|number pad 2|number pad 3|number pad enter@2",
+  "left control=1.25|left windows=1.25|left alt=1.25|space=6.25|right alt=1.25|right windows=1.25|menu=1.25|right control=1.25|_.25|left arrow|down arrow|right arrow|_.25|number pad 0=2|number pad ."];
+const KB_Y=[0,1.5,2.5,3.5,4.5,5.5];
+let KB_LAYOUT=null;
+function kbLayout(){
+  if(KB_LAYOUT) return KB_LAYOUT;
+  KB_LAYOUT={};
+  KB_ROWS.forEach((row,r)=>{ let x=0;
+    row.split("|").forEach(tok=>{
+      if(tok[0]==="_"){ x+=parseFloat(tok.slice(1)); return; }
+      const m=/^(.*?)(?:=([\d.]+))?(?:@(\d))?$/.exec(tok), w=m[2]?parseFloat(m[2]):1;
+      KB_LAYOUT[m[1]]={x,y:KB_Y[r],w,h:m[3]?+m[3]:1}; x+=w; });
+  });
+  return KB_LAYOUT;
+}
+const kbName=n=>String(n||"").trim().toLowerCase().replace(/^key:\s*/,"");
+function kbMapSvg(names, colors){
+  const L=kbLayout(), has=new Set(names.map(kbName)), keys=[], extra=[];
+  names.forEach((n,i)=>{
+    let k=kbName(n), p=L[k];
+    if(!p && k==="right fn" && !has.has("right windows")) p=L["right windows"];   // teclados 60%: Fn no lugar do Windows direito
+    (p?keys:extra).push({p,i});
+  });
+  if(keys.length<8) return null;   // não parece um teclado de verdade: sem desenho
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  keys.forEach(({p})=>{ x0=Math.min(x0,p.x); y0=Math.min(y0,p.y); x1=Math.max(x1,p.x+p.w); y1=Math.max(y1,p.y+p.h); });
+  const cols=Math.max(8,Math.floor(x1-x0)), rect=(x,y,w,h,i)=>`<rect x="${x-x0}" y="${y-y0}" width="${w-.1}" height="${h-.1}" rx=".18" fill="${colors[i]||"#27272a"}"/>`;
+  let out=keys.map(({p,i})=>rect(p.x,p.y,p.w,p.h,i)).join(""), h=y1-y0;
+  extra.slice(0,60).forEach(({i},n)=>{ out+=rect(x0+n%cols,y1+.4+Math.floor(n/cols),1,1,i); });
+  if(extra.length) h+=.4+Math.ceil(Math.min(extra.length,60)/cols);
+  return {svg:`<svg class="kbmap" viewBox="0 0 ${x1-x0} ${h}" role="img" aria-label="${esc(tr("Mapa de cores do teclado"))}">${out}</svg>`,drawn:keys.length,extra:extra.length};
+}
+/*KBMAP-END*/
+
 /* Periféricos: um bloco por aparelho (teclado, mouse...), cada um com seu próprio efeito */
 const PCFX=["static","onda","respirar","ciclo","arcoiris","fluir","musica"];
 const FXICON={static:"square",onda:"wave",respirar:"wind",ciclo:"repeat",arcoiris:"rainbow",fluir:"waves",musica:"music",teclas:"keyboard",estrelas:"sparkles",tela:"monitor"};
 function renderPeriph(){
   const box=$("#periph"), ps=S.devices.filter(isPeriph);
   $("#perCard").previousElementSibling.hidden=$("#perCard").hidden=!ps.length;
+  document.querySelector('#jump [data-s="sec-per"]').hidden=!ps.length;
+  const colorsOf=plan();
   box.innerHTML=ps.map(d=>{
-    const on=!S.disabled.has(d.id), cur=S.pfx[d.id]||"";
+    const on=!S.disabled.has(d.id), cur=S.pfx[d.id]||"", kb=d.type==="KEYBOARD"&&d.led_names?.length?kbMapSvg(d.led_names,colorsOf[d.id]||[]):null;
     const pill=(v,label)=>`<button class="pill ${cur===v?"sel":""}" data-pe="${d.id}" data-v="${v}">${v?icon(FXICON[v]):icon("link")}${esc(tr(label))}</button>`;
     return `<div class="per ${on?"":"off"}">
       <div class="perh"><div class="uic">${icon(tIcon(d.type))}</div><div class="un"><b>${esc(tName(d.type))}</b><small title="${esc(tr(PERSIST_TIP[d.persist||"none"]))}">${esc(nick(d)||d.name)} · ${esc(tr(PERSIST[d.persist||"none"][1]))}</small></div>
@@ -1492,6 +1614,7 @@ function renderPeriph(){
         <label class="prange"><span>${esc(tr("Brilho"))}</span><input type="range" min="5" max="100" step="5" value="${S.pbri[d.id]??100}" data-pbri="${d.id}"><b>${S.pbri[d.id]??100}%</b></label>
         ${!["static","tela"].includes(fxOf(d))?`<label class="prange"><span>${esc(tr("Velocidade"))}</span><input type="range" min="1" max="10" value="${S.pspd[d.id]??S.speed}" data-pspd="${d.id}"><b>${S.pspd[d.id]??S.speed}</b></label>`:""}
       </div></div>
+      ${kb?kb.svg:""}
       <div id="pdev-${d.id}"></div>
     </div>`;
   }).join("");
@@ -1532,12 +1655,13 @@ function renderTargets(){
 $("#tAll").onclick=()=>{ S.disabled.clear(); changed(); };
 
 function renderPalette(fromText){
+  if(!$("#harm").hidden) renderHarm();
   $("#strip").style.background=grad(S.colors);
   if(!fromText) $("#hex").value=S.colors.join(", ");
   const box=$("#swatches"); box.innerHTML="";
   S.colors.forEach((c,i)=>{
     const b=document.createElement("button"); b.className="swatch"+(picking?.kind==="pal"&&picking.i===i?" active":""); b.style.background=c; b.title=c+" (clique para editar)";
-    b.onclick=()=>openPicker(b,c,{kind:"pal",i});
+    b.onclick=()=>openPicker(b,c,{kind:"pal",i}); swatchDrag(b,i);
     box.appendChild(b);
   });
   const a=document.createElement("button"); a.className="swatch add"; a.title="Adicionar cor"; a.innerHTML=icon("plus");
@@ -1722,7 +1846,7 @@ function renderPresets(){
     if(own && !list.length){ const e=document.createElement("div"); e.className="pempty"; e.textContent=tr("Monte suas cores e salve aqui embaixo para criar o seu primeiro preset."); box.appendChild(e); return; }
     list.forEach(([name,c])=>{
       const d=document.createElement("button"); d.className="preset"+(name===S.preset?" sel":""); d.dataset.name=name; d.title=name;
-      d.innerHTML=`<div class="bar" style="background:${grad(c)}"></div><span class="nm">${esc(name)}</span>${own?`<span class="del" title="${tr("Excluir")}">${icon("trash")}</span>`:""}`;
+      d.style.setProperty("--pg2",grad([...c,...c,c[0]])); d.innerHTML=`<div class="bar" style="background:${grad(c)}"></div><span class="nm">${esc(name)}</span>${own?`<span class="del" title="${tr("Excluir")}">${icon("trash")}</span>`:""}`;
       d.onclick=()=>{ S.colors=[...c]; S.preset=name; changed(); };
       const del=d.querySelector(".del");
       if(del) del.onclick=ev=>{ ev.stopPropagation();
@@ -1951,7 +2075,7 @@ let autoT=null;
 function saveAuto(){ clearTimeout(autoT); autoT=setTimeout(()=>api("/api/auto",A.auto).then(j=>{ A.auto=j.auto; A.hkErr=j.hotkey_errors||[];
   if(A.hkErr.length) toast(tr("Outro programa já usa: {x}. Escolha outro atalho.",{x:A.hkErr.map(a=>tr(HK_LABELS[a])).join(", ")}),"err",5000);
   loadAuto(); }).catch(e=>toast(e.message,"err")),300); }
-function presetOptions(sel){ return Object.keys(S.palettes).map(n=>`<option value="${esc(n)}" ${n===sel?"selected":""}>${esc(n)}</option>`).join(""); }
+function presetOptions(sel,steam){ return (steam||sel==="@capa"?`<option value="@capa" ${sel==="@capa"?"selected":""}>${esc(tr("Capa do jogo"))}</option>`:"")+Object.keys(S.palettes).map(n=>`<option value="${esc(n)}" ${n===sel?"selected":""}>${esc(n)}</option>`).join(""); }
 const night=()=>{ const s=A.auto.schedule; return {on:s.some(r=>r.tag==="night"), dim:s.find(r=>r.tag==="night"&&r.action==="brightness"), back:s.find(r=>r.tag==="night"&&r.action==="restore")}; };
 
 function renderAuto(){
@@ -1982,11 +2106,11 @@ function renderAuto(){
   $("#knownExe").innerHTML=Object.keys(A.known).map(k=>`<option value="${esc(k)}">${esc(gameName(k))}</option>`).join("");
   const g=$("#gameRules");
   g.innerHTML=A.auto.games.length?A.auto.games.map((r,i)=>`<div class="game ${r.enabled===false?"off":""}">
-      <div class="gbar" style="background:${grad(S.palettes[r.preset]||[])}"></div>
+      ${r.preset==="@capa"&&r.steam?`<div class="gbar cover" style="background-image:url(/api/cover/${esc(r.steam)})" title="${tr("As cores vêm da capa que a Steam guarda no seu PC")}"></div>`:`<div class="gbar" style="background:${grad(S.palettes[r.preset]||[])}"></div>`}
       <div class="gb"><div class="gt">${icon("gamepad")}<b title="${esc(r.process)}">${esc(gameName(r.process,r.name))}</b>
         <label class="switch" title="${tr("Ligar ou pausar este jogo")}"><input type="checkbox" data-ge="${i}" ${r.enabled===false?"":"checked"}><span></span></label></div>
         <div class="gexe mono">${esc(r.process)}</div>
-        <select class="fxsel" data-gp="${i}" title="${tr("Preset usado enquanto o jogo estiver aberto")}">${presetOptions(r.preset)}</select></div>
+        <select class="fxsel" data-gp="${i}" title="${tr("Preset usado enquanto o jogo estiver aberto")}">${presetOptions(r.preset,r.steam)}</select></div>
       <div class="gfoot"><button class="rm" data-gx="${i}">${icon("trash")}${tr("Remover")}</button></div></div>`).join("")
     :`<div class="noitems" style="grid-column:1/-1">${tr("Nenhum jogo ainda.")}</div>`;
   g.querySelectorAll("[data-gp]").forEach(s=>s.onchange=()=>{ A.auto.games[+s.dataset.gp].preset=s.value; renderAuto(); saveAuto(); });
@@ -2008,10 +2132,10 @@ function renderAuto(){
   s.querySelectorAll("[data-sx]").forEach(b=>b.onclick=()=>{ A.auto.schedule.splice(+b.dataset.sx,1); renderAuto(); saveAuto(); toast(tr("Horário removido")); });
 }
 async function loadAuto(){ const j=await api("/api/auto"); Object.assign(A,{auto:j.auto,known:j.known,status:j.status,autostart:j.autostart,needs_running:j.needs_running,hkErr:j.hotkey_errors||[]}); renderAuto(); }
-function addGame(exe,preset,name){
+function addGame(exe,preset,name,steam){
   exe=exe.trim(); if(!exe) return false; if(!/\.exe$/i.test(exe)) exe+=".exe";
   if(A.auto.games.some(g=>g.process.toLowerCase()===exe.toLowerCase())) return false;
-  A.auto.games.push({process:exe,preset:preset||A.known[exe]||Object.keys(S.palettes)[0],enabled:true,...(name?{name}:{})}); return true;
+  A.auto.games.push({process:exe,preset:preset||A.known[exe]||(steam?"@capa":Object.keys(S.palettes)[0]),enabled:true,...(name?{name}:{}),...(steam?{steam}:{})}); return true;
 }
 $("#addGame").onclick=()=>{ if(addGame($("#gameExe").value)){ $("#gameExe").value=""; renderAuto(); saveAuto(); } };
 $("#gameExe").onkeydown=e=>{ if(e.key==="Enter") $("#addGame").click(); };
@@ -2023,8 +2147,8 @@ function renderFound(){
       ${FOUND.some(g=>!has(g))?`<button class="btn sm" id="fAll">${tr("Adicionar todos")}</button>`:""}<button class="hkx" id="fClose" title="${tr("Fechar")}">${icon("x")}</button></div>`
     +FOUND.map((g,i)=>`<div class="frow">${icon("gamepad")}<b>${esc(g.name)}</b><span class="src">${esc(g.source)}</span><span class="sp"></span>
       ${has(g)?`<span class="done">${icon("check")}${tr("Na lista")}</span>`:`<button class="btn sm" data-fadd="${i}">${icon("plus")}${tr("Adicionar")}</button>`}</div>`).join("");
-  box.querySelectorAll("[data-fadd]").forEach(b=>b.onclick=()=>{ const g=FOUND[+b.dataset.fadd]; addGame(g.process,g.preset,g.name); renderAuto(); renderFound(); saveAuto(); });
-  const all=$("#fAll"); if(all) all.onclick=()=>{ FOUND.forEach(g=>addGame(g.process,g.preset,g.name)); renderAuto(); renderFound(); saveAuto(); };
+  box.querySelectorAll("[data-fadd]").forEach(b=>b.onclick=()=>{ const g=FOUND[+b.dataset.fadd]; addGame(g.process,g.preset,g.name,g.steam); renderAuto(); renderFound(); saveAuto(); });
+  const all=$("#fAll"); if(all) all.onclick=()=>{ FOUND.forEach(g=>addGame(g.process,g.preset,g.name,g.steam)); renderAuto(); renderFound(); saveAuto(); };
   $("#fClose").onclick=()=>{ FOUND=[]; renderFound(); };
 }
 $("#findGames").onclick=e=>run(e.currentTarget,async()=>{
@@ -2076,6 +2200,31 @@ async function importCode(){ const code=$("#importCode").value.trim(); if(!code)
   toast(tr("{x} importado. Clique em Aplicar para manter.",{x:look.name||tr("Visual")})); }
 $("#importGo").onclick=e=>run(e.currentTarget,importCode);
 
+/* ---- Recentes: os últimos visuais aplicados; clicar mostra no PC como prévia, e Aplicar ou Descartar decide ---- */
+const ago=t=>{ const m=Math.round((Date.now()/1000-t)/60), r=new Intl.RelativeTimeFormat(document.documentElement.lang,{numeric:"auto"});
+  return m<1?r.format(0,"minute"):m<60?r.format(-m,"minute"):m<1440?r.format(-Math.round(m/60),"hour"):r.format(-Math.round(m/1440),"day"); };
+async function openRecent(){
+  const j=await api("/api/history"), box=$("#recentList"); box.innerHTML="";
+  if(!j.items.length){ box.innerHTML=`<p class="dim small">${esc(tr("Ainda não há visuais aplicados. Quando você usar Aplicar, eles aparecem aqui."))}</p>`; }
+  j.items.forEach((it,i)=>{
+    const b=document.createElement("button"), fx=it.effect&&it.effect!=="static"?tr(FXNAME[it.effect]||it.effect):tr("Estático");
+    b.innerHTML=`<span class="rg" style="background:${grad(it.palette.length>1?it.palette:[it.palette[0],it.palette[0]])}"></span>
+      <span>${esc(it.preset?tr(it.preset):tr("Paleta personalizada"))}<small>${esc(fx)} · ${it.brightness??100}% · ${esc(ago(it.t))}</small></span>
+      ${i===0?`<span class="tag">${esc(tr("Atual"))}</span>`:""}`;
+    b.onclick=()=>run(b,async()=>{
+      const r=await api("/api/history/"+i); closePicker();
+      loadLook(r.look,{effect:true,off:false,fx:r.look.ui?.effect||"static"});
+      changed(); renderPresets(); $("#recent").hidden=true;
+      toast(tr("Visual carregado. Clique em Aplicar para manter ou em Descartar para voltar."));
+    });
+    box.appendChild(b);
+  });
+  $("#recent").hidden=false;
+}
+$("#recentBtn").onclick=e=>run(e.currentTarget,()=>{ closeMenu(); return openRecent(); });
+$("#recentClose").onclick=()=>$("#recent").hidden=true;
+$("#recent").onclick=e=>{ if(e.target.id==="recent") $("#recent").hidden=true; };
+
 /* ---- aviso para dar uma estrela: o PC decide quando (3 dias de uso, cores já aplicadas); qualquer resposta fecha para sempre ---- */
 let starShut=false;   // já respondido nesta janela: o próximo estado do PC não traz o aviso de volta antes de gravar
 function maybeStar(due){
@@ -2089,6 +2238,62 @@ $("#starYes").onclick=()=>starClose("starred");   // o link abre o GitHub em out
 $("#starLater").onclick=()=>starClose("later");
 $("#starMenu").onclick=()=>{ closeMenu(); starClose("starred"); };
 
+/*HARM-START*/
+/* Combinações de cor a partir de uma cor: giros no círculo de cores, com saturação e brilho de LED (vivos). */
+function harmonies(hex){
+  const [h,s,v]=rgb2hsv(hex2rgb(hex)), S2=clamp(s,.7,1), V2=clamp(v,.85,1);
+  const at=(d,sv=S2,vv=V2)=>rgb2hex(hsv2rgb(((h+d)%360+360)%360,sv,vv));
+  return [["Análogas",[at(-30),at(0),at(30)]],["Complementar",[at(0),at(180)]],["Tríade",[at(0),at(120),at(240)]],
+          ["Tétrade",[at(0),at(90),at(180),at(270)]],["Dividida",[at(0),at(150),at(210)]],["Tons da mesma cor",[at(0,1,1),at(0,.7,1),at(0,.45,1)]]];
+}
+function randomPalette(rnd=Math.random){
+  const base=rgb2hex(hsv2rgb(rnd()*360,.75+rnd()*.25,1)), set=harmonies(base).slice(0,5);
+  return set[Math.floor(rnd()*set.length)][1];
+}
+/*HARM-END*/
+const paletteChanged=colors=>{ closePicker(); S.colors=colors; S.preset=null; changed(); renderPresets(); };
+function renderHarm(){
+  const box=$("#harm"); box.innerHTML=harmonies(S.colors[0]||"#FF2E88").map(([n,c],i)=>
+    `<button data-hi="${i}"><i style="background:${grad(c.length>1?c:[c[0],c[0]])}"></i>${esc(tr(n))}</button>`).join("");
+  const sets=harmonies(S.colors[0]||"#FF2E88");
+  box.querySelectorAll("[data-hi]").forEach(b=>b.onclick=()=>{ paletteChanged(sets[+b.dataset.hi][1]); box.hidden=true; $("#harmBtn").setAttribute("aria-expanded","false"); });
+}
+$("#harmBtn").onclick=e=>{ const box=$("#harm"); box.hidden=!box.hidden; e.currentTarget.setAttribute("aria-expanded",String(!box.hidden)); if(!box.hidden) renderHarm(); };
+$("#randBtn").onclick=()=>paletteChanged(randomPalette());
+if(window.EyeDropper){ $("#pickBtn").hidden=false;
+  $("#pickBtn").onclick=e=>run(e.currentTarget,async()=>{ let r; try{ r=await new EyeDropper().open(); }catch{ return; }   // Esc: cancelou
+    paletteChanged([...S.colors,r.sRGBHex.toUpperCase()].slice(0,12)); }); }
+// arrastar uma cor para mudar a ordem
+let dragSw=null;
+function swatchDrag(b,i){
+  b.draggable=true;
+  b.ondragstart=e=>{ dragSw=i; b.classList.add("dragging"); e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain","swatch"); };
+  b.ondragend=()=>{ dragSw=null; document.querySelectorAll(".swatch").forEach(x=>x.classList.remove("dragging","over")); };
+  b.ondragover=e=>{ if(dragSw===null) return; e.preventDefault(); b.classList.add("over"); };
+  b.ondragleave=()=>b.classList.remove("over");
+  b.ondrop=e=>{ if(dragSw===null) return; e.preventDefault(); const from=dragSw; dragSw=null;
+    if(from!==i){ const c=[...S.colors]; c.splice(i,0,c.splice(from,1)[0]); paletteChanged(c); } };
+}
+/* tema claro/escuro: guardado só neste navegador, sem tocar nas suas luzes */
+function setTheme(light){ document.documentElement.dataset.theme=light?"light":"dark"; $("#themeBtn")?.setAttribute("aria-checked",String(light));
+  try{ localStorage.setItem("easyrgb-theme",light?"light":"dark"); }catch{} }
+$("#themeBtn").onclick=()=>setTheme(document.documentElement.dataset.theme!=="light");
+{ let t=null; try{ t=localStorage.getItem("easyrgb-theme"); }catch{} setTheme(t==="light"); }
+$("#reportBtn").onclick=e=>run(e.currentTarget,async()=>{
+  const txt=(await api("/api/report")).text;
+  try{ await navigator.clipboard.writeText(txt); }
+  catch{ const ta=document.createElement("textarea"); ta.value=txt; ta.style.cssText="position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
+  toast(tr("Relatório copiado. Cole onde estiver pedindo ajuda. Nada foi enviado."),"ok",5000); });
+/* destaca na barra a seção que está na tela (um observador só, sem trabalho enquanto você não rola) */
+{ const links=[...document.querySelectorAll("#jump a")];
+  const mark=id=>links.forEach(a=>a.classList.toggle("on",a.dataset.s===id));
+  const vis=new Map();
+  if("IntersectionObserver" in window){
+    const io=new IntersectionObserver(es=>{ es.forEach(e=>vis.set(e.target.id,e.isIntersecting?e.boundingClientRect.top:null));
+      const first=[...vis].filter(([,t])=>t!==null).sort((a,b)=>a[1]-b[1])[0]; if(first) mark(first[0]); },{rootMargin:"-110px 0px -60% 0px"});
+    links.forEach(a=>{ const t=document.getElementById(a.dataset.s); if(t) io.observe(t); }); }
+  links.forEach(a=>a.onclick=e=>{ e.preventDefault(); document.getElementById(a.dataset.s).scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"}); mark(a.dataset.s); });
+  mark("sec-cores"); }
 /* ---- paleta a partir de uma imagem ---- */
 const IMG_BAD="Não consegui ler essa imagem. Use PNG, JPG, WEBP, BMP ou GIF.";
 async function useImage(file){
@@ -2198,6 +2403,29 @@ $("#phoneOn").onchange=e=>run(null,async()=>{
 $("#phoneCopy").onclick=()=>run(null,async()=>{ await navigator.clipboard.writeText($("#phoneUrl").textContent); toast(tr("Link copiado")); });
 $("#phoneReset").onclick=e=>run(e.currentTarget,async()=>{ renderPhone(await api("/api/phone",{reset:true})); toast(tr("Celulares desconectados. Escaneie o novo QR code para voltar.")); });
 
+/* aplica um visual guardado (o último, ou um dos Recentes) na tela; live: efeito rodando, apagado e o efeito de agora */
+function loadLook(L, live){
+    if(L.palette?.length) S.colors=L.palette;
+    if(L.mode) S.mode=L.mode;
+    if(L.brightness) S.bri=L.brightness;
+    S.overrides=L.overrides||{}; S.disabled=new Set();
+    if(Array.isArray(L.devices)) S.devices.forEach(d=>{ if(!L.devices.includes(d.id)) S.disabled.add(d.id); });
+    const ui=L.ui||{}; S.links={DRAM:"mirror",...(S.pc?.links||{}),...(ui.links||{})};
+    if(!ui.links && Array.isArray(L.groups)) L.groups.forEach(g=>{ const d=S.devices.find(x=>x.id===g.ids[0]); if(d) S.links[d.type]=g.mode; });
+    S.hw={}; Object.entries(L.hw||{}).forEach(([k,v])=>S.hw[+k]=v);
+    S.speed=ui.speed||3; S.dir=ui.dir||"direita"; S.music=ui.music||"fluxo"; S.fx=live.fx;
+    // efeito de cada periférico: os parados valem sempre; os animados só se o efeito estiver rodando
+    S.pfx=Object.fromEntries(Object.entries(ui.pfx||{}).filter(([,v])=>live.effect||live.off||v==="static"));
+    S.pbri={...(ui.pbri||{})}; S.pspd={...(ui.pspd||{})};
+    if(live.effect){
+      if(Array.isArray(ui.fxdevs)){   // formato antigo: "só estes animam"
+        S.devices.forEach(d=>{ if(isPeriph(d)) S.pfx[d.id]=ui.fxdevs.includes(d.id)?ui.effect:"static"; });
+        if(!S.devices.some(d=>!isPeriph(d)&&ui.fxdevs.includes(d.id))) S.fx="static";
+      }
+    }
+    S.preset=null;
+}
+
 /* ===================== estado do servidor ===================== */
 async function loadState(useLast){
   const s=await api("/api/state");
@@ -2217,27 +2445,8 @@ async function loadState(useLast){
   S.pc=s.pc||null; if(S.pcSeen===null) S.pcSeen=S.pc?.configured||""; S.folder=s.folder||"";
   const liveFx = s.effect ? (s.effect_kind||"fluir") : s.off ? (s.last?.ui?.effect||"static") : "static";   // apagado: guarda o efeito salvo
   if(useLast){
-    const L=s.last||{};
-    if(L.palette?.length) S.colors=L.palette;
-    if(L.mode) S.mode=L.mode;
-    if(L.brightness) S.bri=L.brightness;
-    S.overrides=L.overrides||{}; S.disabled=new Set();
-    if(Array.isArray(L.devices)) S.devices.forEach(d=>{ if(!L.devices.includes(d.id)) S.disabled.add(d.id); });
-    const ui=L.ui||{}; S.links={DRAM:"mirror",...(S.pc?.links||{}),...(ui.links||{})};
-    if(!ui.links && Array.isArray(L.groups)) L.groups.forEach(g=>{ const d=S.devices.find(x=>x.id===g.ids[0]); if(d) S.links[d.type]=g.mode; });
-    S.hw={}; Object.entries(L.hw||{}).forEach(([k,v])=>S.hw[+k]=v);
-    S.speed=ui.speed||3; S.dir=ui.dir||"direita"; S.music=ui.music||"fluxo"; S.fx=liveFx;
-    // efeito de cada periférico: os parados valem sempre; os animados só se o efeito estiver rodando
-    S.pfx=Object.fromEntries(Object.entries(ui.pfx||{}).filter(([,v])=>s.effect||s.off||v==="static"));
-    S.pbri={...(ui.pbri||{})}; S.pspd={...(ui.pspd||{})};
-    if(s.effect){
-      if(Array.isArray(ui.fxdevs)){   // formato antigo: "só estes animam"
-        S.devices.forEach(d=>{ if(isPeriph(d)) S.pfx[d.id]=ui.fxdevs.includes(d.id)?ui.effect:"static"; });
-        if(!S.devices.some(d=>!isPeriph(d)&&ui.fxdevs.includes(d.id))) S.fx="static";
-      }
-    }
-    S.preset=null;
-    S.applied=snap();
+    loadLook(s.last||{},{effect:!!s.effect,off:!!s.off,fx:liveFx});
+    S.applied=snap();   // o que o PC mostra agora
   }else if(!s.off){ S.fx=liveFx; if(!s.effect) S.pfx=Object.fromEntries(Object.entries(S.pfx).filter(([,v])=>v==="static")); }
   renderPresets(); render(); maybeWizard();
 }

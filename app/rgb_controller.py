@@ -1811,7 +1811,8 @@ def save_auto(a):
              "sleep_off": bool(a.get("sleep_off", True)),
              "hotkey_map": clean_hotkeys(a.get("hotkey_map")),
              "games": [{"process": str(g["process"]).strip(), "preset": g.get("preset", ""),
-                        "enabled": g.get("enabled", True), **({"name": str(g["name"])[:80]} if g.get("name") else {})}
+                        "enabled": g.get("enabled", True), **({"name": str(g["name"])[:80]} if g.get("name") else {}),
+                        **({"steam": str(g["steam"])} if str(g.get("steam", "")).isdigit() and len(str(g["steam"])) <= 12 else {})}
                        for g in rows("games") if g.get("process")],
              "schedule": [{"time": str(s["time"])[:5], "action": s.get("action", "preset"), "value": s.get("value"),
                            "enabled": s.get("enabled", True), **({"tag": s["tag"]} if s.get("tag") else {})}
@@ -1829,6 +1830,32 @@ def running_processes():
     out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
                          encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
     return {line.split('","')[0].strip('"').lower() for line in out.splitlines() if line.startswith('"')}
+
+
+_cover_cache = {}
+
+
+def game_cover_colors(appid):
+    """Cores da capa de um jogo da Steam (a mesma conta da imagem), guardadas na memória. Sem capa: None."""
+    import games
+    if appid in _cover_cache:
+        return _cover_cache[appid]
+    colors = None
+    f = games.cover_file(appid)
+    try:
+        if f and f.stat().st_size <= IMAGE_MAX_BYTES:
+            colors = image_colors(f.read_bytes())
+    except (OSError, ValueError):
+        colors = None
+    _cover_cache[appid] = colors
+    return colors
+
+
+def rule_colors(rule):
+    """Cores de uma regra de jogo: o preset escolhido, ou a capa do jogo (preset "@capa")."""
+    if rule.get("preset") == "@capa":
+        return game_cover_colors(str(rule.get("steam") or ""))
+    return find_preset(rule.get("preset", ""))[1]
 
 
 def game_rule(auto, running):
@@ -2240,13 +2267,13 @@ def auto_tick():
     rule = game_rule(auto, running_processes()) if auto.get("games") else None
     cur = _auto["game"]
     if rule and (not cur or cur["process"] != rule["process"]):
-        _, hexes = find_preset(rule.get("preset", ""))
+        hexes = rule_colors(rule)
         if hexes:
             look = {"palette": hexes, "overrides": {}, "hw": {}}
             apply_saved(**look)   # não salva: ao fechar o jogo volta ao normal
             _auto["game"] = dict(rule, look=look)
             diag("game-on", process=rule.get("process"), preset=rule.get("preset"))
-            _auto["status"] = f"{rule['process']} aberto: usando {rule['preset']}"
+            _auto["status"] = f"{rule['process']} aberto: usando " + ("a capa do jogo" if rule.get("preset") == "@capa" else rule["preset"])
     elif not rule and cur:
         _auto["game"] = None
         _auto["status"] = ""
@@ -2499,6 +2526,59 @@ def ui_langs():
     return out
 
 
+HISTORY_MAX = 20
+_history_lock = threading.Lock()
+
+
+def _history_file():
+    return HERE / "history.json"
+
+
+def history_list():
+    items = _read_json(_history_file(), default=[]) if _history_file().exists() else []
+    return [x for x in items if isinstance(x, dict) and isinstance(x.get("palette"), list)] if isinstance(items, list) else []
+
+
+def push_history(now=None):
+    """Guarda o visual que acabou de ser aplicado (os últimos 20, o mais novo primeiro). Um Aplicar que se repete
+    em poucos segundos (cores e depois o efeito) vira uma entrada só; visual igual ao do topo não repete."""
+    L = load_state()
+    if not L or not L.get("palette"):
+        return
+    now = time.time() if now is None else now
+    entry = {k: L[k] for k in ("palette", "brightness", "mode", "devices", "overrides", "groups", "hw", "ui", "layout") if k in L}
+    if len(json.dumps(entry)) > 30000:   # visual enorme (muitas zonas): não vale guardar
+        return
+    with _history_lock:
+        items = history_list()
+        same = lambda a: {k: v for k, v in a.items() if k != "t"} == entry   # noqa: E731
+        if items and same(items[0]):
+            return
+        if items and now - float(items[0].get("t", 0)) < 8:
+            items.pop(0)
+        items.insert(0, dict(entry, t=now))
+        _save(_history_file(), json.dumps(items[:HISTORY_MAX], ensure_ascii=False))
+
+
+def recent_label(entry, pt=True):
+    """Texto de um visual recente no menu da bandeja: o preset (ou 'Cores personalizadas') e o efeito."""
+    ui = entry.get("ui") if isinstance(entry.get("ui"), dict) else {}
+    name = ui.get("preset") or ("Cores personalizadas" if pt else "Custom colors")
+    fx = ui.get("effect")
+    return f"{name} · {fx}" if fx and fx != "static" else str(name)
+
+
+def history_summary():
+    out = []
+    for e in history_list():
+        ui = e.get("ui") if isinstance(e.get("ui"), dict) else {}
+        out.append({"t": e.get("t"), "palette": e["palette"][:8], "brightness": e.get("brightness"),
+                    "preset": ui.get("preset"), "effect": ui.get("effect") or "static"})
+    return out
+
+
+
+
 STAR_AFTER_DAYS = 3
 
 
@@ -2659,6 +2739,30 @@ def diagnostics():
     return rep
 
 
+def redact(text):
+    """Tira do texto o nome de usuário do Windows, o nome do PC e as pastas pessoais (para colar em pedidos de ajuda)."""
+    text = str(text)
+    for real, fake in ((str(Path.home()), "<home>"), (str(ROOT), "<EasyRGB>"),
+                       (os.environ.get("USERNAME", ""), "<usuario>"), (os.environ.get("COMPUTERNAME", ""), "<pc>")):
+        if len(real) >= 3:
+            for variant in {real, real.replace("\\", "/"), real.replace("\\", "\\\\")}:
+                text = re.sub(re.escape(variant), fake, text, flags=re.I)
+    return re.sub(r"[A-Za-z]:[\\/]+Users[\\/]+[^\\/\s\"']+", r"<home>", text, flags=re.I)
+
+
+def support_report():
+    """Texto curto para copiar e colar num pedido de ajuda: versão, Windows, aparelhos, OpenRGB e os últimos erros.
+    Nada sai do PC por conta própria; a pessoa decide onde colar. Sem nome de usuário, pastas, senhas ou tokens."""
+    rep = diagnostics()
+    keep = ("easyrgb", "frozen", "windows", "openrgb_running", "openrgb_installed", "pawnio_service", "autostart_ok",
+            "devices", "bridge_state", "conflicts", "effect", "automations", "selftest_libs")
+    out = {k: rep.get(k) for k in keep}
+    errors = [l for l in rep.get("log_tail", []) + rep.get("diag_tail", [])
+              if re.search(r"error|erro|exception|traceback|fail|falh", l, re.I)]
+    out["recent_errors"] = errors[-15:]
+    return redact(json.dumps(out, indent=1, ensure_ascii=False, default=str))
+
+
 def undo_everything(delete_data=False):
     """'Desfazer tudo': devolve o PC ao estado de antes do EasyRGB (menos desinstalar os arquivos).
     Religa o ASRock Polychrome, tira o 'Restaurar ao ligar o PC', solta o teclado para o programa da marca,
@@ -2695,6 +2799,10 @@ netsh advfirewall firewall delete rule name='{phone.RULE}' | Out-Null
                 (HERE / name).unlink()
             except OSError:
                 pass
+        try:
+            _history_file().unlink()
+        except OSError:
+            pass
         done["data_deleted"] = True
     return done
 
@@ -2921,7 +3029,15 @@ def quick(action, value=None):
             raise ValueError("Esse preset não existe mais")
         ui["preset"] = name
         apply_saved(L, persist=True, palette=load_palettes()[name], overrides={}, hw={}, ui=ui)
+        push_history()
         _bump(("Preset: " if pt else "Preset: ") + name)
+    elif action == "recent":   # um dos últimos visuais aplicados (menu da bandeja)
+        items = history_list()
+        if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < len(items):
+            raise ValueError("Esse visual não existe mais")
+        apply_saved(items[value], persist=True)
+        push_history()
+        _bump(("Visual recente" if pt else "Recent look"))
     elif action == "toggle":
         if _lights["off"]:
             apply_saved(L)
@@ -3082,6 +3198,10 @@ def start_tray(url):
     def bri():
         return int((load_state() or {}).get("brightness", 100))
 
+    def recent_items():
+        items = [Item(f"{i + 1}.  {recent_label(e, _pt())}", act("recent", i)) for i, e in enumerate(history_list()[:5])]
+        return items or [Item(T("Nada aplicado ainda", "Nothing applied yet"), None, enabled=False)]
+
     def toggle_hotkeys(icon, item):
         a = load_auto()
         a["hotkeys"] = not a.get("hotkeys")
@@ -3103,6 +3223,7 @@ def start_tray(url):
             Item(T("Abrir o EasyRGB", "Open EasyRGB"), lambda i, it: open_ui(url), default=True),
             Menu.SEPARATOR,
             Item(T("Presets", "Presets"), Menu(lambda: presets_items())),
+            Item(T("Recentes", "Recent"), Menu(lambda: recent_items())),
             Item(T("Efeito", "Effect"), Menu(*[Item(n, act("effect", k), radio=True,
                                                     checked=lambda it, k=k: ui().get("effect", "static") == k)
                                                for k, n in fx])),
@@ -3132,7 +3253,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        if not any(h[0].lower() == "cache-control" for h in headers):
+            self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         for h in headers:
             self.send_header(*h)
@@ -3214,6 +3336,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"text": f.read_text(encoding="utf-8") if f else ""})
         if self.path == "/api/phone":
             return self._send(200, phone.status(sys.modules[__name__]))
+        if self.path == "/api/report":   # relatório para copiar num pedido de ajuda (só a janela do app; o celular não chega aqui)
+            return self._send(200, {"text": support_report()})
+        if self.path == "/api/history":   # os últimos visuais aplicados (resumo) e, por posição, um deles inteiro
+            return self._send(200, {"items": history_summary()})
+        if self.path.startswith("/api/history/"):
+            items = history_list()
+            i = self.path.rsplit("/", 1)[1]
+            if not i.isdigit() or int(i) >= len(items):
+                return self._send(404, {"ok": False, "error": "Esse visual não existe mais"})
+            return self._send(200, {"ok": True, "look": {k: v for k, v in items[int(i)].items() if k != "t"}})
         if self.path == "/api/claude":
             return self._send(200, dict(load_claude(), effect=_effect["on"],
                                         effect_kind=_effect.get("kind") if _effect["on"] else "static",
@@ -3240,6 +3372,14 @@ class Handler(BaseHTTPRequestHandler):
                                     "game": _auto["game"], "autostart": autostart_installed(),
                                     "known": KNOWN_GAMES, "needs_running": needs_running(),
                                     "hotkey_errors": list(_hk["errors"])})
+        if self.path.startswith("/api/cover/"):   # capa de um jogo da Steam, para o cartão do modo jogo
+            import games
+            f = games.cover_file(self.path.rsplit("/", 1)[1])
+            data = f.read_bytes() if f and f.stat().st_size <= IMAGE_MAX_BYTES else b""
+            kind = "image/jpeg" if data[:3] == b"\xff\xd8\xff" else "image/png" if data[:4] == b"\x89PNG" else None
+            if not kind:   # só devolve o que é mesmo uma imagem
+                return self._send(404, {"ok": False})
+            return self._send(200, data, kind, headers=[("Cache-Control", "max-age=3600")])
         if self.path == "/api/games":
             return self._send(200, {"games": find_installed_games(force=True)})
         if self.path == "/api/share":
@@ -3284,6 +3424,7 @@ class Handler(BaseHTTPRequestHandler):
                             persist=self.path == "/api/apply", ui=body.get("ui"), hw=body.get("hw"))
                 if self.path == "/api/apply":
                     note_applied()
+                    push_history()
                 return self._send(200, {"ok": True, "report": rep})
             if self.path == "/api/star":
                 set_star(body.get("action"))
@@ -3299,6 +3440,7 @@ class Handler(BaseHTTPRequestHandler):
                               body.get("mode", "gradiente"), body.get("devices"), False,
                               overrides=body.get("overrides"), groups=body.get("groups"),
                               ui=body.get("ui"), hw=body.get("hw"))
+                        push_history()
                     start_effect(parse_colors(body.get("colors", [])), _num(body.get("brightness"), 100, 0, 100),
                                  body.get("mode", "gradiente"), body.get("devices"),
                                  _num(body.get("speed"), 3, 1, 10, float),

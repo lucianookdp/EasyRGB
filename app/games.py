@@ -63,6 +63,35 @@ def pick_exe(folder, name="", depth=4):
     return best
 
 
+_COVERS = ("header.jpg", "library_600x900.jpg", "library_hero.jpg")   # as imagens da Steam, da mais colorida para a menos
+
+
+def steam_root():
+    """Pasta onde a Steam está instalada (registro; se não houver, o lugar padrão)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam") as k:
+            p = Path(winreg.QueryValueEx(k, "SteamPath")[0])
+            if p.is_dir():
+                return p
+    except OSError:
+        pass
+    return Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Steam"
+
+
+def cover_file(appid, root=None):
+    """Imagem de capa de um jogo da Steam, que a própria Steam já guarda neste PC. Só lê; nunca toca no jogo.
+    appid: só dígitos (qualquer outra coisa é recusada, para não sair da pasta de capas)."""
+    if not isinstance(appid, str) or not appid.isdigit() or len(appid) > 12:
+        return None
+    folder = (Path(root) if root else steam_root()) / "appcache" / "librarycache" / appid
+    for name in _COVERS:
+        f = folder / name
+        if f.is_file():
+            return f
+    return None
+
+
 def _vdf_paths(vdf):
     try:
         return [Path(p.replace("\\\\", "\\")) for p in re.findall(r'"path"\s+"([^"]+)"', vdf.read_text("utf-8", "ignore"))]
@@ -83,7 +112,7 @@ def steam_games():
             name = (re.search(r'"name"\s+"([^"]+)"', txt) or [None, ""])[1]
             inst = (re.search(r'"installdir"\s+"([^"]+)"', txt) or [None, ""])[1]
             if name and inst and not _NOT_GAMES.search(name):
-                yield name, apps / "common" / inst, "Steam"
+                yield name, apps / "common" / inst, "Steam", acf.stem.rsplit("_", 1)[-1]
 
 
 def epic_games():
@@ -169,7 +198,7 @@ def find_games(known=None, force=False):
     known = {k.lower(): (k, v) for k, v in (known or {}).items()}
     found = {}
 
-    def add(name, folder, source, exe=None):
+    def add(name, folder, source, exe=None, steam=None):
         exe = Path(exe) if exe and Path(exe).exists() else None
         if not exe and folder:
             # um executável conhecido na pasta ganha de tudo (ex.: o GTA tem vários .exe)
@@ -183,10 +212,11 @@ def find_games(known=None, force=False):
         proc = exe.name
         k = known.get(proc.lower())
         found.setdefault(proc.lower(), {"name": str(name).strip(), "process": k[0] if k else proc,
-                                         "path": str(exe), "source": source, "preset": k[1] if k else ""})
+                                         "path": str(exe), "source": source, "preset": k[1] if k else "",
+                                         **({"steam": steam} if steam and steam.isdigit() else {})})
 
-    for name, folder, source in _safe(steam_games):
-        add(name, folder, source)
+    for item in _safe(steam_games):
+        add(item[0], item[1], item[2], steam=item[3] if len(item) > 3 else None)
     for gen in (folder_games, registry_games, epic_games):   # Riot/Xbox antes da Epic (que lista launchers)
         for name, folder, source, exe in _safe(gen):
             add(name, folder, source, exe)
