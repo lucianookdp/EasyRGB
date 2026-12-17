@@ -86,3 +86,18 @@ class StripFlashClass(unittest.TestCase):
         used = re.search(r'st\.classList\.add\("([\w-]+)"\)', html).group(1)
         standalone = re.findall(r'(?m)^\s*\.' + re.escape(used) + r'\s*\{', html)
         self.assertEqual(standalone, [], f"a classe .{used} já tem estilo próprio e vai deformar a faixa")
+
+
+class RestoreOnStartBar(unittest.TestCase):
+    """The 'Restore on PC start' switch is a top card, exists once, and is on by default."""
+
+    def setUp(self):
+        self.html = (Path(__file__).resolve().parent.parent / "app" / "index.html").read_text(encoding="utf-8")
+
+    def test_single_switch_at_the_top(self):
+        self.assertEqual(self.html.count('id="autostart"'), 1)
+        self.assertLess(self.html.index('id="restoreBar"'), self.html.index('id="autoSum"'))
+
+    def test_on_by_default_once(self):
+        self.assertIn('ar_auto_default', self.html)
+        self.assertIn('$("#wizAuto").checked=true', self.html)

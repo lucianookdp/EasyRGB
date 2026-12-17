@@ -208,6 +208,11 @@
   .unit.off .body{opacity:.4}
   .empty.unit{grid-column:1/-1}
   .connectbar{display:flex;align-items:center;gap:16px;margin:0 0 18px;padding:18px 20px;border:1px solid #7c5cff;border-radius:14px;background:linear-gradient(135deg,rgba(124,92,255,.18),rgba(124,92,255,.06))}
+  .restorebar{display:flex;align-items:center;gap:16px;margin:0 0 18px;padding:16px 20px;border:1px solid var(--accent,#7c5cff);border-radius:14px;background:linear-gradient(135deg,rgba(124,92,255,.14),rgba(124,92,255,.04))}
+  .restorebar [data-i] svg{width:28px;height:28px;stroke-width:1.8;color:#a78bfa}
+  .restorebar h2{margin:0 0 3px;font-size:16px}
+  .restorebar p{margin:0;color:var(--muted);line-height:1.4}
+  .restorebar .switch{margin-left:auto;flex:none}
   .connectbar[hidden]{display:none}
   .connectbar [data-i] svg{width:30px;height:30px;stroke-width:1.8;color:#a78bfa}
   .connectbar h2{margin:0 0 4px;font-size:17px}
@@ -702,6 +707,7 @@
 <main>
   <div class="conflict" id="conflicts" hidden></div>
   <section class="connectbar" id="connectBar" hidden role="alert"><span data-i="plug"></span><div><h2>Conecte ao OpenRGB para começar</h2><p>O EasyRGB fala com as suas luzes por meio do OpenRGB, que já vem no instalador. Sem essa conexão, nenhum aparelho aparece.</p></div><button class="btn primary lg" id="cbar">Conectar</button></section>
+  <section class="restorebar" id="restoreBar"><span data-i="power"></span><div><h2>Restaurar ao ligar o PC</h2><p id="autostartHint">Devolve suas cores ao ligar.</p></div><span class="switch"><input type="checkbox" id="autostart" aria-label="Restaurar ao ligar o PC"><span></span></span></section>
   <div class="page" data-page="light">
       <div class="sect" id="sec-cores"><span>Cores</span></div>
     <div class="lgrid">
@@ -817,10 +823,6 @@
       <div class="cb">
         <div class="astatus" id="astatus" hidden></div>
         <div class="autogrid">
-          <div class="tile restore">
-            <div class="thd"><div class="tic"><span data-i="power"></span></div><div class="ttl"><b>Restaurar ao ligar o PC</b><small id="autostartHint">Devolve suas cores ao ligar.</small></div>
-              <span class="switch"><input type="checkbox" id="autostart" aria-label="Restaurar ao ligar o PC"><span></span></span></div>
-          </div>
           <div class="tile restore">
             <div class="thd"><div class="tic"><span data-i="monitoroff"></span></div><div class="ttl"><b>Apagar quando o PC dorme</b><small>Ao bloquear, suspender ou desligar o monitor, com o EasyRGB aberto.</small></div>
               <span class="switch"><input type="checkbox" id="sleepOff" aria-label="Apagar quando o PC dorme"><span></span></span></div>
@@ -2129,7 +2131,9 @@ function renderAuto(){
   s.querySelectorAll("[data-sv]").forEach(el=>el.onchange=()=>{ const r=A.auto.schedule[+el.dataset.sv]; r.value=r.action==="brightness"?+el.value:el.value; saveAuto(); });
   s.querySelectorAll("[data-sx]").forEach(b=>b.onclick=()=>{ A.auto.schedule.splice(+b.dataset.sx,1); renderAuto(); saveAuto(); toast(tr("Horário removido")); });
 }
-async function loadAuto(){ const j=await api("/api/auto"); Object.assign(A,{auto:j.auto,known:j.known,status:j.status,autostart:j.autostart,needs_running:j.needs_running,hkErr:j.hotkey_errors||[]}); renderAuto(); }
+async function loadAuto(){ const j=await api("/api/auto"); Object.assign(A,{auto:j.auto,known:j.known,status:j.status,autostart:j.autostart,needs_running:j.needs_running,hkErr:j.hotkey_errors||[]}); renderAuto();
+  // vem ligado: na primeira abertura pede o administrador uma vez; quem desligar depois não é incomodado de novo
+  if(!A.autostart && !localStorage.getItem("ar_auto_default")){ localStorage.setItem("ar_auto_default","1"); $("#autostart").checked=true; setAutostart(true); } }
 function addGame(exe,preset,name,steam){
   exe=exe.trim(); if(!exe) return false; if(!/\.exe$/i.test(exe)) exe+=".exe";
   if(A.auto.games.some(g=>g.process.toLowerCase()===exe.toLowerCase())) return false;
@@ -2169,10 +2173,11 @@ $("#hkOn").onchange=e=>{ A.auto.hotkeys=e.target.checked; renderAuto(); saveAuto
   toast(e.target.checked?tr("Atalhos ligados"):tr("Atalhos desligados")); };
 $("#sleepOff").onchange=e=>{ A.auto.sleep_off=e.target.checked; saveAuto();
   toast(e.target.checked?tr("As luzes vão apagar junto com o PC"):tr("As luzes continuam acesas quando o PC dorme")); };
-$("#autostart").onchange=e=>run(null,async()=>{ const want=e.target.checked;
+const setAutostart=want=>run(null,async()=>{
   toast(tr("Aceite o pedido de administrador do Windows"),"busy",0);
   const j=await api("/api/autostart",{on:want}); A.autostart=j.autostart; renderAuto();
   toast(j.autostart===want?(want?tr("Pronto: suas cores voltam sozinhas ao ligar o PC"):tr("Desativado")):tr("Não foi possível mudar (o pedido de administrador foi recusado?)"), j.autostart===want?"ok":"err", 4500); });
+$("#autostart").onchange=e=>setAutostart(e.target.checked);
 
 /* ---- compartilhar / importar ---- */
 $("#shareBtn").onclick=e=>run(e.currentTarget,async()=>{
@@ -2509,7 +2514,7 @@ function wizDevices(){
     :`<div class="wempty">${esc(tr(S.connected?"O OpenRGB está aberto, mas não achou nada. Use \"Procurar com IA\" para descobrir o motivo.":"O OpenRGB ainda não está aberto. Clique em \"Procurar de novo\"."))}</div>`;
   $("#wizNote").hidden=!(S.conflicts||[]).length;
   if(S.conflicts?.length) $("#wizNote").textContent=tr("{x} está aberto e pode trocar as cores dos seus periféricos. Feche-o ou desative a iluminação nele.",{x:S.conflicts.join(", ")});
-  const lose=S.devices.some(d=>d.persist==="none"); $("#wizAuto").checked=lose;
+  const lose=S.devices.some(d=>d.persist==="none"); $("#wizAuto").checked=true;
   $("#wizAutoHint").textContent=tr(lose?"Recomendado: algumas peças perdem a cor quando o PC desliga.":"Devolve suas cores depois de reiniciar e fecha sozinho.");
 }
 function openWizard(){
