@@ -2579,39 +2579,6 @@ def history_summary():
 
 
 
-STAR_AFTER_DAYS = 3
-
-
-def _set_setting(**kv):
-    _save(HERE / "settings.json", json.dumps(dict(_read_json(HERE / "settings.json"), **kv)))
-
-
-def note_applied():
-    """Guarda que o visual já foi aplicado alguma vez (o aviso da estrela só vem depois disso)."""
-    if not _read_json(HERE / "settings.json").get("applied"):
-        _set_setting(applied=True)
-
-
-def star_due(now=None):
-    """O aviso para dar uma estrela no GitHub: uma vez só, depois de 3 dias de uso e de aplicar cores pelo menos uma vez.
-    Nunca na primeira abertura, nem com jogo rodando, PC dormindo ou luzes apagadas. A primeira consulta marca o dia."""
-    now = time.time() if now is None else now
-    st = _read_json(HERE / "settings.json")
-    first = st.get("first_seen")
-    if not isinstance(first, (int, float)) or isinstance(first, bool):
-        _set_setting(first_seen=now)
-        return False
-    return (not st.get("star") and st.get("applied") is True and now - first >= STAR_AFTER_DAYS * 86400
-            and not (_auto.get("game") or _lights["away"] or _lights["off"]))
-
-
-def set_star(action):
-    """Qualquer resposta ao aviso (estrela ou agora não) fecha ele para sempre."""
-    if action not in ("starred", "later"):
-        raise ValueError("Ação inválida")
-    _set_setting(star=action)
-
-
 def ui_lang():
     """Idioma escolhido no menu ("" = automático, o do Windows). Tradução que sumiu volta para automático."""
     code = _read_json(HERE / "settings.json").get("lang")
@@ -3238,6 +3205,11 @@ def start_tray(url):
         )
 
     img = RES / "tray.png" if (RES / "tray.png").exists() else RES / "icon.ico"   # PNG transparente
+    import ctypes
+    try:   # menu da bandeja escuro quando o Windows está no modo escuro (uma chamada, sem custo depois)
+        ctypes.windll.uxtheme[135](1)   # SetPreferredAppMode(AllowDark); no Windows sem isso, nada muda
+    except Exception:
+        pass
     icon = pystray.Icon(APP_NAME, Image.open(img), APP_NAME, build())   # ao passar o mouse: só o nome
     _tray.update(icon=icon, rebuild=lambda: setattr(icon, "menu", build()))
     threading.Thread(target=icon.run, daemon=True).start()
@@ -3316,7 +3288,7 @@ class Handler(BaseHTTPRequestHandler):
                   "effect_kind": _effect.get("kind") if _effect["on"] else "static",
                   "connected": openrgb_running(), "devices": [], "last": None, "claude": load_claude(),
                   "folder": str(ROOT), "lang": ui_lang(), "langs": ui_langs(), "off": _lights["off"],
-                  "pc": load_pc(), "star": star_due()}
+                  "pc": load_pc()}
             st["last"] = _read_json(STATE_FILE) or None
             if st["connected"]:
                 try:
@@ -3423,12 +3395,8 @@ class Handler(BaseHTTPRequestHandler):
                             overrides=body.get("overrides"), groups=body.get("groups"),
                             persist=self.path == "/api/apply", ui=body.get("ui"), hw=body.get("hw"))
                 if self.path == "/api/apply":
-                    note_applied()
                     push_history()
                 return self._send(200, {"ok": True, "report": rep})
-            if self.path == "/api/star":
-                set_star(body.get("action"))
-                return self._send(200, {"ok": True})
             if self.path == "/api/effect":
                 _lights["off"] = False
                 if not body.get("persist"):

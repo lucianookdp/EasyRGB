@@ -296,6 +296,4 @@ startup task, gives the keyboard back to the brand app and removes EasyRGB from 
 - The color logic exists in two places and must match: `plan_colors` in Python and `plan()` in `index.html`.
 - `.gitignore` leaves out each PC's state (`last_state.json`, `claude_color.json`, `pc.json`, `automations.json`,
   `my_presets.json`, `settings.json`, logs and `app/lib/`).
-- The GitHub star notice (`star_due` in `rgb_controller.py`) shows once: 3 days after the first run, after colors were
-  applied at least once, never during a game or while the PC sleeps. Any answer is saved in `settings.json` and closes it
-  for good. Don't add other asks for stars. The README already has one closing line.
+- Don't add star asks or popups to the app. The README has one closing line, and that is enough.
