@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -1091,3 +1092,24 @@ class TestNoSecretsInRepo(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class WaitForDevices(unittest.TestCase):
+    def test_waits_until_the_saved_count_arrives_and_gives_up_on_time(self):
+        class Fake:
+            def __init__(self, counts):
+                self.counts, self.devices = list(counts), []
+                self.update()
+
+            def update(self):
+                self.devices = [object()] * (self.counts.pop(0) if self.counts else self.counts_last)
+
+            counts_last = 1
+        cl = Fake([1, 1, 3, 4])
+        self.assertEqual(rc.wait_for_devices(cl, 4, timeout=5, step=0), 4)
+        cl2 = Fake([1])
+        t0 = time.time()
+        self.assertEqual(rc.wait_for_devices(cl2, 4, timeout=0.3, step=0.05), 1)   # nunca chega: desiste no prazo
+        self.assertLess(time.time() - t0, 2)
+        self.assertEqual(rc.wait_for_devices(Fake([4]), 4, timeout=5, step=0), 4)   # já completo: não espera

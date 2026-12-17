@@ -191,10 +191,10 @@
   .harm i{display:block;height:22px;border-radius:6px}
   .swatch[draggable=true]{cursor:grab} .swatch.dragging{opacity:.4} .swatch.over{outline:2px solid var(--dim);outline-offset:2px}
   @keyframes pshift{to{background-position:100% 0}}
-  @keyframes pulse{35%{transform:scale(1.012);filter:brightness(1.3)}}
+  @keyframes strip-flash{35%{transform:scale(1.012);filter:brightness(1.3)}}
   @media(prefers-reduced-motion:no-preference){
     .preset:hover .bar{background:var(--pg2);background-size:200% 100%;animation:pshift 2.4s linear infinite}
-    .strip.pulse{animation:pulse .55s ease-out}
+    .strip.flash{animation:strip-flash .55s ease-out}
   }
   .kbmap{display:block;width:100%;max-width:560px;height:auto;box-sizing:border-box;margin:16px auto 8px;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
   .imgopts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:2px 0 12px}
@@ -1514,7 +1514,7 @@ async function commit(save){
   const j=await api("/api/apply",payload({save}));
   if(anim()) await api("/api/effect",payload({on:true}));
   S.applied=snap(); setOff(false); renderDirty();
-  const st=$("#strip"); st.classList.remove("pulse"); void st.offsetWidth; st.classList.add("pulse");
+  const st=$("#strip"); st.classList.remove("flash"); void st.offsetWidth; st.classList.add("flash");
   if(!failures(j)) toast(save?"Aplicado e gravado. As cores continuam depois de reiniciar.":"Aplicado","ok");
 }
 

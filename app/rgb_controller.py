@@ -249,6 +249,19 @@ def start_openrgb():
     return False
 
 
+def wait_for_devices(cl, expected, timeout=20, step=1.0):
+    """OpenRGB recém-aberto acha os aparelhos aos poucos (o teclado chega uns 10 a 15 s depois). Espera a lista
+    chegar ao tamanho que estava salvo, para a primeira tela e a primeira pintura já saírem completas."""
+    end = time.time() + timeout
+    while len(cl.devices) < expected and time.time() < end:
+        time.sleep(step)
+        try:
+            cl.update()
+        except Exception:
+            break
+    return len(cl.devices)
+
+
 def client(refresh=False, autostart=True):
     """Conexão com o OpenRGB. refresh=True relê a lista de dispositivos (mais lento)."""
     global _client
@@ -261,7 +274,8 @@ def client(refresh=False, autostart=True):
                 return _client
             except Exception:
                 _client = None
-        if not openrgb_running():
+        fresh = not openrgb_running()
+        if fresh:
             if not autostart or not start_openrgb():
                 raise RuntimeError("OpenRGB não está rodando (servidor SDK na porta 6742).")
         from openrgb import OpenRGBClient
@@ -269,6 +283,8 @@ def client(refresh=False, autostart=True):
         for _ in range(10):
             try:
                 _client = OpenRGBClient("127.0.0.1", SDK_PORT, APP_NAME)
+                if fresh:
+                    wait_for_devices(_client, len([x for x in saved_layout() if not x.startswith("virtual:")]))
                 diag("openrgb-connected", devices=[getattr(d, "name", None) for d in _client.devices])
                 return _client
             except Exception as e:  # servidor ainda subindo

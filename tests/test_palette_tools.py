@@ -76,3 +76,13 @@ class Harmonies(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class StripFlashClass(unittest.TestCase):
+    def test_strip_animation_class_does_not_collide_with_another_style(self):
+        """A faixa da paleta piscava com a classe 'pulse', que já era a bolinha de aviso: a faixa virava uma bolinha."""
+        import re
+        html = (Path(__file__).resolve().parent.parent / "app" / "index.html").read_text(encoding="utf-8")
+        used = re.search(r'st\.classList\.add\("([\w-]+)"\)', html).group(1)
+        standalone = re.findall(r'(?m)^\s*\.' + re.escape(used) + r'\s*\{', html)
+        self.assertEqual(standalone, [], f"a classe .{used} já tem estilo próprio e vai deformar a faixa")
