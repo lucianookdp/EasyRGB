@@ -127,7 +127,7 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
 begin
   if FileExists(ExpandConstant('{app}\EasyRGB.exe')) then
-    Exec(ExpandConstant('{app}\EasyRGB.exe'), 'sair', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Exec(ExpandConstant('{app}\EasyRGB.exe'), 'sair --openrgb', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
 end;
 
