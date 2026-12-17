@@ -100,4 +100,5 @@ class RestoreOnStartBar(unittest.TestCase):
 
     def test_on_by_default_once(self):
         self.assertIn('ar_auto_default', self.html)
+        self.assertIn('!navigator.webdriver', self.html)   # a browser test must never open the admin prompt
         self.assertIn('$("#wizAuto").checked=true', self.html)

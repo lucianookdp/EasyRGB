@@ -2133,7 +2133,7 @@ function renderAuto(){
 }
 async function loadAuto(){ const j=await api("/api/auto"); Object.assign(A,{auto:j.auto,known:j.known,status:j.status,autostart:j.autostart,needs_running:j.needs_running,hkErr:j.hotkey_errors||[]}); renderAuto();
   // vem ligado: na primeira abertura pede o administrador uma vez; quem desligar depois não é incomodado de novo
-  if(!A.autostart && !localStorage.getItem("ar_auto_default")){ localStorage.setItem("ar_auto_default","1"); $("#autostart").checked=true; setAutostart(true); } }
+  if(!A.autostart && !navigator.webdriver && !localStorage.getItem("ar_auto_default")){ localStorage.setItem("ar_auto_default","1"); $("#autostart").checked=true; setAutostart(true); } }
 function addGame(exe,preset,name,steam){
   exe=exe.trim(); if(!exe) return false; if(!/\.exe$/i.test(exe)) exe+=".exe";
   if(A.auto.games.some(g=>g.process.toLowerCase()===exe.toLowerCase())) return false;
