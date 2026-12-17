@@ -2696,7 +2696,7 @@ def restore_backup(data, apply_now=True):
     return done
 
 
-def diagnostics():
+def diagnostics(update=True):
     """Relatório para um agente de IA achar problemas (não aparece na interface). Sem senhas nem tokens."""
     import platform
     rep = {"easyrgb": VERSION, "frozen": FROZEN, "python": sys.version.split()[0], "windows": platform.platform(),
@@ -2718,7 +2718,7 @@ def diagnostics():
         "effect": lambda: {"on": _effect["on"], "kind": _effect.get("kind")},
         "hotkeys": lambda: {"on": load_auto().get("hotkeys"), "errors": list(_hk["errors"]), "map": load_auto().get("hotkey_map")},
         "automations": lambda: {"games": len(load_auto().get("games", [])), "schedules": len(load_auto().get("schedule", []))},
-        "update": lambda: check_update(),
+        **({"update": lambda: check_update()} if update else {}),
         "selftest_libs": lambda: {n: (__import__(n) and "ok") for n in ("openrgb", "PIL", "pystray")},
         "files": lambda: {n: (HERE / n).exists() for n in BACKUP_FILES.values()},
     }
@@ -2753,7 +2753,7 @@ def redact(text):
 def support_report():
     """Texto curto para copiar e colar num pedido de ajuda: versão, Windows, aparelhos, OpenRGB e os últimos erros.
     Nada sai do PC por conta própria; a pessoa decide onde colar. Sem nome de usuário, pastas, senhas ou tokens."""
-    rep = diagnostics()
+    rep = diagnostics(update=False)   # sem consulta à internet: o relatório é só local
     keep = ("easyrgb", "frozen", "windows", "openrgb_running", "openrgb_installed", "pawnio_service", "autostart_ok",
             "devices", "bridge_state", "conflicts", "effect", "automations", "selftest_libs")
     out = {k: rep.get(k) for k in keep}

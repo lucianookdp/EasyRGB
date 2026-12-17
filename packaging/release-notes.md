@@ -13,7 +13,7 @@ EasyRGB 1.4.0 adds control from your phone, music that follows the bass, colors 
 - **Refresh button:** the bar at the bottom can send the look to every device again.
 - **Light theme and accessibility:** a light theme in the **⋯** menu, focus rings, and less motion if Windows asks for it.
 - **Layout:** better layouts for tablets and phones.
-- **Support report:** a button in the **⋯** menu copies a summary of your PC and devices without your username or folders. Nothing is sent anywhere.
+- **Report a problem or test hardware:** a button in the **⋯** menu copies a summary of your PC and devices, without your username or folders, and opens the GitHub form. You paste it and send it yourself. EasyRGB sends nothing.
 - **GitHub star:** after a few days of use the app asks once if you want to give EasyRGB a star. You can say later.
 - **What's new:** click the version number in the **⋯** menu to read these notes.
 

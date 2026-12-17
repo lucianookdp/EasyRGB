@@ -35,6 +35,11 @@ class Report(Isolated):
         self.assertNotIn("tudo certo", out)         # linhas normais do log ficam de fora
         self.assertLess(len(out), 20000)
 
+    def test_report_makes_no_internet_check(self):
+        with mock.patch.object(rc, "check_update", side_effect=AssertionError("foi à internet")):
+            rep = rc.diagnostics(update=False)
+        self.assertNotIn("update", rep)
+
     def test_phone_server_has_no_desktop_routes(self):
         src = (Path(__file__).resolve().parent.parent / "app" / "phone.py").read_text(encoding="utf-8")
         for word in ("report", "history", "cover", "star", "wallpaper", "/api/", "settings", "import", "export"):

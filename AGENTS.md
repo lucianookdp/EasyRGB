@@ -214,7 +214,7 @@ The person turns it on in the app (phone icon at the top). It shows a QR code an
 - Game cover: a game rule with `"preset": "@capa"` and a `"steam"` app id lights the PC with the colors of Steam's local cover. Nothing is downloaded.
 - Recent looks: the last 20 looks are in `app/history.json`. The app reads them, so don't write to that file.
 - Image and wallpaper colors: `POST /api/image` (3 to 6 colors, solid or natural) and `POST /api/wallpaper` (source `auto`, `engine` or `windows`). Both belong to the app window and aren't exposed to the phone.
-- Support report: `GET /api/report` returns a summary with the username and folders removed. Nothing leaves the PC.
+- Support report: `GET /api/report` returns a local summary with the username and folders removed (no internet check). The app copies it and opens the hardware-test issue form; the person pastes it. Nothing is sent by the app.
 
 ## Other commands
 
