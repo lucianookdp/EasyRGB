@@ -804,8 +804,7 @@
     <div class="sect"><span>Automação</span></div>
     <section class="card" id="autoCard">
       <div class="ch"><div class="tic"><span data-i="zap"></span></div><div><h2>Automação</h2><p>Muda sozinho quando você joga ou na hora certa.</p></div>
-        <div class="sp"></div><span class="dsum" id="autoSum"></span>
-        <button class="btn sm ai" id="autoAi" title="Copia um pedido para a IA montar o modo jogo e o modo noite para você"><span data-i="copy"></span>Criar com IA</button></div>
+        <div class="sp"></div><span class="dsum" id="autoSum"></span></div>
       <div class="cb">
         <div class="astatus" id="astatus" hidden></div>
         <div class="autogrid">
@@ -1271,7 +1270,7 @@ const EN={
   
   "Configurado pelo assistente":"Set up by the wizard",
   // automação nova
-  "Muda sozinho quando você joga ou na hora certa.":"Changes by itself when you play or at set times.","Criar com IA":"Create with AI",
+  "Muda sozinho quando você joga ou na hora certa.":"Changes by itself when you play or at set times.",
   "Copia um pedido para a IA montar o modo jogo e o modo noite para você":"Copies a request for AI to set up game mode and night mode for you",
   "Devolve suas cores ao ligar.":"Brings your colors back at startup.","Brilho menor à noite.":"Lower brightness at night.",
   "Apagar quando o PC dorme":"Lights off when the PC sleeps","Ao bloquear, suspender ou desligar o monitor, com o EasyRGB aberto.":"On lock, sleep or monitor off, while EasyRGB is open.","As luzes vão apagar junto com o PC":"The lights will turn off with the PC","As luzes continuam acesas quando o PC dorme":"The lights stay on when the PC sleeps",
@@ -2145,16 +2144,6 @@ $("#findGames").onclick=e=>run(e.currentTarget,async()=>{
   FOUND=(await api("/api/games")).games; renderFound();
   toast(FOUND.length?tr(FOUND.length===1?"{n} jogo encontrado":"{n} jogos encontrados",{n:FOUND.length}):tr("Nenhum jogo encontrado. Adicione pelo executável."),FOUND.length?"ok":"err");
 });
-/* a IA monta o modo jogo e o modo noite */
-$("#autoAi").onclick=async()=>{
-  const folder=S.folder?` (${S.folder})`:"";
-  const txt=LANG==="pt"
-    ?`Monte as automações do EasyRGB para mim. Siga a seção 3 do AGENTS.md na pasta do EasyRGB${folder}: rode \`jogos\` para ver meus jogos instalados, dê para cada jogo um preset que combine com o visual dele (crie presets novos com cores vivas quando nenhum combinar), salve as regras do modo jogo com \`automacao\` (mantendo as que já existem) e ligue o modo noite das 23:00 às 08:00 com 20% de brilho. Só me pergunte quais jogos incluir.`
-    :`Set up EasyRGB's automations for me. Follow section 3 of AGENTS.md in the EasyRGB folder${folder}: run \`jogos\` to see my installed games, give each game a preset that matches its look (create new presets with vivid colors when none fits), save the game-mode rules with \`automacao\` (keep the existing ones) and turn on night mode from 23:00 to 08:00 at 20% brightness. Only ask me which games to include. Answer in my language.`;
-  try{ await navigator.clipboard.writeText(txt); }
-  catch{ const ta=document.createElement("textarea"); ta.value=txt; ta.style.cssText="position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
-  toast(tr("Copiado! Cole no seu agente de IA. A Automação atualiza sozinha quando ele terminar."),"ai",5000);
-};
 $("#hkReset").onclick=()=>{ A.auto.hotkey_map={...HK_DEFAULTS}; hkRec=null; renderHotkeys(); saveAuto(); toast(tr("Atalhos voltaram ao padrão")); };
 $("#addSched").onclick=()=>{ A.auto.schedule.push({time:"18:00",action:"preset",value:Object.keys(S.palettes)[0],enabled:true}); renderAuto(); saveAuto(); };
 function setNight(on){
