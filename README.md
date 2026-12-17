@@ -23,10 +23,14 @@
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-71717a?style=flat-square"></a>
 </p>
 
-<p align="center"><sub>The app follows your Windows language.</sub></p>
+<p align="center"><sub>The app follows your Windows language. &nbsp;·&nbsp; <a href="README.pt-BR.md">Português</a></sub></p>
 
 <p align="center">
   <img src="docs/screenshot.png" alt="EasyRGB: palette, presets, computer and peripherals, each with its own effect" width="920">
+</p>
+
+<p align="center">
+  <img src="docs/demo.gif" alt="Clicking presets in EasyRGB changes the palette and every device follows" width="720">
 </p>
 
 ## Install
@@ -125,7 +129,7 @@ python rgb_controller.py backup / restaurar  # save or restore every setting
 python rgb_controller.py autoteste           # checks libraries, audio, screen capture and resources
 python mcp_server.py                         # MCP server over stdio
 cd ..
-python -m unittest discover -s tests -v      # 245 tests, no hardware needed
+python -m unittest discover -s tests -v      # 339 tests, no hardware needed
 python tools/build_exe.py                    # builds EasyRGB.exe, zip and EasyRGB-Setup.exe (CI does this on every push)
 ```
 
