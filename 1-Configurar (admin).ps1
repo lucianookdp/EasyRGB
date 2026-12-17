@@ -61,6 +61,10 @@ try {
         Write-Host "      OK (code $($p.ExitCode))" -ForegroundColor Green
     }
 
+    # "Controlar pelo celular" (vem desligado): deixa a porta dele passar só em rede privada e só da rede local
+    netsh advfirewall firewall delete rule name='EasyRGB (celular)' | Out-Null
+    netsh advfirewall firewall add rule name='EasyRGB (celular)' dir=in action=allow protocol=TCP localport=6751 profile=private remoteip=localsubnet | Out-Null
+
     Set-Content -Path (Join-Path $base 'configurado.ok') -Value (Get-Date) -Encoding utf8
     Write-Host "`nDone! EasyRGB is ready." -ForegroundColor Green
     Start-Sleep 2

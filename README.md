@@ -56,14 +56,20 @@ Prefer no installer? Download **EasyRGB-windows.zip** from [Releases](../../rele
 | **Per-zone & per-key colors** | Give any zone or key group (WASD, arrows, F-keys...) its own color. RAM sticks separate, mirrored or continuous. |
 | **Works with brand apps** | Keep Logitech G HUB open: EasyRGB paints the keyboard directly over USB and takes the lights back when G HUB resets them. **Beta:** Razer Synapse, Corsair iCUE and SteelSeries GG. |
 | **Game mode** | **Find my games** reads Steam, Epic, GOG, Ubisoft, Xbox, EA, Riot and Battle.net; each game can switch to its own preset. |
-| **Album cover colors** | An effect that follows the cover of whatever is playing (Spotify, YouTube in the browser, any player in Windows' media controls), fading from song to song. No account or password. |
 | **Colors from an image** | Pick or drag a wallpaper, game cover or photo onto the palette and get 3 to 5 vivid colors from it, previewed before you apply. |
 | **Lights off when the PC sleeps** | The lights go dark when you lock the screen, the PC suspends or the monitor turns off, and your look comes back afterwards. On by default under Automation; it works while EasyRGB is open. |
+| **Control from your phone** | Scan a QR code and your Android phone or iPhone gets the lights, palette, presets, effects, brightness and speed, plus colors from a photo. No app to install. Off by default, home network only. |
 | **Schedules & shortcuts** | Night mode dims at night and restores in the morning. Global shortcuts you choose yourself. |
 | **Presets & sharing** | 13 built-in presets (GTA VI, Cyberpunk 2077, Valorant, Synthwave...) plus your own. Share looks with `EASYRGB1-...` codes and the [community gallery](GALLERY.md). |
 | **Backup & undo** | Export your settings to a file and import them on another PC. **Undo everything** (with two confirmations) puts the PC back the way it was. |
 | **Light** | About 50 MB in the background, near 0% CPU with static colors, tray icon next to the clock. |
 | **Your language** | English, Portuguese, Spanish, French and Simplified Chinese built in: the app follows Windows, or pick one in the **⋯** menu. Any other language can be translated for you by an AI (*How to use → Translate with AI*). Installer in 30 languages. |
+
+### Control from your phone
+
+Click the phone icon at the top of the app, turn it on and point your camera at the QR code. Then use your browser's **Add to Home screen**. On iPhone the icon opens full screen. On Android it opens in Chrome with the address bar, because Chrome only installs pages served over HTTPS.
+
+It works only while the phone is on the same Wi-Fi as the PC, and Windows must treat that network as private. The connection inside your network isn't encrypted. The QR code carries a secret key, so don't share a screenshot of it. **Disconnect phones** creates a new key. A phone can change lights and presets and nothing else.
 
 ## Extras with AI (optional)
 

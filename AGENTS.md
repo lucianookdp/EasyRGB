@@ -146,8 +146,7 @@ In PowerShell, save the JSON to a file and run `python rgb_controller.py ia look
 - `effect`: app-driven animated effect for the computer: `static`, `fluir` (flow), `respirar` (breathe),
   `ciclo` (color cycle), `arcoiris` (rainbow), `musica` (reacts to PC audio), `onda` (color wave with the palette;
   `"direction"`: `direita`, `esquerda`, `baixo`, `cima`, `centro` or `dentro`), `estrelas` (starlight),
-  `tela` (copies screen colors), `teclas` (each key press sends out a ring of color) or `capa` (colors of the album
-  cover now playing, read from Windows' media controls; the palette stays when nothing plays).
+  `tela` (copies screen colors) or `teclas` (each key press sends out a ring of color).
   On keyboards these follow the real key positions. `speed` goes from 1 to 10. Runs only while EasyRGB is open.
 - `peripheral_effects` (optional): a peripheral's own effect, separate from the computer. E.g.
   `"effect": "static", "peripheral_effects": {"teclado": "onda"}` keeps board and RAM still and only the keyboard waves.
@@ -204,6 +203,10 @@ When the user asks for something like "when I open Valorant, make it red" or "di
   `{"next": "Ctrl+Alt+Right", "prev": "Ctrl+Alt+Left", "brighter": "Ctrl+Alt+Up", "dimmer": "Ctrl+Alt+Down",
   "next_effect": "Ctrl+Alt+E", "toggle": "Ctrl+Alt+L"}` (`""` turns one off; a modifier is required except F13-F24). EasyRGB runs without a window, with a tray
   icon; errors go to `app/easyrgb.log`.
+
+## Control from your phone
+
+The person turns it on in the app (phone icon at the top). It shows a QR code and lists connected phones. It runs on port 6751, only while the option is on, and only for private networks (Windows firewall rule `EasyRGB (celular)`, created by the installer or by the app, which asks for administrator). Code: `app/phone.py` and `app/phone.html`. The key is in `app/phone.json` (never share it). The phone server has its own short list of routes: never forward a request from it to the app's API. If a phone can't connect: the PC and phone are on the same Wi-Fi, the network is set to Private in Windows, and `firewall` in the app's window shows no warning.
 
 ## Other commands
 

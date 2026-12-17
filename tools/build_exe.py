@@ -21,11 +21,11 @@ BUILD = ROOT / "build"
 DIST = ROOT / "dist"
 VENV = BUILD / "venv"
 PY = VENV / "Scripts" / "python.exe"
-REQS = ["pyinstaller", "openrgb-python", "pycaw", "comtypes", "pystray", "pillow"]
+REQS = ["pyinstaller", "openrgb-python", "pycaw", "comtypes", "pystray", "pillow", "segno", "pyaudiowpatch"]
 # arquivos que vão junto do EasyRGB.exe, na raiz da pasta baixada
 EXTRAS = ["1-Configurar (admin).ps1", "Voltar para ASRock (admin).ps1", "AGENTS.md", "CLAUDE.md", "START-HERE.txt",
           "README.md", "GALLERY.md", "LICENSE", "NOTICE"]
-RESOURCES = ["index.html", "palettes.json", "icon.png", "icon.ico", "tray.png"]
+RESOURCES = ["index.html", "phone.html", "palettes.json", "icon.png", "icon.ico", "tray.png"]
 
 
 def run(*cmd, **kw):
@@ -56,7 +56,7 @@ Inside EasyRGB.exe and the _internal folder:
 {libs}
 """
 # bibliotecas que o PyInstaller põe no programa (as do REQS e as que elas puxam)
-LIB_LICENSES = {"openrgb-python": "GPL-3.0", "pystray": "LGPL-3.0", "pycaw": "MIT", "comtypes": "MIT", "pillow": "MIT-CMU",
+LIB_LICENSES = {"openrgb-python": "GPL-3.0", "pystray": "LGPL-3.0", "pycaw": "MIT", "comtypes": "MIT", "pillow": "MIT-CMU", "segno": "BSD-3-Clause", "pyaudiowpatch": "MIT",
                 "psutil": "BSD-3-Clause", "six": "MIT", "setuptools": "MIT",
                 "pyinstaller": "GPL-2.0-or-later with the bootloader exception"}
 
@@ -161,9 +161,10 @@ def main():
     args = [PY, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "EasyRGB",
             "--icon", APP / "icon.ico", "--version-file", vfile, "--distpath", DIST, "--workpath", BUILD / "pyi", "--specpath", BUILD,
             "--paths", APP, "--hidden-import", "pystray._win32", "--hidden-import", "mcp_server",
-            "--hidden-import", "vendors", "--hidden-import", "vendors_more", "--hidden-import", "games", "--collect-submodules", "comtypes", "--collect-submodules", "pycaw"]
+            "--hidden-import", "vendors", "--hidden-import", "vendors_more", "--hidden-import", "games", "--hidden-import", "phone", "--hidden-import", "segno", "--hidden-import", "pyaudiowpatch", "--collect-submodules", "comtypes", "--collect-submodules", "pycaw"]
     for r in RESOURCES:
         args += ["--add-data", f"{APP / r}{sep}."]
+    args += ["--add-data", f"{ROOT / 'packaging' / 'release-notes.md'}{sep}."]   # janela "What's new"
     if (APP / "lang").exists():   # traduções extras que vierem no repositório
         args += ["--add-data", f"{APP / 'lang'}{sep}lang"]
     run(*args, APP / "rgb_controller.py")

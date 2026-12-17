@@ -13,6 +13,7 @@ __pycache__/
 *.pyc
 app/pc.json
 app/settings.json
+app/phone.json
 app/automations.json
 app/easyrgb.log
 app/my_presets.json

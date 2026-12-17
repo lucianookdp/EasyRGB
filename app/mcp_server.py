@@ -28,9 +28,9 @@ INSTRUCTIONS = (
     "Answer the user in their own language."
 )
 
-EFFECTS = ["static", "onda", "respirar", "ciclo", "arcoiris", "fluir", "musica", "capa", "estrelas", "tela", "teclas"]
+EFFECTS = ["static", "onda", "respirar", "ciclo", "arcoiris", "fluir", "musica", "estrelas", "tela", "teclas"]
 EFFECT_HELP = ("static=no animation, onda=color wave, respirar=breathe, ciclo=color cycle, arcoiris=rainbow, "
-               "fluir=flow, musica=reacts to music, capa=colors of the album cover now playing, estrelas=starlight (keyboard), tela=screen colors (keyboard), "
+               "fluir=flow, musica=reacts to music, estrelas=starlight (keyboard), tela=screen colors (keyboard), "
                "teclas=key-press ripple (keyboard)")
 
 TOOLS = [

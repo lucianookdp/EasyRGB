@@ -121,7 +121,6 @@
   .pv-respirar i{background:var(--g);-webkit-mask:linear-gradient(90deg,#000,#0003 50%,#000);mask:linear-gradient(90deg,#000,#0003 50%,#000)}
   .pv-ciclo i{background:linear-gradient(90deg,var(--c1) 0 33%,var(--c2) 33% 66%,var(--c1) 66%);filter:saturate(.95)}
   .pv-arcoiris i{background:linear-gradient(90deg,#f00,#f80,#ff0,#0f4,#0cf,#40f,#d0f)}
-  .pv-capa i{background:var(--g);-webkit-mask:radial-gradient(circle,transparent 0 5px,#000 6px 25px,transparent 26px);mask:radial-gradient(circle,transparent 0 5px,#000 6px 25px,transparent 26px)}
   .pv-musica i{background:var(--g);-webkit-mask:repeating-linear-gradient(90deg,#000 0 8px,transparent 8px 12px),linear-gradient(0deg,#000 30%,transparent 95%);-webkit-mask-composite:source-in;mask:repeating-linear-gradient(90deg,#000 0 8px,transparent 8px 12px),linear-gradient(0deg,#000 30%,transparent 95%);mask-composite:intersect}
   .pv-estrelas i{background:radial-gradient(circle at 15% 30%,var(--c1) 0 3.5px,transparent 5px),radial-gradient(circle at 42% 70%,var(--c2) 0 3.5px,transparent 5px),radial-gradient(circle at 70% 25%,var(--c1) 0 3px,transparent 5px),radial-gradient(circle at 88% 65%,var(--c2) 0 3.5px,transparent 5px),radial-gradient(circle at 30% 85%,var(--c1) 0 3px,transparent 4.5px)}
   .pv-tela i{inset:10px 22px;border-radius:4px;background:var(--g);box-shadow:0 0 22px 6px color-mix(in srgb,var(--c2) 45%,transparent);border:2px solid #0008}
@@ -489,6 +488,30 @@
   .frow .src{font-size:11px;color:var(--dim);border:1px solid var(--border);border-radius:99px;padding:0 7px}
   .frow .sp{flex:1}
   .frow .done{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ok-text)} .frow .done .i{width:13px;height:13px}
+  /* ---------- controlar pelo celular ---------- */
+  .wbox.phbox{width:min(520px,100%)}
+  .phbox .wtop h2{margin:0;font-size:19px}
+  .phbox .wopt{text-align:left}
+  .phpair{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px;margin:14px 0 12px;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--bg)}
+  .phqr{width:max-content;max-width:100%;border-radius:10px;overflow:hidden;background:#fff;line-height:0}
+  .phqr svg{max-width:100%;height:auto}
+  .phsteps{flex:1;min-width:180px;list-style:none;margin:0;padding:0;counter-reset:s;display:grid;gap:14px;font-size:13px}
+  .phsteps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start}
+  .phsteps li::before{content:counter(s);flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--border2);background:var(--surface2);display:grid;place-items:center;font-size:12px;font-weight:600}
+  #phoneCopy{width:100%}
+  .phhint{margin:10px 0 0;font-size:12.5px;color:var(--muted);text-align:center}
+  .phhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 8px;padding-top:12px;border-top:1px solid var(--border)}
+  .phbox h3{margin:0;font-size:13px}
+  .phrow{display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;border:1px solid var(--border);border-radius:10px;font-size:12.5px;text-align:left}
+  .phrow .dot.on{background:var(--ok)}
+  .phwarn{margin-top:12px;padding:10px 12px;border-radius:10px;border:1px solid #f59e0b55;background:#f59e0b14;color:var(--warn-strong);font-size:12.5px;text-align:left}
+
+  /* ---------- novidades (clique no número da versão) ---------- */
+  .appver,.vlink{cursor:pointer} .appver:hover,.vlink:hover{color:var(--text);text-decoration:underline}
+  #news h2{margin:0;font-size:19px}
+  #newsBody{font-size:13.5px;color:var(--muted)} #newsBody h3{margin:18px 0 6px;font-size:14px;color:var(--text)}
+  #newsBody ul{margin:0;padding-left:18px} #newsBody li{margin:4px 0} #newsBody b{color:var(--text)} #newsBody a{color:var(--text)}
+
   /* ---------- como usar ---------- */
   .wbox.hbox{width:min(720px,100%);padding:22px 24px}
   .hbox .wtop{margin-bottom:16px}
@@ -590,6 +613,7 @@
   <div class="status" id="status" title="Desconectado"><span class="dot"></span><span id="stxt">Desconectado</span></div>
   <div class="sp"></div>
   <button class="updpill" id="updPill" hidden title="Instala a versão nova e abre o EasyRGB de novo"><span data-i="download"></span><span id="updTxt">Atualizar</span></button>
+  <button class="ib" id="phoneBtn" title="Controlar pelo celular"><span data-i="phone"></span></button>
   <button class="ib" id="helpBtn" title="Como usar"><span data-i="help"></span></button>
   <div class="menuw">
     <button class="ib" id="menuBtn" title="Mais opções" aria-haspopup="true"><span data-i="more"></span></button>
@@ -597,6 +621,7 @@
       <button id="off"><span data-i="power"></span>Apagar as luzes</button>
       <button id="burn" title="Grava as cores atuais na memória da placa e das RAMs. Elas continuam depois de reiniciar, sem nenhum programa aberto."><span data-i="cpu-save"></span>Gravar na placa</button>
       <button id="reconnect"><span data-i="refresh"></span>Procurar dispositivos de novo</button>
+      <button id="phoneMenu"><span data-i="phone"></span>Controlar pelo celular</button>
       <div class="msep"></div>
       <button id="goAuto"><span data-i="zap"></span>Automação</button>
       <label class="mlang"><span data-i="globe"></span>Idioma<select id="langSel"></select></label>
@@ -607,7 +632,7 @@
       <div class="msep"></div>
       <button id="undoBtn" class="danger"><span data-i="reset"></span>Desfazer tudo...</button>
       <div class="msep"></div>
-      <div class="mver"><span>EasyRGB <span class="appver"></span></span><a href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener"><span data-i="github"></span>GitHub</a></div>
+      <div class="mver"><span class="vlink">EasyRGB <span class="appver"></span></span><a href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener"><span data-i="github"></span>GitHub</a></div>
     </div>
   </div>
 </div></header>
@@ -650,6 +675,7 @@
             <input type="range" id="bri" min="5" max="100" value="100" style="margin:12px 0 0">
           </div>
           <div class="ctl full"><div class="speedrow" id="speedrow"><span class="dim">Velocidade</span><input type="range" id="spd" min="1" max="10" value="3"><span id="spdv" class="dim">3</span>
+              <label class="wdir" id="mstyleRow">Estilo <select id="mstyle"><option value="fluxo">Fluxo</option><option value="troca">Troca de cor</option><option value="piscar">Piscar</option><option value="onda">Onda na batida</option></select></label>
               <label class="wdir" id="wdirRow">Direção <select id="wdir"><option value="direita">Para a direita</option><option value="esquerda">Para a esquerda</option><option value="baixo">Para baixo</option><option value="cima">Para cima</option><option value="centro">Do centro para fora</option><option value="dentro">De fora para o centro</option></select></label></div></div>
         </div>
       </div>
@@ -686,7 +712,6 @@
               <button data-v="arcoiris"><span class="pv pv-arcoiris"><i></i></span><span class="fxn"><span data-i="rainbow"></span>Arco-íris</span></button>
               <button data-v="fluir"><span class="pv pv-fluir"><i></i></span><span class="fxn"><span data-i="waves"></span>Fluir</span></button>
               <button data-v="musica"><span class="pv pv-musica"><i></i></span><span class="fxn"><span data-i="music"></span>Música</span></button>
-              <button data-v="capa" title="Usa as cores da capa que está tocando. Sem nada tocando, fica a sua paleta."><span class="pv pv-capa"><i></i></span><span class="fxn"><span data-i="disc"></span>Capa do álbum</span></button>
           </div>
         </div>
         <details class="fine" data-fine="pc">
@@ -805,6 +830,40 @@
   </div>
 </div>
 
+<div class="wiz" id="phone" hidden role="dialog" aria-modal="true" aria-labelledby="phoneTitle">
+  <div class="wbox phbox">
+    <div class="wtop"><h2 id="phoneTitle">Controlar pelo celular</h2><span class="sp"></span>
+      <button class="ib" id="phoneClose" title="Fechar"><span data-i="x"></span></button></div>
+    <label class="wopt"><span class="switch"><input type="checkbox" id="phoneOn" aria-label="Controlar pelo celular"><span></span></span>
+      <span><b>Ligado</b><small>Android e iPhone, pelo navegador, sem instalar nada. Só na mesma rede Wi-Fi.</small></span></label>
+    <div id="phoneBody" hidden>
+      <div class="phwarn" id="phoneFw" hidden>O Firewall do Windows ainda não libera o celular. Desligue e ligue de novo e aceite o pedido de administrador.</div>
+      <div class="phwarn" id="phoneNet" hidden>Não achei a rede deste PC. Conecte o PC ao mesmo roteador do celular.</div>
+      <div class="phpair">
+        <div class="phqr" id="phoneQr"></div>
+        <ol class="phsteps">
+          <li>Conecte o celular no mesmo Wi-Fi do PC.</li>
+          <li>Aponte a câmera para o código.</li>
+          <li>Adicione a página à tela inicial.</li>
+        </ol>
+      </div>
+      <button class="btn sm" id="phoneCopy"><span data-i="copy"></span>Copiar link</button>
+      <div id="phoneUrl" hidden></div>
+      <p class="phhint">Não abriu? No Windows, a sua rede precisa estar marcada como Privada.</p>
+      <div class="phhead"><h3>Celulares</h3><button class="btn sm" id="phoneReset"><span data-i="x"></span>Desconectar celulares</button></div>
+      <div id="phoneList"></div>
+    </div>
+  </div>
+</div>
+
+<div class="wiz" id="news" hidden role="dialog" aria-modal="true" aria-labelledby="newsTitle">
+  <div class="wbox">
+    <div class="wtop"><h2 id="newsTitle">What's new</h2><span class="sp"></span>
+      <button class="ib" id="newsClose" title="Fechar"><span data-i="x"></span></button></div>
+    <div id="newsBody" lang="en" translate="no"></div>
+  </div>
+</div>
+
 <div class="wiz help" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
   <div class="wbox hbox">
     <div class="wtop"><h2 id="helpTitle">Como usar</h2><span class="sp"></span>
@@ -818,6 +877,8 @@
         <p>Efeitos animados precisam do EasyRGB aberto. Ele fica no ícone perto do relógio.</p></div></section>
     <section class="howrow"><div class="uic"><span data-i="zap"></span></div><div><h3>Automação</h3>
         <p>Modo jogo, horários, modo noite, atalhos e apagar quando o PC dorme ficam no fim da página.</p></div></section>
+    <section class="howrow wide"><div class="uic"><span data-i="phone"></span></div><div><h3>Celular</h3>
+        <p>Abra Controlar pelo celular no menu de três pontinhos, ligue e aponte a câmera para o QR code. Funciona só na rede de casa.</p></div></section>
     <section class="howrow wide"><div class="uic"><span data-i="sparkles"></span></div><div><h3>Cores com IA</h3>
         <p>Copie o pedido, cole na sua IA e escreva o visual que você quer. Ou conecte a IA e peça direto no chat.</p>
         <div class="habtn"><button class="btn sm" id="helpAi"><span data-i="copy"></span>Copiar pedido para a IA</button>
@@ -887,8 +948,8 @@ const I = {
   music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
   copy:'<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
   gamepad:'<path d="M6 11h4M8 9v4M15 12h.01M18 10h.01"/><rect width="20" height="12" x="2" y="6" rx="6"/>',
+  phone:'<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
   image:'<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
-  disc:'<circle cx="12" cy="12" r="10"/><path d="M6 12c0-1.7.7-3.2 1.8-4.2"/><circle cx="12" cy="12" r="2"/><path d="M18 12c0 1.7-.7 3.2-1.8 4.2"/>',
   moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   monitoroff:'<path d="M17 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 1.184-1.826"/><path d="M22 15V5a2 2 0 0 0-2-2H9"/><path d="M8 21h8"/><path d="M12 17v4"/><path d="m2 2 20 20"/>',
   share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>',
@@ -938,6 +999,7 @@ if(!["pt","en"].includes(LANG_CODE)){
 }
 document.documentElement.lang=LANG==="pt"?"pt-BR":(Object.keys(XT).length?LANG_CODE:"en");
 const EN={
+  "Estilo":"Style","Fluxo":"Flow","Troca de cor":"Color change","Piscar":"Flash","Onda na batida":"Beat wave","Conecte o celular no mesmo Wi-Fi do PC.":"Connect the phone to the same Wi-Fi as the PC.","Aponte a câmera para o código.":"Point the camera at the code.","Adicione a página à tela inicial.":"Add the page to your home screen.","Copiar link":"Copy link","Link copiado":"Link copied",
   "Paleta vazia: escolha pelo menos uma cor.":"Empty palette: pick at least one color.",
   "Não consegui acessar a internet. Confira a conexão e tente de novo.":"Couldn't reach the internet. Check your connection and try again.",
   "Não consegui falar com o OpenRGB. Abra o menu ⋯, clique em Procurar dispositivos de novo e tente outra vez.":"Couldn't reach OpenRGB. Open the ⋯ menu, click Search for devices again, and try once more.",
@@ -1168,7 +1230,7 @@ const EN={
   "OpenRGB não está rodando (servidor SDK na porta 6742).":"OpenRGB is not running (SDK server on port 6742).","Paleta vazia":"Empty palette",
   "Aplique um visual antes de compartilhar":"Apply a look before sharing","Código inválido: precisa começar com EASYRGB1-":"Invalid code: it must start with EASYRGB1-",
   "Escolha um preset, use as cores de uma imagem ou clique numa cor da paleta. O PC mostra na hora. Para salvar, clique em Aplicar.":"Pick a preset, use the colors of an image or click a palette color. The PC shows it right away. To save, click Apply.",
-  "Não consegui ler essa imagem. Use PNG, JPG, WEBP, BMP ou GIF.":"Couldn't read that image. Use PNG, JPG, WEBP, BMP or GIF.","Imagem grande demais.":"That image is too large.","Não achei cores vivas nessa imagem. Tente uma mais colorida.":"No vivid colors in that image. Try a more colorful one.","Usar as cores de um papel de parede, capa de jogo ou foto":"Use the colors of a wallpaper, game cover or photo","Capa do álbum":"Album cover","Usa as cores da capa que está tocando. Sem nada tocando, fica a sua paleta.":"Uses the colors of the cover now playing. With nothing playing, your palette stays.","Da imagem":"From image","Cores da imagem na paleta. Clique em Aplicar para manter.":"Image colors are in the palette. Click Apply to keep them.","Solte a imagem aqui":"Drop the image here",
+  "Não consegui ler essa imagem. Use PNG, JPG, WEBP, BMP ou GIF.":"Couldn't read that image. Use PNG, JPG, WEBP, BMP or GIF.","Imagem grande demais.":"That image is too large.","Não achei cores vivas nessa imagem. Tente uma mais colorida.":"No vivid colors in that image. Try a more colorful one.","Usar as cores de um papel de parede, capa de jogo ou foto":"Use the colors of a wallpaper, game cover or photo","Da imagem":"From image","Cores da imagem na paleta. Clique em Aplicar para manter.":"Image colors are in the palette. Click Apply to keep them.","Solte a imagem aqui":"Drop the image here",
   "Computador e periféricos":"Computer and peripherals",
   "Cada um tem o próprio efeito. Em Ajuste fino você pinta zonas e grupos de teclas.":"Each one has its own effect. Use Fine-tune to color zones and groups of keys.",
   "Efeitos animados precisam do EasyRGB aberto. Ele fica no ícone perto do relógio.":"Animated effects need EasyRGB open. It stays in the icon by the clock.",
@@ -1177,6 +1239,42 @@ const EN={
   "Troque no menu de três pontinhos. Se a sua língua não estiver lá, configure com seu agente de IA.":"Change it in the three-dot menu. If yours isn't there, set it up with your AI agent.",
   "Mostrar ou minimizar a barra":"Show or minimize the bar",
   "Efeito do chip":"Chip effect","Nenhum":"None",
+  // controlar pelo celular
+  "Controlar pelo celular":"Control from your phone",
+  "Ligado":"On",
+  "Android e iPhone, pelo navegador, sem instalar nada. Só na mesma rede Wi-Fi.":"Android and iPhone, in the browser, nothing to install. Same Wi-Fi only.",
+  "O Firewall do Windows ainda não libera o celular. Desligue e ligue de novo e aceite o pedido de administrador.":"Windows Firewall doesn't let the phone in yet. Turn this off and on again and accept the administrator request.",
+  "Não achei a rede deste PC. Conecte o PC ao mesmo roteador do celular.":"Couldn't find this PC's network. Connect the PC to the same router as the phone.",
+  "Aponte a câmera do celular para o código. Depois adicione a página à tela inicial.":"Point your phone camera at the code. Then add the page to your home screen.",
+  "Não abriu? No Windows, a sua rede precisa estar marcada como Privada.":"Page won't open? In Windows, your network must be set to Private.",
+  "Celulares":"Phones",
+  "Desconectar celulares":"Disconnect phones",
+  "Nenhum celular conectado ainda.":"No phone connected yet.",
+  "Navegador":"Browser",
+  "Celular":"Phone",
+  "Abra Controlar pelo celular no menu de três pontinhos, ligue e aponte a câmera para o QR code. Funciona só na rede de casa.":"Open Control from your phone in the three-dot menu, turn it on and point the camera at the QR code. Home network only.",
+  "Se o Windows pedir administrador, aceite: é para liberar o celular na rede de casa":"If Windows asks for administrator, accept: it lets your phone in on the home network",
+  "Controle pelo celular ligado":"Phone control is on",
+  "Controle pelo celular desligado":"Phone control is off",
+  "Celulares desconectados. Escaneie o novo QR code para voltar.":"Phones disconnected. Scan the new QR code to come back.",
+  "Muitas tentativas. Espere alguns minutos.":"Too many attempts. Wait a few minutes.",
+  "Esse aparelho não está mais conectado.":"That device is no longer connected.",
+  "Não consegui abrir a porta do celular. Outro programa está usando.":"Couldn't open the phone port. Another program is using it.",
+  "Abra o EasyRGB no PC e escaneie o QR code de novo.":"Open EasyRGB on the PC and scan the QR code again.",
+  "Este celular foi desconectado":"This phone was disconnected",
+  "Acesas":"On",
+  "Apagadas":"Off",
+  "Adicionar à tela inicial":"Add to home screen",
+  "Conectando ao PC...":"Connecting to the PC...",
+  "Cores de uma foto":"Colors from a photo",
+  "No Chrome, abra o menu de três pontos e toque em Adicionar à tela inicial.":"In Chrome, open the three-dot menu and tap Add to home screen.",
+  "No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início.":"In Safari, tap Share and then Add to Home Screen.",
+  "Nome do preset":"Preset name",
+  "O EasyRGB do PC não está conectado ao OpenRGB.":"EasyRGB on the PC isn't connected to OpenRGB.",
+  "Remover cor":"Remove color",
+  "Sem conexão com o PC. Tentando de novo...":"No connection to the PC. Trying again...",
+  // controlar pelo celular
+  "What's new":"What's new"
 };
 const trKey=s=>XT[s]!==undefined&&XT[s]!==""?XT[s]:EN[s];   // idioma extra > inglês > texto original
 function tr(s, vars){
@@ -1223,14 +1321,14 @@ $("#goAuto").onclick=()=>{ closeMenu(); $("#autoCard").scrollIntoView({behavior:
 function closeMenu(){ $("#menu").hidden=true; }
 $("#menuBtn").onclick=e=>{ e.stopPropagation(); $("#menu").hidden=!$("#menu").hidden; };
 document.addEventListener("click",e=>{ if(!e.target.closest(".menuw")) closeMenu(); });
-document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeMenu(); $("#help").hidden=true; if(!$("#ask").hidden) $("#askNo").click(); } });
+document.addEventListener("keydown",e=>{ if(e.key==="Escape"){ closeMenu(); $("#help").hidden=$("#phone").hidden=$("#news").hidden=true; if(!$("#ask").hidden) $("#askNo").click(); } });
 $("#helpBtn").onclick=()=>$("#help").hidden=false;
 try{ $("#player").classList.toggle("min",localStorage.getItem("easyrgb-bar-min")==="1"); }catch{}
 $("#npc").onclick=$("#barMin").onclick=()=>{ const m=$("#player").classList.toggle("min"); try{ localStorage.setItem("easyrgb-bar-min",m?"1":"0"); }catch{} };
 $("#helpClose").onclick=()=>$("#help").hidden=true;
 $("#help").onclick=e=>{ if(e.target.id==="help") $("#help").hidden=true; };
-const snap = () => JSON.stringify({c:S.colors,m:S.mode,b:S.bri,o:S.overrides,d:[...S.disabled].sort(),l:S.links,f:S.fx,s:S.speed,w:S.dir,x:cleanPfx(),pb:S.pbri,ps:S.pspd,h:S.hw});
-function restore(js){ const o=JSON.parse(js); S.colors=o.c; S.mode=o.m; S.bri=o.b; S.overrides=o.o; S.disabled=new Set(o.d); S.links=o.l; S.fx=o.f; S.speed=o.s; S.dir=o.w||"direita"; S.pfx={...(o.x||{})}; S.pbri={...(o.pb||{})}; S.pspd={...(o.ps||{})}; S.hw=o.h||{}; }
+const snap = () => JSON.stringify({c:S.colors,m:S.mode,b:S.bri,o:S.overrides,d:[...S.disabled].sort(),l:S.links,f:S.fx,s:S.speed,w:S.dir,ms:S.music,x:cleanPfx(),pb:S.pbri,ps:S.pspd,h:S.hw});
+function restore(js){ const o=JSON.parse(js); S.colors=o.c; S.mode=o.m; S.bri=o.b; S.overrides=o.o; S.disabled=new Set(o.d); S.links=o.l; S.fx=o.f; S.speed=o.s; S.dir=o.w||"direita"; S.music=o.ms||"fluxo"; S.pfx={...(o.x||{})}; S.pbri={...(o.pb||{})}; S.pspd={...(o.ps||{})}; S.hw=o.h||{}; }
 
 /* ===================== cor ===================== */
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -1284,7 +1382,7 @@ function plan(){
 function payload(extra={}){
   return {colors:S.colors, mode:S.mode, brightness:S.bri, devices:S.devices.length?enabledIds():null,
           overrides:S.overrides, groups:groups(), hw:S.hw, kind:S.fx, speed:S.speed,
-          ui:{links:S.links, effect:S.fx, speed:S.speed, dir:S.dir, pfx:cleanPfx(), pbri:S.pbri, pspd:S.pspd}, ...extra};
+          ui:{links:S.links, effect:S.fx, speed:S.speed, dir:S.dir, music:S.music, pfx:cleanPfx(), pbri:S.pbri, pspd:S.pspd}, ...extra};
 }
 
 /* ===================== API ===================== */
@@ -1341,8 +1439,8 @@ function renderNow(){
 }
 
 /* Periféricos: um bloco por aparelho (teclado, mouse...), cada um com seu próprio efeito */
-const PCFX=["static","onda","respirar","ciclo","arcoiris","fluir","musica","capa"];
-const FXICON={static:"square",onda:"wave",respirar:"wind",ciclo:"repeat",arcoiris:"rainbow",fluir:"waves",musica:"music",capa:"disc",teclas:"keyboard",estrelas:"sparkles",tela:"monitor"};
+const PCFX=["static","onda","respirar","ciclo","arcoiris","fluir","musica"];
+const FXICON={static:"square",onda:"wave",respirar:"wind",ciclo:"repeat",arcoiris:"rainbow",fluir:"waves",musica:"music",teclas:"keyboard",estrelas:"sparkles",tela:"monitor"};
 function renderPeriph(){
   const box=$("#periph"), ps=S.devices.filter(isPeriph);
   $("#perCard").previousElementSibling.hidden=$("#perCard").hidden=!ps.length;
@@ -1356,7 +1454,7 @@ function renderPeriph(){
         <div class="pills">${pill("","Igual ao computador")}${[...PCFX,...(d.type==="KEYBOARD"?KBFX:[])].map(v=>pill(v,v==="static"?"Estático":FXNAME[v])).join("")}</div></div>
       <div class="perow"><div class="plab">${esc(tr("Ajustes"))}</div><div class="psets">
         <label class="prange"><span>${esc(tr("Brilho"))}</span><input type="range" min="5" max="100" step="5" value="${S.pbri[d.id]??100}" data-pbri="${d.id}"><b>${S.pbri[d.id]??100}%</b></label>
-        ${!["static","capa"].includes(fxOf(d))?`<label class="prange"><span>${esc(tr("Velocidade"))}</span><input type="range" min="1" max="10" value="${S.pspd[d.id]??S.speed}" data-pspd="${d.id}"><b>${S.pspd[d.id]??S.speed}</b></label>`:""}
+        ${!["static","tela"].includes(fxOf(d))?`<label class="prange"><span>${esc(tr("Velocidade"))}</span><input type="range" min="1" max="10" value="${S.pspd[d.id]??S.speed}" data-pspd="${d.id}"><b>${S.pspd[d.id]??S.speed}</b></label>`:""}
       </div></div>
       <div id="pdev-${d.id}"></div>
     </div>`;
@@ -1411,12 +1509,13 @@ function renderPalette(fromText){
   box.appendChild(a);
   document.querySelectorAll("#mode button").forEach(b=>b.classList.toggle("sel",b.dataset.v===S.mode));
   document.querySelectorAll("#fxseg button").forEach(b=>b.classList.toggle("sel",b.dataset.v===(S.fx||"static")));
-  $("#speedrow").classList.toggle("hide",![S.fx,...Object.values(S.pfx)].some(v=>v&&v!=="static"&&v!=="capa"));   // a capa não tem velocidade
+  $("#speedrow").classList.toggle("hide",![S.fx,...Object.values(S.pfx)].some(v=>v&&!["static","tela"].includes(v)));   // a cor da tela não tem velocidade
   $("#spdv").textContent=S.speed;
   const live=[...new Set(S.devices.map(fxOf).filter(v=>v!=="static"))];
   $("#fxpill").hidden=!!S.off||!anim();
   $("#bri").value=S.bri; $("#briv").textContent=S.bri+"%"; $("#spd").value=S.speed;
   $("#wdirRow").hidden=!live.includes("onda"); $("#wdir").value=S.dir;
+  $("#mstyleRow").hidden=!live.includes("musica"); $("#mstyle").value=S.music||"fluxo";
   const FXNOTE={tela:"As luzes copiam as cores da sua tela (no teclado, cada tecla pega a parte da tela em cima dela).",
     teclas:"Cada tecla apertada solta um anel de cor. Nada do que você digita é guardado.",
     estrelas:"Teclas e LEDs piscam como estrelas, com as cores da paleta."};
@@ -1599,7 +1698,7 @@ function renderPresets(){
 }
 
 const MODE={gradiente:"Gradiente",alternado:"Alternado",zona:"Por zona"};
-const FXNAME={fluir:"Fluir",respirar:"Respirar",ciclo:"Ciclo de cores",arcoiris:"Arco-íris",musica:"Música",capa:"Capa do álbum",onda:"Onda de cores",estrelas:"Estrelas",tela:"Cor da tela",teclas:"Reação às teclas"};
+const FXNAME={fluir:"Fluir",respirar:"Respirar",ciclo:"Ciclo de cores",arcoiris:"Arco-íris",musica:"Música",onda:"Onda de cores",estrelas:"Estrelas",tela:"Cor da tela",teclas:"Reação às teclas"};
 /* pedido de cores: diz onde o EasyRGB está e como a IA se conecta a ele (o de instalar fica no START-HERE.txt e no README) */
 function colorPrompt(){
   const dir=S.folder||"EasyRGB";
@@ -1744,6 +1843,7 @@ document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{ S.mode=b.da
 $("#bri").oninput=e=>{ S.bri=+e.target.value; changed(); };
 $("#spd").oninput=e=>{ S.speed=+e.target.value; changed(); };
 $("#wdir").onchange=e=>{ S.dir=e.target.value; changed(); };
+$("#mstyle").onchange=e=>{ S.music=e.target.value; changed(); };
 document.querySelectorAll("#fxseg button").forEach(b=>b.onclick=()=>{
   const v=b.dataset.v; if(v===S.fx) return; S.fx=v; changed();
   if(v!=="static") toast(tr("{x}: deixe o EasyRGB aberto para o efeito continuar.",{x:tr(FXNAME[v])}));
@@ -1968,6 +2068,56 @@ $("#imgFile").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; run($(
 window.addEventListener("dragleave",e=>{ if(!e.relatedTarget) $("#palCard").classList.remove("drop"); });
 $("#importCode").onkeydown=e=>{ if(e.key==="Enter") run(null,importCode); };
 
+/* ===================== novidades da versão ===================== */
+// o texto vem do próprio app; mesmo assim é escapado antes de virar HTML
+function notesHtml(md){
+  const inline=s=>esc(s).replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return md.split(/\r?\n\s*\r?\n/).map(block=>{
+    const l=block.trim().split(/\r?\n/); if(!l[0]) return "";
+    if(l[0].startsWith("#")) return `<h3>${inline(l[0].replace(/^#+\s*/,""))}</h3>`+(l.length>1?notesHtml(l.slice(1).join("\n")):"");
+    if(l[0].startsWith("- ")) return `<ul>${l.map(x=>`<li>${inline(x.replace(/^- /,""))}</li>`).join("")}</ul>`;
+    return `<p>${inline(l.join(" "))}</p>`;
+  }).join("");
+}
+document.addEventListener("click",e=>{
+  if(!e.target.closest(".appver,.vlink")) return;
+  closeMenu(); $("#help").hidden=true;
+  run(null,async()=>{ $("#newsBody").innerHTML=notesHtml((await api("/api/notes")).text); $("#news").hidden=false; });
+});
+$("#newsClose").onclick=()=>$("#news").hidden=true;
+$("#news").onclick=e=>{ if(e.target.id==="news") $("#news").hidden=true; };
+
+/* ===================== controlar pelo celular ===================== */
+let phoneTimer=null;
+function renderPhone(p){
+  $("#phoneOn").checked=p.on; $("#phoneBody").hidden=!p.on;
+  if(!p.on) return;
+  $("#phoneFw").hidden=p.firewall; $("#phoneNet").hidden=!!p.url;
+  $("#phoneCopy").hidden=!p.url;
+  if($("#phoneUrl").textContent!==p.url){ $("#phoneQr").innerHTML=p.qr; $("#phoneUrl").textContent=p.url; }
+  $("#phoneList").innerHTML=p.clients.length?p.clients.map(c=>`<div class="phrow"><span class="dot ${c.online?"on":""}"></span><b>${esc(tr(c.name))}</b><span class="sp"></span><span class="dim">${esc(c.ip)}</span></div>`).join("")
+    :`<p class="phhint">${esc(tr("Nenhum celular conectado ainda."))}</p>`;
+}
+const loadPhone=async()=>renderPhone(await api("/api/phone"));
+function openPhone(){
+  closeMenu(); $("#phone").hidden=false;
+  run(null,loadPhone);
+  clearInterval(phoneTimer);
+  phoneTimer=setInterval(()=>{ if($("#phone").hidden) return clearInterval(phoneTimer); loadPhone().catch(()=>{}); },4000);
+}
+$("#phoneBtn").onclick=$("#phoneMenu").onclick=openPhone;
+$("#phoneClose").onclick=()=>$("#phone").hidden=true;
+$("#phone").onclick=e=>{ if(e.target.id==="phone") $("#phone").hidden=true; };
+$("#phoneOn").onchange=e=>run(null,async()=>{
+  const on=e.target.checked; e.target.disabled=true;
+  if(on) toast(tr("Se o Windows pedir administrador, aceite: é para liberar o celular na rede de casa"),"busy",0);
+  try{ renderPhone(await api("/api/phone",{on})); toast(on?tr("Controle pelo celular ligado"):tr("Controle pelo celular desligado")); }
+  catch(err){ e.target.checked=!on; throw err; }
+  finally{ e.target.disabled=false; }
+});
+$("#phoneCopy").onclick=()=>run(null,async()=>{ await navigator.clipboard.writeText($("#phoneUrl").textContent); toast(tr("Link copiado")); });
+$("#phoneReset").onclick=e=>run(e.currentTarget,async()=>{ renderPhone(await api("/api/phone",{reset:true})); toast(tr("Celulares desconectados. Escaneie o novo QR code para voltar.")); });
+
 /* ===================== estado do servidor ===================== */
 async function loadState(useLast){
   const s=await api("/api/state");
@@ -1995,7 +2145,7 @@ async function loadState(useLast){
     const ui=L.ui||{}; S.links={DRAM:"mirror",...(S.pc?.links||{}),...(ui.links||{})};
     if(!ui.links && Array.isArray(L.groups)) L.groups.forEach(g=>{ const d=S.devices.find(x=>x.id===g.ids[0]); if(d) S.links[d.type]=g.mode; });
     S.hw={}; Object.entries(L.hw||{}).forEach(([k,v])=>S.hw[+k]=v);
-    S.speed=ui.speed||3; S.dir=ui.dir||"direita"; S.fx=liveFx;
+    S.speed=ui.speed||3; S.dir=ui.dir||"direita"; S.music=ui.music||"fluxo"; S.fx=liveFx;
     // efeito de cada periférico: os parados valem sempre; os animados só se o efeito estiver rodando
     S.pfx=Object.fromEntries(Object.entries(ui.pfx||{}).filter(([,v])=>s.effect||s.off||v==="static"));
     S.pbri={...(ui.pbri||{})}; S.pspd={...(ui.pspd||{})};

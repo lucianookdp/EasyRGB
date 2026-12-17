@@ -111,6 +111,9 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/im EasyRGB.exe /f"; Flags: runhidd
 ; tira o "Restaurar ao ligar o PC" (a tarefa foi criada como admin: o Windows pede permissão)
 Filename: "{app}\EasyRGB.exe"; Parameters: "iniciar-com-windows nao"; Flags: runhidden waituntilterminated; RunOnceId: "DelTask"
 
+; tira a regra de firewall do "Controlar pelo celular" (pede administrador só se ela existir)
+Filename: "{app}\EasyRGB.exe"; Parameters: "celular remover"; Flags: runhidden waituntilterminated; RunOnceId: "DelPhone"
+
 [UninstallDelete]
 ; os dados do PC (pasta app: perfil, visual, presets) ficam, caso a pessoa instale de novo
 Type: files; Name: "{app}\configurado.ok"

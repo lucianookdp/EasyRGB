@@ -41,11 +41,12 @@ ROOT = HERE.parent   # pasta do EasyRGB (OpenRGB, instalador, configurado.ok)
 if FROZEN:
     HERE.mkdir(exist_ok=True)
 sys.path.insert(0, str(SRC))
+import phone  # noqa: E402  (controlar pelo celular)
 import vendors  # noqa: E402  (pontes com G HUB e outros programas de fabricante)
 # Bibliotecas ficam dentro do app, separadas por versão do Python (Pillow e outras têm partes compiladas:
 # as de um Python não servem em outro). Se o Python do PC mudar, o app instala de novo sozinho.
 LIB = HERE / "lib" / f"py{sys.version_info[0]}{sys.version_info[1]}"
-REQUIREMENTS = ["openrgb-python", "pycaw", "comtypes", "pystray", "pillow"]
+REQUIREMENTS = ["openrgb-python", "pycaw", "comtypes", "pystray", "pillow", "segno", "pyaudiowpatch"]
 sys.path.insert(0, str(HERE / "lib"))   # pasta antiga: só as bibliotecas sem partes compiladas servem
 sys.path.insert(0, str(LIB))
 
@@ -57,7 +58,7 @@ def ensure_libs():
         have = (LIB / ".ok").read_text(encoding="utf-8")
     except OSError:
         have = None
-    if FROZEN or (have is not None and (want in have or "\n" not in have)):   # .exe já vem com tudo
+    if FROZEN or (have is not None and want in have):   # .exe já vem com tudo; lista mudou: instala de novo
         return True
     py = Path(sys.executable).with_name("python.exe")
     exe = py if py.exists() else Path(sys.executable)
@@ -672,8 +673,9 @@ def _blackout(c):
 
 # ---------------------------------------------------------------- efeitos animados pelo app
 # Funcionam em qualquer dispositivo, mas só enquanto o EasyRGB está aberto.
-EFFECTS = ("fluir", "respirar", "ciclo", "arcoiris", "musica", "onda", "estrelas", "tela", "teclas", "capa")
+EFFECTS = ("fluir", "respirar", "ciclo", "arcoiris", "musica", "onda", "estrelas", "tela", "teclas")
 SPATIAL = {"onda": 20, "estrelas": 15, "tela": 12, "teclas": 30}   # efeitos LED por LED -> quadros por segundo
+MUSIC_STYLES = ("fluxo", "troca", "piscar", "onda")
 WAVE_DIRS = ("direita", "esquerda", "baixo", "cima", "centro", "dentro")
 RAINBOW = [(255, 0, 0), (255, 140, 0), (255, 255, 0), (0, 255, 60), (0, 200, 255), (60, 0, 255), (220, 0, 255)]
 
@@ -696,6 +698,129 @@ class AudioMeter:
             return float(self._meter.GetPeakValue())
         except Exception:
             return 0.0
+
+
+def bass_energy(samples, block, alpha, lp=0.0):
+    """Energia do grave: média de cada bloco (tira o agudo) e filtro passa-baixa de um polo.
+    samples: inteiros de 16 bits intercalados; block: itens por bloco (canais x quadros). Devolve (soma dos quadrados, blocos, lp)."""
+    total = n = 0
+    for i in range(0, len(samples) - block + 1, block):
+        lp += alpha * (sum(samples[i:i + block]) / (block * 32768.0) - lp)
+        total += lp * lp
+        n += 1
+    return total, n, lp
+
+
+class BassMeter:
+    """Força do grave (50 a 150 Hz) do som que sai no PC, lido da saída de áudio do Windows (loopback, sem microfone).
+    Nada é gravado: cada pedaço é medido na hora e descartado. Mesma interface do AudioMeter (peak())."""
+
+    def __init__(self):
+        import array
+        import pyaudiowpatch as pa
+        self._pa = pa.PyAudio()
+        self._stream = None
+        try:
+            dev = self._pa.get_default_wasapi_loopback()
+            ch, rate = max(1, int(dev["maxInputChannels"])), int(dev["defaultSampleRate"])
+            frames = max(1, rate // 3000)   # ~3000 blocos por segundo
+            block, alpha = ch * frames, 1 - math.exp(-2 * math.pi * 150 / (rate / frames))
+            st = self._st = {"lock": threading.Lock(), "sum": 0.0, "n": 0, "lp": 0.0, "last": 0.0, "at": 0.0}
+
+            def on_audio(data, frame_count, time_info, status):
+                total, n, lp = bass_energy(array.array("h", data), block, alpha, st["lp"])
+                with st["lock"]:
+                    st["sum"] += total
+                    st["n"] += n
+                    st["lp"] = lp
+                return (data, pa.paContinue)
+
+            self._stream = self._pa.open(format=pa.paInt16, channels=ch, rate=rate, frames_per_buffer=rate // 20,
+                                         input=True, input_device_index=dev["index"], stream_callback=on_audio)
+        except Exception:
+            self.close()
+            raise
+
+    def peak(self):
+        st, now = self._st, time.time()
+        with st["lock"]:
+            total, n, st["sum"], st["n"] = st["sum"], st["n"], 0.0, 0
+        if n:
+            st["last"], st["at"] = math.sqrt(total / n) * 4, now   # x4: o grave pesa menos que o volume geral
+        elif now - st["at"] > 0.3:   # sem som chegando (o Windows não manda nada em silêncio)
+            st["last"] = 0.0
+        return min(1.0, st["last"])
+
+    def close(self):
+        stream, self._stream = getattr(self, "_stream", None), None
+        try:
+            if stream:
+                stream.stop_stream()
+                stream.close()
+        except Exception:
+            pass
+        try:
+            self._pa.terminate()
+        except Exception:
+            pass
+
+    def __del__(self):
+        self.close()
+
+
+def open_meter():
+    """Grave do som do PC; se não der (sem a biblioteca ou sem saída de áudio), o volume geral."""
+    try:
+        return BassMeter()
+    except Exception as e:
+        diag("music-no-bass", error=repr(e))
+        return AudioMeter()
+
+
+def music_step(m, peak, dt, speed, step=0.25):
+    """Um quadro do modo música. m guarda o estado; devolve o deslocamento da paleta (0..1).
+    Ganho automático: tudo é medido em relação ao mais alto dos últimos segundos, então o volume do PC não muda o
+    efeito. Batida = pico que sobe acima do normal do último segundo (média + desvio), o que funciona também em
+    música alta e comprimida. Cada batida anda uma cor (step); o brilho não muda."""
+    decay = lambda seconds: math.exp(-dt / seconds)   # noqa: E731
+    m["top"] = max(peak, m.get("top", 0.0) * decay(4.0), 0.005)
+    x = peak / m["top"] if peak > 0.002 else 0.0   # abaixo disso é silêncio, não música baixa
+    past = m.setdefault("past", [])
+    mean = sum(past) / len(past) if past else 0.0
+    std = math.sqrt(sum((v - mean) ** 2 for v in past) / len(past)) if past else 0.0
+    m["since"] = m.get("since", 1.0) + dt
+    # medido no pico cru (tudo proporcional): o ganho automático desce depressa e achataria a batida em música alta
+    beat = x > 0.35 and peak > mean + max(std, 0.04 * mean) and peak > m.get("raw", 0.0) * 1.03 and m["since"] > 0.2
+    past.append(peak)
+    m["raw"] = peak
+    del past[:-max(2, round(1.0 / dt))]
+    waves = [(age + dt, n) for age, n in m.get("waves", [])]
+    if beat:
+        m["since"] = 0.0
+        m["hits"] = m.get("hits", 0) + 1
+        waves.insert(0, (0.0, m["hits"]))
+    m["waves"] = waves[:6]
+    m["level"] = max(x, m.get("level", 0.0) * decay(0.25))
+    m["goal"] = m.get("goal", 0.0) + dt * speed * (0.008 + 0.04 * m["level"] ** 2) + (step if beat else 0.0)
+    m["shift"] = m.get("shift", 0.0) + (m["goal"] - m.get("shift", 0.0)) * min(1.0, dt * 14)   # salto rápido, sem piscar
+    return m["shift"] % 1.0
+
+
+def music_colors(palette, cols, pos, ctx):
+    """Os estilos do modo música. Nenhum fica mais escuro que o brilho escolhido."""
+    m, style = ctx.get("music") or {}, ctx.get("style", "fluxo")
+    n, hits = len(palette), m.get("hits", 0)
+    if style == "troca":     # cada batida troca a cor inteira
+        return [palette[hits % n]] * len(cols)
+    if style == "piscar":    # clarão rápido na batida
+        f = max(0.0, 1.0 - m.get("since", 1.0) / 0.18) * 0.85
+        return [tuple(round(c + (255 - c) * f) for c in palette[hits % n])] * len(cols)
+    if style == "onda":      # cada batida solta a próxima cor do centro para as pontas
+        waves = m.get("waves", [])
+        under = palette[(hits - len(waves)) % n]
+        return [next((palette[k % n] for age, k in waves if age * 2.5 >= abs(x - 0.5) * 2), under) for x, _ in pos]
+    shift = ctx.get("shift", 0.0)   # fluxo: a paleta sai do centro para as pontas, empurrada pelas batidas
+    return [gradient(palette, 1, ((abs(x - 0.5) * 1.4 - shift) % 1.0) or 1e-6)[0] for x, _ in pos]
 
 
 def _frame(kind, palette, brightness, t, speed):
@@ -904,12 +1029,8 @@ def effect_colors(kind, palette, cols, pos, kb, now, speed, ctx):
         return gradient(palette, n, ((now * f) % 1.0) or 1e-6)
     if kind == "arcoiris":
         return gradient(RAINBOW, n, ((now * f) % 1.0) or 1e-6)
-    if kind == "capa":   # sem música (ou capa sem cor): volta para a paleta normal, também suave
-        goal = (ctx.get("cover") or {}).get(ctx["idx"]) or cols
-        return cover_fade(goal, cols, ctx.setdefault("fade", {}), ctx["idx"], ctx.get("step", 0.15))
     if kind == "musica":
-        lv = 0.1 + 0.9 * ctx["level"] ** 0.7
-        return [tuple(round(v * lv) for v in c) for c in gradient(palette, n, ctx["shift"] or 1e-6)]
+        return music_colors(palette, cols, pos, ctx)
     if kind == "onda":
         return wave_colors(palette, pos, now, speed, ctx["dir"])
     if kind == "estrelas":
@@ -943,9 +1064,13 @@ def start_effect(palette, brightness, mode, devices, speed, overrides=None, grou
             if _effect.get("stop") is ev and _effect.get("thread") is threading.current_thread():
                 _effect["on"] = False   # o repintar a cada 10 s volta a cuidar desses aparelhos
 
+    # o que está na tela agora (o celular lê daqui, e é o que volta quando o PC acorda)
+    _last.update(palette=list(palette), brightness=brightness, mode=mode, devices=devices, overrides=overrides,
+                 groups=groups, hw=hw, ui=dict(opts, effect=kind, speed=speed), dev_bri=pbri)
+
     def loop():
         apply(palette, brightness, mode, devices, overrides=overrides, groups=groups, persist=False, hw=hw,
-              dev_bri=pbri)
+              dev_bri=pbri, remember=False)
         try:
             devs = all_devices(client())
         except Exception as e:
@@ -962,22 +1087,31 @@ def start_effect(palette, brightness, mode, devices, speed, overrides=None, grou
         meter = None
         if "musica" in need:
             try:
-                meter = AudioMeter()
-            except Exception:
-                meter = None
-        ctx = {"level": 0.0, "shift": 0.0, "stars": {}, "keys": KeyWatch() if "teclas" in need else None,
-               "dir": opts.get("dir") if opts.get("dir") in WAVE_DIRS else "direita", "shot": None, "idx": 0}
+                meter = open_meter()
+            except Exception as e:
+                diag("music-no-meter", error=repr(e))
+        ctx = {"music": {}, "shift": 0.0, "stars": {}, "keys": KeyWatch() if "teclas" in need else None,
+               "dir": opts.get("dir") if opts.get("dir") in WAVE_DIRS else "direita", "shot": None, "idx": 0,
+               "style": opts.get("music") if opts.get("music") in MUSIC_STYLES else "fluxo"}
         fps = max([SPATIAL.get(k, 10) for k in need] + [20 if meter else 10])
         live, t0 = sorted(kinds), time.time()
-        ctx["step"] = 1 - math.exp(-2.0 / fps)   # cerca de 1,5 s para trocar de cor
+        heard = t0
         while not ev.is_set():
             if _lights["away"]:
                 ev.wait(0.5)
                 continue
             now = time.time() - t0
             if meter:
-                ctx["level"] = max(meter.peak(), ctx["level"] * 0.82)   # sobe na hora, desce suave
-                ctx["shift"] = (ctx["shift"] + ctx["level"] * speed * 0.004 * 20 / fps) % 1.0
+                peak = meter.peak()
+                if peak > 0:
+                    heard = time.time()
+                elif time.time() - heard > 3:   # trocou de fone ou caixa: passa a ouvir o aparelho padrão atual
+                    heard = time.time()
+                    try:
+                        meter = open_meter()
+                    except Exception:
+                        pass
+                ctx["shift"] = music_step(ctx["music"], peak, 1 / fps, speed, 1 / len(palette))
             if "tela" in need:
                 try:
                     ctx["shot"] = screen_shot()
@@ -985,9 +1119,6 @@ def start_effect(palette, brightness, mode, devices, speed, overrides=None, grou
                     ctx["shot"] = None
             if ctx["keys"]:
                 ctx["keys"].poll(now)
-            if "capa" in need:
-                cover = media_colors()
-                ctx["cover"] = plan_colors(devs, live, cover, mode, 0.0, overrides or {}, groups or []) if cover else None
 
             def fr(idx, dev, cols, now=now):
                 pos, kb = _positions(idx, dev, len(cols))
@@ -1078,151 +1209,9 @@ def image_colors(data, most=5):
     hsv.sort()   # em volta do círculo de cores, começando depois do maior vão: o gradiente fica sem tons barrentos
     gap = max(range(len(hsv)), key=lambda i: (hsv[i][0] - hsv[i - 1][0]) % 1)
     hsv = hsv[gap:] + hsv[:gap]
-    # um empurrão em saturação e brilho: nos LEDs, cor lavada vira branco
-    return [to_hex(tuple(round(c * 255) for c in colorsys.hsv_to_rgb(h, max(s, 0.7), max(v, 0.85))))
+    # cor sólida: saturação quase total e brilho cheio; nos LEDs, cor lavada vira branco e escura fica opaca
+    return [to_hex(tuple(round(c * 255) for c in colorsys.hsv_to_rgb(h, max(s, 0.95), 1.0)))
             for h, s, v in hsv]
-
-
-# ---------------------------------------------------------------- cores da capa que está tocando
-# O Windows já sabe o que toca (Spotify, YouTube no navegador...): controles de mídia, API
-# Windows.Media.Control. O PowerShell do Windows lê isso sem biblioteca nova; só a capa é lida (nem o nome
-# da música) e cada linha que ele devolve é a capa em base64, ou vazia quando nada toca.
-# Sem aspas duplas no script: ele vai como argumento de -Command.
-_MEDIA_PS = r"""
-$ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$manager = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager,Windows.Media.Control,ContentType=WindowsRuntime]
-$props = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties,Windows.Media.Control,ContentType=WindowsRuntime]
-$cover = [Windows.Storage.Streams.IRandomAccessStreamWithContentType,Windows.Storage.Streams,ContentType=WindowsRuntime]
-$input_ = [Windows.Storage.Streams.IInputStream,Windows.Storage.Streams,ContentType=WindowsRuntime]
-$read = [System.IO.WindowsRuntimeStreamExtensions].GetMethod('AsStreamForRead', [type[]]@($input_))
-$asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
-function Wait-Op($op, $type) { $t = $asTask.MakeGenericMethod($type).Invoke($null, @($op)); if (-not $t.Wait(5000)) { throw 'timeout' }; $t.Result }
-$mgr = Wait-Op ($manager::RequestAsync()) $manager
-$last = $null
-while (Get-Process -Id __PID__ -ErrorAction SilentlyContinue) {
-  $art = ''
-  try {
-    $s = @($mgr.GetCurrentSession()) + @($mgr.GetSessions()) | Where-Object { $_ -and $_.GetPlaybackInfo().PlaybackStatus -eq 'Playing' } | Select-Object -First 1
-    if ($s) {
-      $p = Wait-Op ($s.TryGetMediaPropertiesAsync()) $props
-      if ($p.Thumbnail) {
-        $net = $read.Invoke($null, @((Wait-Op ($p.Thumbnail.OpenReadAsync()) $cover)))
-        $mem = New-Object System.IO.MemoryStream
-        $buf = New-Object byte[] 65536
-        while ($mem.Length -le 8000000 -and ($n = $net.Read($buf, 0, $buf.Length)) -gt 0) { $mem.Write($buf, 0, $n) }
-        $net.Dispose()
-        if ($mem.Length -le 8000000) { $art = [Convert]::ToBase64String($mem.ToArray()) }
-      }
-    }
-  } catch {}
-  if ($art -cne $last) { $last = $art; [Console]::Out.WriteLine($art); [Console]::Out.Flush() }
-  Start-Sleep -Milliseconds 1500
-}
-"""
-MEDIA_IDLE = 20   # segundos sem nenhum efeito pedindo a capa: fecha o leitor
-MEDIA_GRACE = 5    # entre uma música e outra a capa some por um instante: só vale "nada tocando" depois disso
-_media = {"proc": None, "used": 0.0, "retry": 0.0, "fails": 0, "colors": None, "gone": None}
-_media_lock = threading.Lock()
-
-
-def _spawn_media():
-    if os.name != "nt":
-        return None
-    # o PowerShell do próprio Windows, pelo caminho completo (o 7 não abre essa API, e um nome solto
-    # também procuraria um "powershell.exe" na pasta do app)
-    exe = Path(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-    return subprocess.Popen([str(exe), "-NoProfile", "-NonInteractive", "-Command",
-                             _MEDIA_PS.replace("__PID__", str(os.getpid()))],
-                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-
-
-def cover_palette(line):
-    """Uma linha do leitor -> paleta (lista RGB), ou None: nada tocando, capa sem cor viva ou estragada."""
-    import base64
-    try:
-        return parse_colors(image_colors(base64.b64decode(line.strip(), validate=True))) if line.strip() else None
-    except ValueError:
-        return None
-
-
-def media_line(colors):
-    """O leitor viu uma capa nova (paleta) ou nenhuma (None)."""
-    _media["fails"] = 0
-    if colors:
-        _media.update(colors=colors, gone=None)
-    elif _media["gone"] is None:
-        _media["gone"] = time.time()
-
-
-def _media_failed():
-    """Espera cada vez mais antes de tentar de novo (30 s, 1 min, 2 min... até 5 min)."""
-    _media["retry"] = time.time() + min(300, 30 * 2 ** _media["fails"])
-    _media["fails"] += 1
-
-
-def _read_media(proc):
-    try:
-        for line in proc.stdout:
-            colors = cover_palette(line)
-            if _media["proc"] is proc:
-                media_line(colors)
-    except Exception as e:
-        _log_once(f"capa da música: {e!r}")
-    finally:
-        if _media["proc"] is proc:   # morreu sozinho (não fomos nós que fechamos)
-            _log_once("capa da música: o leitor de mídia do Windows parou")
-
-
-def _watch_media(proc):
-    while proc.poll() is None and time.time() - _media["used"] < MEDIA_IDLE:
-        time.sleep(1)
-    stop_media(proc)
-
-
-def stop_media(proc=None):
-    with _media_lock:
-        cur = _media["proc"]
-        if not cur or (proc and proc is not cur):
-            return
-        alive = cur.poll() is None
-        _media.update(proc=None, colors=None, gone=None)
-        if alive:
-            _media["retry"] = 0.0   # fechado por falta de uso: pode abrir de novo na hora
-            cur.kill()
-        else:
-            _media_failed()
-
-
-def media_colors():
-    """Paleta da capa que está tocando, ou None. A primeira chamada liga o leitor; sem chamadas, ele fecha."""
-    _media["used"] = time.time()
-    with _media_lock:
-        if not _media["proc"] and time.time() >= _media["retry"]:
-            try:
-                proc = _spawn_media()
-            except OSError as e:
-                proc = None
-                _log_once(f"capa da música: {e!r}")
-            if not proc:
-                _media_failed()
-            else:
-                _media["proc"] = proc
-                for fn in (_read_media, _watch_media):
-                    threading.Thread(target=fn, args=(proc,), daemon=True).start()
-    if _media["gone"] is not None and time.time() - _media["gone"] >= MEDIA_GRACE:
-        return None
-    return _media["colors"]
-
-
-def cover_fade(goal, cols, state, key, step):
-    """Aproxima as cores atuais do aparelho das cores novas, um pouco por quadro (transição suave)."""
-    cur = state.get(key)
-    if cur is None or len(cur) != len(cols):
-        cur = cols
-    state[key] = cur = [tuple(a + (b - a) * step for a, b in zip(c, g)) for c, g in zip(cur, goal)]
-    return [tuple(round(v) for v in c) for c in cur]
 
 
 # ---------------------------------------------------------------- presets
@@ -2536,12 +2525,14 @@ def undo_everything(delete_data=False):
 Unregister-ScheduledTask -TaskName '{TASK_NAME}' -Confirm:$false
 if (Get-ScheduledTask -TaskName AsrPolychromeRGB) {{ Enable-ScheduledTask -TaskName AsrPolychromeRGB | Out-Null }}
 Get-Process OpenRGB | Stop-Process -Force
+netsh advfirewall firewall delete rule name='{phone.RULE}' | Out-Null
 """)
     subprocess.run(["powershell", "-NoProfile", "-Command",
                     f"Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden "
                     f"-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"{_ps(script)}\"'"],
                    check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     done = {"autostart_removed": not autostart_installed(fresh=True)}
+    phone.remove(sys.modules[__name__], rule=False)   # a regra já saiu no script acima (um pedido só)
     try:
         import mcp_server
         done["ai_apps"] = mcp_server.disconnect_all()   # tira o EasyRGB de todas as IAs (Claude, Cursor, Copilot...)
@@ -2653,6 +2644,8 @@ def needs_running():
     a = load_auto()
     if a.get("enabled", True) and (any(g.get("enabled", True) for g in a.get("games", []))
                                    or any(s.get("enabled", True) for s in a.get("schedule", []))):
+        return True
+    if phone.enabled(sys.modules[__name__]):
         return True
     if a.get("hotkeys"):   # atalhos de teclado precisam do EasyRGB aberto (escondido, na bandeja)
         return True
@@ -2801,7 +2794,7 @@ def quick(action, value=None):
         names = {"static": ("Estático", "Static"), "fluir": ("Fluir", "Flow"), "respirar": ("Respirar", "Breathe"),
                  "musica": ("Música", "Music"), "ciclo": ("Ciclo de cores", "Color cycle"),
                  "arcoiris": ("Arco-íris", "Rainbow"), "onda": ("Onda de cores", "Color wave"),
-                 "estrelas": ("Estrelas", "Starlight"), "tela": ("Cor da tela", "Screen color"), "capa": ("Capa do álbum", "Album cover"),
+                 "estrelas": ("Estrelas", "Starlight"), "tela": ("Cor da tela", "Screen color"),
                  "teclas": ("Reação às teclas", "Key ripple")}
         _bump(("Efeito: " if pt else "Effect: ") + names.get(ui["effect"], (ui["effect"],) * 2)[0 if pt else 1])
 
@@ -2955,7 +2948,7 @@ def start_tray(url):
     def build():   # refeito quando a pessoa troca o idioma
         fx = [("static", T("Estático", "Static")), ("fluir", T("Fluir", "Flow")), ("respirar", T("Respirar", "Breathe")),
               ("musica", T("Música", "Music")), ("ciclo", T("Ciclo de cores", "Color cycle")),
-              ("arcoiris", T("Arco-íris", "Rainbow")), ("capa", T("Capa do álbum", "Album cover"))]
+              ("arcoiris", T("Arco-íris", "Rainbow"))]
         return Menu(
             Item(lambda it: f"{APP_NAME}  ·  {_tray_summary()}", None, enabled=False),
             Item(T("Abrir o EasyRGB", "Open EasyRGB"), lambda i, it: open_ui(url), default=True),
@@ -3067,6 +3060,11 @@ class Handler(BaseHTTPRequestHandler):
                                   "connects": getattr(b, "connects", 0), "fails": getattr(b, "fails", 0)}
                                  for b in vendors.BRIDGES]
             return self._send(200, st)
+        if self.path == "/api/notes":   # "What's new": o texto do lançamento, que vem junto do app (em inglês)
+            f = next((f for f in (RES / "release-notes.md", ROOT / "packaging" / "release-notes.md") if f.exists()), None)
+            return self._send(200, {"text": f.read_text(encoding="utf-8") if f else ""})
+        if self.path == "/api/phone":
+            return self._send(200, phone.status(sys.modules[__name__]))
         if self.path == "/api/claude":
             return self._send(200, dict(load_claude(), effect=_effect["on"],
                                         effect_kind=_effect.get("kind") if _effect["on"] else "static",
@@ -3164,6 +3162,13 @@ class Handler(BaseHTTPRequestHandler):
                 sync_hotkeys()
                 time.sleep(0.15)   # dá tempo de o Windows dizer se algum atalho já está em uso
                 return self._send(200, {"ok": True, "auto": a, "hotkey_errors": list(_hk["errors"])})
+            if self.path == "/api/phone":   # {"on": bool} ou {"reset": true} (desconectar os celulares)
+                me = sys.modules[__name__]
+                if body.get("reset"):
+                    phone.disconnect_all(me)
+                else:
+                    phone.set_on(me, body.get("on") is True)
+                return self._send(200, dict(phone.status(me), ok=True))
             if self.path == "/api/quick":
                 quick(body.get("action"), body.get("value"))
                 return self._send(200, {"ok": True})
@@ -3322,6 +3327,10 @@ def serve():
     start_tray(url)
     sync_hotkeys()
     try:
+        phone.start(sys.modules[__name__])
+    except Exception as e:   # porta ocupada: o app abre normalmente, só sem o celular
+        log_error("celular", e)
+    try:
         start_power_watch()
     except Exception as e:   # sem os avisos do Windows o app abre normalmente, só não apaga ao dormir
         log_error("energia", e)
@@ -3369,17 +3378,19 @@ def cli(argv):
     if cmd == "autoteste":   # confere se tudo que o app precisa carrega (usado no build do .exe)
         res = {"frozen": FROZEN, "python": sys.version.split()[0]}
         for name, fn in (("openrgb", lambda: __import__("openrgb.utils")), ("pillow", lambda: __import__("PIL.ImageGrab")),
-                         ("pystray", lambda: __import__("pystray")), ("pycaw", lambda: __import__("pycaw.pycaw")),
+                         ("pystray", lambda: __import__("pystray")), ("pycaw", lambda: __import__("pycaw.pycaw")), ("pyaudiowpatch", lambda: __import__("pyaudiowpatch")),
                          ("audio", lambda: AudioMeter().peak() if "--sem-hardware" not in argv else 0),
                          ("screen", lambda: screen_shot().size if "--sem-hardware" not in argv else 0),
-                         ("mcp", lambda: __import__("mcp_server")), ("vendors", lambda: vendors.detect_bridges())):
+                         ("mcp", lambda: __import__("mcp_server")), ("segno", lambda: __import__("segno")), ("vendors", lambda: vendors.detect_bridges())):
             try:
                 fn()
                 res[name] = "ok"
             except Exception as e:
                 res[name] = f"ERRO: {e!r}"
-        for f in ("index.html", "palettes.json", "icon.png", "tray.png"):
+        for f in ("index.html", "phone.html", "palettes.json", "icon.png", "tray.png"):
             res[f] = "ok" if (RES / f).exists() else "FALTA"
+        notes = (RES / "release-notes.md", ROOT / "packaging" / "release-notes.md")
+        res["release-notes.md"] = "ok" if any(n.exists() for n in notes) else "FALTA"
         print(json.dumps(res, indent=2, ensure_ascii=False))
         sys.exit(0 if all(v == "ok" for k, v in res.items() if k not in ("frozen", "python")) else 1)
     if cmd == "idioma":   # cria/confere uma tradução feita por IA: idioma <código> [--verificar]
@@ -3405,6 +3416,9 @@ def cli(argv):
         return
     if cmd == "restaurar":   # restaurar arquivo.json
         print("OK:", restore_backup(json.loads(Path(argv[1]).read_text(encoding="utf-8")), apply_now=False))
+        return
+    if cmd == "celular" and argv[1:] == ["remover"]:   # usado pelo desinstalador: tira a regra do firewall
+        phone.remove(sys.modules[__name__])
         return
     if cmd == "bibliotecas":   # usado pelo instalador: instala as bibliotecas para este Python
         ok = ensure_libs()

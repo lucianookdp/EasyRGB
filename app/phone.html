@@ -1,0 +1,310 @@
+<!doctype html>
+<!-- Copyright (C) 2026 lucianookdp. SPDX-License-Identifier: GPL-3.0-or-later. Additional term under GPL section 7(b), author credit: see NOTICE -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>EasyRGB</title>
+<meta name="theme-color" content="#09090b">
+<meta name="apple-mobile-web-app-title" content="EasyRGB">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root{color-scheme:dark;--bg:#09090b;--surface:#111113;--surface2:#18181b;--surface3:#1f1f23;--border:#232327;--border2:#33333a;--text:#fafafa;--muted:#a1a1aa;--dim:#71717a;--ok:#22c55e;--err:#ef4444;--warn:#f59e0b}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none!important}
+  html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+  body{min-height:100vh;min-height:100dvh;padding:0 env(safe-area-inset-right) calc(84px + env(safe-area-inset-bottom)) env(safe-area-inset-left);overscroll-behavior-y:contain}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer;touch-action:manipulation}
+  input[type=text]{font-size:16px}   /* menor que 16px faz o iPhone dar zoom ao tocar */
+  svg{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);border-bottom:1px solid var(--border)}
+  header img{width:30px;height:30px}
+  header b{font-size:17px;letter-spacing:-.02em}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--err)}
+  .dot.on{background:var(--ok)}
+  .sp{flex:1}
+  .power{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--border2);background:var(--surface2);font-weight:600}
+  .power.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .banner{margin:12px 16px 0;padding:11px 14px;border-radius:12px;border:1px solid #f59e0b55;background:#f59e0b14;color:#fde68a;font-size:13.5px}
+  main{padding:12px 16px;display:grid;gap:12px;max-width:1000px;margin:0 auto}
+  @media(min-width:640px){main{grid-template-columns:1fr 1fr;align-items:start}}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;min-width:0}
+  .card h2{margin:0 0 10px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+  .strip{height:14px;border-radius:99px;margin-bottom:12px}
+  .swatches{display:flex;flex-wrap:wrap;gap:10px}
+  .sw{width:52px;height:52px;border-radius:14px;border:2px solid #ffffff26;padding:0}
+  .sw.add{display:grid;place-items:center;background:none;border:2px dashed var(--border2);color:var(--muted)}
+  .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;padding:4px;background:var(--bg);border:1px solid var(--border);border-radius:12px;margin-top:12px}
+  .seg button{min-height:40px;border:0;border-radius:9px;background:none;color:var(--muted);font-size:13px}
+  .seg button.sel{background:var(--surface3);color:var(--text)}
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:12px;border-radius:12px;border:1px solid var(--border2);background:var(--surface2);font-weight:500}
+  .btn.primary{background:var(--text);color:var(--bg);border-color:var(--text)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:11px;border:1px solid var(--border);background:var(--bg);color:var(--muted);font-size:13.5px}
+  .chip svg{width:17px;height:17px}
+  .chip.sel{border-color:var(--text);color:var(--text);background:var(--surface2)}
+  .presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .preset{min-width:0;padding:8px;border-radius:12px;border:1px solid var(--border);background:var(--bg);text-align:left}
+  .preset.sel{border-color:var(--text)}
+  .preset i{display:block;height:30px;border-radius:8px;margin-bottom:6px}
+  .preset span{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  label.range{display:block;margin-top:14px}
+  label.range div{display:flex;justify-content:space-between;color:var(--muted);font-size:13px}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0;touch-action:pan-y}
+  input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:99px;background:var(--track,var(--border2))}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:#fff;border:3px solid var(--bg);box-shadow:0 0 0 1px var(--border2)}
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px calc(12px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));background:var(--surface);border-top:1px solid var(--border)}
+  nav button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:0;border-radius:12px;background:none;color:var(--muted);font-weight:600}
+  nav button.sel{background:var(--surface3);color:var(--text)}
+  .sheet{position:fixed;inset:0;z-index:10;display:flex;align-items:flex-end;justify-content:center;background:#000a}
+  .sheet>div{width:min(460px,100%);max-height:100%;overflow:auto;background:var(--surface);border:1px solid var(--border2);border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  #sv{position:relative;height:min(220px,40vh);border-radius:12px;touch-action:none}
+  #sv::after,#sv::before{content:"";position:absolute;inset:0;border-radius:12px}
+  #sv::before{background:linear-gradient(90deg,#fff,#fff0)}
+  #sv::after{background:linear-gradient(0deg,#000,#0000)}
+  #knob{position:absolute;z-index:1;width:28px;height:28px;margin:-14px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 4px #000}
+  #hue{--track:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00);margin-top:8px}
+  .hex{display:flex;gap:10px;align-items:center;margin-top:6px}
+  .hex i{width:48px;height:48px;border-radius:12px;flex:none}
+  .field{flex:1;min-width:0;min-height:48px;padding:0 14px;border-radius:12px;border:1px solid var(--border2);background:var(--bg);text-transform:none}
+  .icobtn{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:12px;border:1px solid var(--border2);background:var(--surface2)}
+  .empty{grid-column:1/-1;text-align:center;padding:48px 24px;color:var(--muted)}
+  .empty svg{width:44px;height:44px;margin-bottom:10px}
+  .empty b{display:block;color:var(--text);font-size:17px;margin-bottom:6px}
+  #toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));z-index:12;margin:0 auto;max-width:420px;padding:12px 16px;border-radius:12px;background:var(--surface3);border:1px solid var(--border2);text-align:center;font-size:14px}
+  .tip{grid-column:1/-1;display:flex;gap:12px;align-items:center}
+  .tip p{margin:0;flex:1;font-size:13px;color:var(--muted)}
+  .tip b{display:block;color:var(--text);font-size:14px}
+  .lbl{margin:12px 0 0;font-size:13px;opacity:.7}
+</style>
+</head>
+<body>
+<header id="top" hidden>
+  <img src="icon-192.png" alt=""><b>EasyRGB</b><span class="dot" id="dot"></span><span class="sp"></span>
+  <button class="power" id="power"></button>
+</header>
+<div class="banner" id="banner" role="status" hidden></div>
+<main id="view"></main>
+<nav id="nav" hidden></nav>
+<div class="sheet" id="sheet" hidden></div>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script>
+const BOOT=/*BOOT*/null;
+const t=(s,v)=>{ let r=BOOT.t[s]||s; if(v) for(const k in v) r=r.split("{"+k+"}").join(v[k]); return r; };
+document.documentElement.lang=BOOT.lang;
+const I={
+  power:'<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/>',
+  palette:'<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.7 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1a1.6 1.6 0 0 1 1.7-1.7h2c3 0 5.5-2.5 5.5-5.5C22 6 17.5 2 12 2z"/>',
+  waves:'<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1M2 12c.6.5 1.2 1 2.5 1 2.500 0 2.500-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.500-2 5-2 1.3 0 1.9.5 2.5 1M2 18c.6.5 1.2 1 2.5 1 2.500 0 2.500-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.500-2 5-2 1.3 0 1.9.5 2.5 1"/>',
+  image:'<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
+  plus:'<path d="M5 12h14M12 5v14"/>',
+  x:'<path d="M18 6 6 18M6 6l12 12"/>',
+  trash:'<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  unplug:'<path d="m19 5 3-3M2 22l3-3M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4ZM7.5 13.500 10 11M10.5 16.5 13 14M12 6l6 6 2.3-2.3a2.4 2.4 0 0 0 0-3.4l-2.6-2.6a2.4 2.4 0 0 0-3.4 0Z"/>',
+  square:'<rect width="14" height="14" x="5" y="5" rx="2"/>',
+  wave:'<path d="M2 12c2 0 3-5 5-5s3 10 5 10 3-10 5-10 3 5 5 5"/>',
+  wind:'<path d="M12.8 19.6A2 2 0 1 0 14 16H2M17.5 8a2.5 2.5 0 1 1 2 4H2M9.8 4.4A2 2 0 1 1 11 8H2"/>',
+  repeat:'<path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/>',
+  rainbow:'<path d="M22 17a10 10 0 0 0-20 0M6 17a6 6 0 0 1 12 0M10 17a2 2 0 0 1 4 0"/>',
+  music:'<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  keyboard:'<rect width="20" height="16" x="2" y="4" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 12h.01M12 12h.01M16 12h.01M7 16h10"/>',
+  sparkles:'<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>',
+  monitor:'<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  cpu:'<rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/>'
+};
+const icon=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=s=>document.querySelector(s);
+const grad=c=>c.length===1?c[0]:`linear-gradient(90deg,${c.join(",")})`;
+const FX={static:["square",t("Estático")],onda:["wave",t("Onda de cores")],respirar:["wind",t("Respirar")],ciclo:["repeat",t("Ciclo de cores")],
+  arcoiris:["rainbow",t("Arco-íris")],fluir:["waves",t("Fluir")],musica:["music",t("Música")]};
+const KBFX={teclas:["keyboard",t("Reação às teclas")],estrelas:["sparkles",t("Estrelas")],tela:["monitor",t("Cor da tela")]};
+const PERIPH=new Set(["KEYBOARD","MOUSE","MOUSEMAT","HEADSET","HEADSET_STAND","GAMEPAD","KEYPAD","SPEAKER","MICROPHONE","UNKNOWN"]);
+
+let S=null, tab="cores", online=true, last="", dragging=false, sheetIndex=null, hsv=[0,1,1];
+
+/* ---------- conversa com o PC: um pedido por vez; do mesmo controle vale o mais novo ---------- */
+const queue=new Map(); let pumping=false, taps=0;
+function send(route,body){
+  const key=route+":"+(body.device??"")+":"+Object.keys(body).join();
+  taps++; queue.delete(key); queue.set(key,[route,body]); pump();   // o mais novo vai para o fim: a ordem dos toques vale
+}
+async function call(route,body){
+  const r=await fetch(route,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout?AbortSignal.timeout(15000):undefined});
+  if(r.status===401){ unpaired(); throw null; }
+  const j=await r.json();
+  if(!r.ok||j.ok===false){ toast(t(j.error||"Algo deu errado aqui dentro. O detalhe foi salvo em app/easyrgb.log.")); return null; }
+  return j;
+}
+async function pump(){
+  if(pumping) return; pumping=true;
+  while(queue.size){
+    const [key,[route,body]]=queue.entries().next().value; queue.delete(key);
+    try{ const j=await call(route,body); setOnline(true); if(j&&!queue.size) apply(j); }
+    catch(e){ if(e){ setOnline(false); queue.clear(); } }
+    await new Promise(r=>setTimeout(r,120));
+  }
+  pumping=false;
+}
+async function poll(){
+  if(!BOOT.paired) return;
+  if(!document.hidden && !pumping && !dragging){
+    const before=taps;   // resposta pedida antes de um toque é velha: não desfaz o toque
+    try{ const j=await call("state"); setOnline(true); if(j&&before===taps&&!pumping&&!dragging) apply(j); }
+    catch(e){ if(e) setOnline(false); else return; }
+  }
+  setTimeout(poll,1500);
+}
+function setOnline(v){ online=v; banner(); }
+function banner(){
+  const msg=!online?t("Sem conexão com o PC. Tentando de novo..."):S&&!S.connected?t("O EasyRGB do PC não está conectado ao OpenRGB."):"";
+  $("#banner").hidden=!msg; $("#banner").textContent=msg; $("#dot").classList.toggle("on",online&&!!S?.connected);
+}
+function apply(j){
+  delete j.ok; S=j; banner();
+  const sig=JSON.stringify(j);
+  if(sig!==last){ last=sig; render(); }
+}
+function unpaired(){
+  BOOT.paired=false; $("#top").hidden=$("#nav").hidden=$("#banner").hidden=$("#sheet").hidden=true;
+  $("#view").innerHTML=`<div class="empty">${icon("unplug")}<b>${esc(t("Este celular foi desconectado"))}</b>${esc(t("Abra o EasyRGB no PC e escaneie o QR code de novo."))}</div>`;
+}
+let toastTimer;
+function toast(msg){ const el=$("#toast"); el.textContent=msg; el.hidden=false; clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.hidden=true,3200); }
+
+/* ---------- telas ---------- */
+const chips=(map,cur,dev)=>Object.entries(map).map(([k,[ic,name]])=>`<button class="chip ${cur===k?"sel":""}" data-fx="${k}" data-dev="${dev}">${icon(ic)}${esc(name)}</button>`).join("");
+const STYLES=[["fluxo",t("Fluxo")],["troca",t("Troca de cor")],["piscar",t("Piscar")],["onda",t("Onda na batida")]];
+const styles=()=>`<div class="chips">${STYLES.map(([k,n])=>`<button class="chip ${S.music===k?"sel":""}" data-music="${k}">${esc(n)}</button>`).join("")}</div>`;
+const range=(label,field,dev,val,min,max,step,unit)=>`<label class="range"><div><span>${esc(label)}</span><b>${val}${unit}</b></div><input type="range" data-r="${field}" data-dev="${dev}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
+function colorsView(){
+  const names=Object.keys(S.presets).sort((a,b)=>S.user.includes(b)-S.user.includes(a));
+  return `<section class="card"><h2>${esc(t("Paleta"))}</h2><div class="strip" style="background:${grad(S.colors)}"></div>
+    <div class="swatches">${S.colors.map((c,i)=>`<button class="sw" data-sw="${i}" style="background:${c}" aria-label="${c}"></button>`).join("")}
+    ${S.colors.length<12?`<button class="sw add" id="add" aria-label="${esc(t("Adicionar cor"))}">${icon("plus")}</button>`:""}</div>
+    <div class="seg">${[["gradiente",t("Gradiente")],["alternado",t("Alternado")],["zona",t("Por zona")]].map(([k,n])=>`<button class="${S.mode===k?"sel":""}" data-mode="${k}">${esc(n)}</button>`).join("")}</div>
+    <button class="btn" id="img">${icon("image")}${esc(t("Cores de uma foto"))}</button>
+    <button class="btn" id="save">${icon("plus")}${esc(t("Salvar preset"))}</button></section>
+    <section class="card"><h2>${esc(t("Presets"))}</h2><div class="presets">${names.map(n=>`<button class="preset ${S.presets[n].join()===S.colors.join()?"sel":""}" data-preset="${esc(n)}"><i style="background:${grad(S.presets[n])}"></i><span>${esc(n)}</span></button>`).join("")}</div></section>`;
+}
+function effectsView(){
+  const pc=`<section class="card"><h2>${icon("cpu")}${esc(t("Computador"))}</h2><div class="chips">${chips(FX,S.effect,"")}</div>
+    ${S.effect==="musica"||Object.values(S.pfx).includes("musica")?`<p class="lbl">${esc(t("Estilo"))}</p>${styles()}`:""}
+    ${range(t("Brilho"),"brightness","",S.brightness,5,100,5,"%")}
+    ${S.effect!=="static"?range(t("Velocidade"),"speed","",S.speed,1,10,1,""):""}</section>`;
+  return pc+S.devices.filter(d=>PERIPH.has(d.type)).map(d=>{
+    const own=S.pfx[d.id]||"", eff=own||S.effect, map={"":["cpu",t("Igual ao computador")],...FX,...(d.type==="KEYBOARD"?KBFX:{})};
+    return `<section class="card"><h2>${icon(d.type==="KEYBOARD"?"keyboard":"square")}${esc(d.name)}</h2><div class="chips">${chips(map,own,d.id)}</div>
+      ${range(t("Brilho"),"brightness",d.id,S.pbri[d.id]??100,5,100,5,"%")}
+      ${!["static","tela"].includes(eff)?range(t("Velocidade"),"speed",d.id,S.pspd[d.id]??S.speed,1,10,1,""):""}</section>`;
+  }).join("");
+}
+function tip(){
+  const standalone=navigator.standalone||matchMedia("(display-mode: standalone)").matches;
+  if(standalone||store("tip")) return "";
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  return `<section class="card tip"><p><b>${esc(t("Adicionar à tela inicial"))}</b>${esc(ios?t("No Safari, toque em Compartilhar e depois em Adicionar à Tela de Início."):t("No Chrome, abra o menu de três pontos e toque em Adicionar à tela inicial."))}</p>
+    <button class="icobtn" id="notip" aria-label="${esc(t("Fechar"))}">${icon("x")}</button></section>`;
+}
+function store(k,v){ try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); }catch{ return null; } }
+function render(){
+  $("#top").hidden=$("#nav").hidden=false;
+  const p=$("#power"); p.className="power"+(S.off?"":" on"); p.innerHTML=icon("power")+esc(S.off?t("Apagadas"):t("Acesas"));
+  $("#nav").innerHTML=[["cores","palette",t("Cores")],["efeitos","waves",t("Efeitos")]].map(([k,i,n])=>`<button class="${tab===k?"sel":""}" data-tab="${k}">${icon(i)}${esc(n)}</button>`).join("");
+  $("#view").innerHTML=tip()+(tab==="cores"?colorsView():effectsView());
+}
+
+/* ---------- seletor de cor ---------- */
+const hex2rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const rgb2hex=c=>"#"+c.map(v=>Math.round(v).toString(16).padStart(2,"0")).join("").toUpperCase();
+function rgb2hsv([r,g,b]){ r/=255; g/=255; b/=255; const mx=Math.max(r,g,b),d=mx-Math.min(r,g,b); let h=0;
+  if(d){ h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4; h*=60; if(h<0) h+=360; } return [h,mx?d/mx:0,mx]; }
+const hsv2rgb=(h,s,v)=>[5,3,1].map(n=>{ const k=(n+h/60)%6; return 255*(v-v*s*Math.max(0,Math.min(k,4-k,1))); });
+function openSheet(i){
+  sheetIndex=i; hsv=rgb2hsv(hex2rgb(S.colors[i])); dragging=true;
+  $("#sheet").innerHTML=`<div role="dialog" aria-modal="true"><div id="sv"><div id="knob"></div></div>
+    <input type="range" id="hue" min="0" max="359" value="${Math.round(hsv[0])}" aria-label="Hue">
+    <div class="hex"><i id="cur"></i><input type="text" class="field" id="hex" maxlength="7" autocapitalize="characters" autocorrect="off" spellcheck="false">
+    ${S.colors.length>1?`<button class="icobtn" id="del" aria-label="${esc(t("Remover cor"))}">${icon("trash")}</button>`:""}</div>
+    <button class="btn primary" id="done">${esc(t("Pronto"))}</button></div>`;
+  $("#sheet").hidden=false; paintPicker();
+  const sv=$("#sv");
+  const move=e=>{ const r=sv.getBoundingClientRect(); hsv[1]=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)); hsv[2]=1-Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)); picked(); };
+  sv.onpointerdown=e=>{ sv.setPointerCapture(e.pointerId); move(e); sv.onpointermove=move; };
+  sv.onpointerup=sv.onpointercancel=()=>sv.onpointermove=null;
+  $("#hue").oninput=e=>{ hsv[0]=+e.target.value; picked(); };
+  $("#hex").onchange=e=>{ const m=e.target.value.trim().match(/^#?([0-9a-f]{6})$/i); if(m){ hsv=rgb2hsv(hex2rgb("#"+m[1])); $("#hue").value=Math.round(hsv[0]); picked(); } else paintPicker(); };
+  $("#done").onclick=closeSheet;
+  const del=$("#del"); if(del) del.onclick=()=>{ S.colors.splice(sheetIndex,1); send("look",{colors:S.colors}); closeSheet(); };
+}
+function paintPicker(){
+  const c=rgb2hex(hsv2rgb(...hsv));
+  $("#sv").style.background=rgb2hex(hsv2rgb(hsv[0],1,1)); $("#knob").style.left=hsv[1]*100+"%"; $("#knob").style.top=(1-hsv[2])*100+"%"; $("#knob").style.background=c;
+  $("#cur").style.background=c; if(document.activeElement!==$("#hex")) $("#hex").value=c;
+}
+function picked(){ paintPicker(); S.colors[sheetIndex]=rgb2hex(hsv2rgb(...hsv)); send("look",{colors:S.colors}); }
+function closeSheet(){ $("#sheet").hidden=true; dragging=false; last=""; render(); }
+$("#sheet").onclick=e=>{ if(e.target.id==="sheet") closeSheet(); };
+function askName(){
+  dragging=true;
+  $("#sheet").innerHTML=`<div role="dialog" aria-modal="true"><div class="hex"><input type="text" class="field" id="pname" maxlength="40" placeholder="${esc(t("Nome do preset"))}"></div>
+    <button class="btn primary" id="ok">${esc(t("Salvar"))}</button></div>`;
+  $("#sheet").hidden=false;
+  $("#ok").onclick=()=>{ const name=$("#pname").value.trim(); if(!name) return $("#pname").focus(); send("preset",{name}); toast(t('Preset "{x}" salvo',{x:name})); closeSheet(); };
+  $("#pname").focus();
+}
+
+/* ---------- toques ---------- */
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button"); if(!b||!S) return;
+  if(b.dataset.tab){ tab=b.dataset.tab; render(); scrollTo(0,0); }
+  else if(b.id==="power"){ send("power",{on:S.off}); S.off=!S.off; render(); }
+  else if(b.dataset.sw!==undefined) openSheet(+b.dataset.sw);
+  else if(b.id==="add"){ S.colors.push("#FFFFFF"); render(); openSheet(S.colors.length-1); }
+  else if(b.dataset.mode){ S.mode=b.dataset.mode; send("look",{mode:S.mode}); render(); }
+  else if(b.dataset.preset!==undefined){ S.colors=S.presets[b.dataset.preset].slice(); send("look",{preset:b.dataset.preset}); render(); }
+  else if(b.dataset.fx!==undefined){
+    const dev=b.dataset.dev;
+    if(dev===""){ S.effect=b.dataset.fx; send("look",{effect:S.effect}); }
+    else { if(b.dataset.fx) S.pfx[dev]=b.dataset.fx; else delete S.pfx[dev]; send("look",{device:+dev,effect:b.dataset.fx}); }
+    render();
+  }
+  else if(b.dataset.music){ S.music=b.dataset.music; send("look",{music:S.music}); render(); }
+  else if(b.id==="img") $("#file").click();
+  else if(b.id==="save") askName();
+  else if(b.id==="notip"){ store("tip","1"); render(); }
+});
+function slide(el){
+  const dev=el.dataset.dev, field=el.dataset.r, v=+el.value;
+  el.parentElement.querySelector("b").textContent=v+el.dataset.unit;
+  if(dev===""){ S[field]=v; send("look",{[field]:v}); }
+  else { S[field==="brightness"?"pbri":"pspd"][dev]=v; send("look",{device:+dev,[field]:v}); }
+}
+document.addEventListener("pointerdown",e=>{ if(e.target.matches("input[data-r]")) dragging=true; });
+["pointerup","pointercancel"].forEach(n=>document.addEventListener(n,()=>{ if($("#sheet").hidden) dragging=false; }));
+document.addEventListener("input",e=>{ if(e.target.dataset.r) slide(e.target); });
+
+/* ---------- foto da galeria ou da câmera: só uma miniatura vai para o PC ---------- */
+$("#file").onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  try{
+    const bmp=await createImageBitmap(f), k=Math.min(1,256/Math.max(bmp.width,bmp.height)), c=document.createElement("canvas");
+    c.width=Math.max(1,Math.round(bmp.width*k)); c.height=Math.max(1,Math.round(bmp.height*k));
+    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height); bmp.close();
+    send("image",{image:c.toDataURL("image/png").split(",")[1]});
+  }catch{ toast(t("Não consegui ler essa imagem. Use PNG, JPG, WEBP, BMP ou GIF.")); }
+};
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) last=""; });
+
+if(BOOT.paired){ $("#view").innerHTML=`<div class="empty">${esc(t("Conectando ao PC..."))}</div>`; poll(); } else unpaired();
+</script>
+</body>
+</html>
