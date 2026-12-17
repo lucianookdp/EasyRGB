@@ -1223,22 +1223,33 @@ def _image_opts(body):
     return (n if isinstance(n, int) and not isinstance(n, bool) and 3 <= n <= 6 else 5), body.get("style") == "natural"
 
 
-def wallpaper_colors(most=5, natural=False):
-    """Cores do papel de parede de agora: a prévia do Wallpaper Engine, se ele estiver aberto, senão o do Windows."""
+_WE_NOT_READY = ("O Wallpaper Engine não está aberto ou ainda está carregando. Espere um pouco e tente de novo, "
+                 "ou escolha Windows.")
+
+
+def _wp_source(body):
+    return body.get("source") if body.get("source") in ("engine", "windows") else "auto"
+
+
+def wallpaper_colors(most=5, natural=False, source="auto"):
+    """Cores do papel de parede de agora. auto: a prévia do Wallpaper Engine, se ele estiver aberto, senão o do Windows.
+    engine: só o dele (avisa se ainda não carregou, não troca em silêncio). windows: só o do Windows."""
     import ctypes
-    img, source = None, "engine"
-    cfg = _we_config()
-    if cfg:
-        img = we_preview(cfg)
+    img, used = None, "engine"
+    if source != "windows":
+        cfg = _we_config()
+        img = we_preview(cfg) if cfg else None
+        if img is None and source == "engine":
+            raise ValueError(_WE_NOT_READY)
     if img is None:
-        source = "windows"
+        used = "windows"
         buf = ctypes.create_unicode_buffer(520)
         ctypes.windll.user32.SystemParametersInfoW(0x73, 520, buf, 0)   # SPI_GETDESKWALLPAPER
         if buf.value and Path(buf.value).is_file():
             img = Path(buf.value)
     if img is None or img.stat().st_size > IMAGE_MAX_BYTES:
         raise ValueError(_BAD_WALLPAPER)
-    return image_colors(img.read_bytes(), most, natural), source
+    return image_colors(img.read_bytes(), most, natural), used
 
 
 def gray_tones(small, most=5):
@@ -2488,6 +2499,39 @@ def ui_langs():
     return out
 
 
+STAR_AFTER_DAYS = 3
+
+
+def _set_setting(**kv):
+    _save(HERE / "settings.json", json.dumps(dict(_read_json(HERE / "settings.json"), **kv)))
+
+
+def note_applied():
+    """Guarda que o visual já foi aplicado alguma vez (o aviso da estrela só vem depois disso)."""
+    if not _read_json(HERE / "settings.json").get("applied"):
+        _set_setting(applied=True)
+
+
+def star_due(now=None):
+    """O aviso para dar uma estrela no GitHub: uma vez só, depois de 3 dias de uso e de aplicar cores pelo menos uma vez.
+    Nunca na primeira abertura, nem com jogo rodando, PC dormindo ou luzes apagadas. A primeira consulta marca o dia."""
+    now = time.time() if now is None else now
+    st = _read_json(HERE / "settings.json")
+    first = st.get("first_seen")
+    if not isinstance(first, (int, float)) or isinstance(first, bool):
+        _set_setting(first_seen=now)
+        return False
+    return (not st.get("star") and st.get("applied") is True and now - first >= STAR_AFTER_DAYS * 86400
+            and not (_auto.get("game") or _lights["away"] or _lights["off"]))
+
+
+def set_star(action):
+    """Qualquer resposta ao aviso (estrela ou agora não) fecha ele para sempre."""
+    if action not in ("starred", "later"):
+        raise ValueError("Ação inválida")
+    _set_setting(star=action)
+
+
 def ui_lang():
     """Idioma escolhido no menu ("" = automático, o do Windows). Tradução que sumiu volta para automático."""
     code = _read_json(HERE / "settings.json").get("lang")
@@ -3150,7 +3194,7 @@ class Handler(BaseHTTPRequestHandler):
                   "effect_kind": _effect.get("kind") if _effect["on"] else "static",
                   "connected": openrgb_running(), "devices": [], "last": None, "claude": load_claude(),
                   "folder": str(ROOT), "lang": ui_lang(), "langs": ui_langs(), "off": _lights["off"],
-                  "pc": load_pc()}
+                  "pc": load_pc(), "star": star_due()}
             st["last"] = _read_json(STATE_FILE) or None
             if st["connected"]:
                 try:
@@ -3238,7 +3282,12 @@ class Handler(BaseHTTPRequestHandler):
                             body.get("mode", "gradiente"), body.get("devices"), bool(body.get("save")),
                             overrides=body.get("overrides"), groups=body.get("groups"),
                             persist=self.path == "/api/apply", ui=body.get("ui"), hw=body.get("hw"))
+                if self.path == "/api/apply":
+                    note_applied()
                 return self._send(200, {"ok": True, "report": rep})
+            if self.path == "/api/star":
+                set_star(body.get("action"))
+                return self._send(200, {"ok": True})
             if self.path == "/api/effect":
                 _lights["off"] = False
                 if not body.get("persist"):
@@ -3287,7 +3336,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError(_BAD_IMAGE) from None
                 return self._send(200, {"ok": True, "colors": image_colors(data, *_image_opts(body))})
             if self.path == "/api/wallpaper":   # cores do papel de parede atual (Windows ou Wallpaper Engine)
-                colors, source = wallpaper_colors(*_image_opts(body))
+                colors, source = wallpaper_colors(*_image_opts(body), _wp_source(body))
                 return self._send(200, {"ok": True, "colors": colors, "source": source})
             if self.path == "/api/share":
                 if body.get("code"):

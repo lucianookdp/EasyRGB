@@ -42,5 +42,26 @@ class Wallpaper(unittest.TestCase):
             self.assertIsNone(rc.we_preview(Path(d) / "nao-existe.json"))
 
 
+class Source(unittest.TestCase):
+    def test_source_choice(self):
+        from unittest import mock
+        red = Path(tempfile.mkdtemp()) / "p.png"
+        from PIL import Image
+        Image.new("RGB", (40, 40), (255, 0, 0)).save(red)
+        with mock.patch.object(rc, "_we_config", return_value=Path("x")), mock.patch.object(rc, "we_preview", return_value=red):
+            self.assertEqual(rc.wallpaper_colors(source="auto")[1], "engine")
+            self.assertEqual(rc.wallpaper_colors(source="engine")[1], "engine")
+        with mock.patch.object(rc, "_we_config", return_value=None):
+            with self.assertRaises(ValueError):   # pediu o dele e ele não está aberto: avisa, não troca em silêncio
+                rc.wallpaper_colors(source="engine")
+        with mock.patch.object(rc, "_we_config", side_effect=AssertionError("não deve nem procurar")):
+            self.assertEqual(rc.wallpaper_colors(source="windows")[1], "windows")
+
+    def test_source_is_validated(self):
+        for body, want in (({}, "auto"), ({"source": "engine"}, "engine"), ({"source": "windows"}, "windows"),
+                           ({"source": "x"}, "auto"), ({"source": 3}, "auto")):
+            self.assertEqual(rc._wp_source(body), want)
+
+
 if __name__ == "__main__":
     unittest.main()

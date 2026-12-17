@@ -158,6 +158,16 @@
   .wdir select{height:28px;border-radius:7px;border:1px solid var(--border2);background:var(--bg);color:var(--text);font:inherit;padding:0 6px}
   .mstyle{margin:14px 0 4px}
   .mstyle .lb2{display:block;margin-bottom:6px}
+  .starnote{position:fixed;right:16px;bottom:84px;z-index:29;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:start;max-width:340px;padding:14px;background:var(--surface);border:1px solid var(--border2);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .starnote[hidden]{display:none}
+  .starnote>svg{width:18px;height:18px;color:var(--warn,#f5b942);margin-top:2px}
+  .starnote p{margin:0;font-size:13px;line-height:1.45}
+  .starbtns{grid-column:2;display:flex;gap:8px;margin-top:8px}
+  .menu a.mlink{display:flex;align-items:center;gap:10px;height:38px;padding:0 10px;border-radius:8px;color:var(--text);font-size:13px;text-decoration:none}
+  .menu a.mlink:hover{background:var(--surface3)}
+  .menu a.mlink .i{width:16px;height:16px;color:var(--muted)}
+  .starnote .btn{text-decoration:none}
+  @media(max-width:520px){.starnote{left:12px;right:12px;max-width:none}}
   .imgopts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:2px 0 12px}
   .imgopts .seg button{padding:0 12px}
   .fxnote{margin:8px 0 0;font-size:11.5px;color:var(--dim)}
@@ -636,6 +646,7 @@
       <div class="msep"></div>
       <button id="undoBtn" class="danger"><span data-i="reset"></span>Desfazer tudo...</button>
       <div class="msep"></div>
+      <a id="starMenu" class="mlink" href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener"><span data-i="star"></span>Dar uma estrela no GitHub</a>
       <div class="mver"><span class="vlink">EasyRGB <span class="appver"></span></span><a href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener"><span data-i="github"></span>GitHub</a></div>
     </div>
   </div>
@@ -666,6 +677,7 @@
         <div class="hexline"><div class="field"><span data-i="hash"></span><input id="hex" class="mono" spellcheck="false" placeholder="Cole uma paleta: #FF2E88, 9B3DFF, rgb(0,217,200)"></div></div>
         <div class="imgopts" id="imgOpts" hidden><span class="lb2">Cores da imagem</span>
           <div class="seg" id="imgCount"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button><button data-v="6">6</button></div>
+          <div class="seg" id="wpSource" hidden><button data-v="auto" title="Usa o Wallpaper Engine se ele estiver aberto, senão o do Windows">Automático</button><button data-v="engine">Wallpaper Engine</button><button data-v="windows">Windows</button></div>
           <div class="seg" id="imgStyle"><button data-v="solid" title="Cores vivas e cheias, as que mais aparecem nos LEDs">Sólidas</button><button data-v="natural" title="Mantém o tom real da imagem">Naturais</button></div></div>
         <div class="hexline saverow" id="saveRow" hidden><div class="field"><span data-i="bookmark"></span><input id="pname" placeholder="Nome do seu preset (ex.: Meu setup)"></div><button class="btn primary" id="savePreset">Salvar</button></div>
         <div class="hexline" id="importRow" hidden><div class="field"><span data-i="download"></span><input id="importCode" class="mono" spellcheck="false" placeholder="Cole aqui um código EASYRGB1-..."></div><button class="btn" id="importGo">Usar</button></div>
@@ -803,6 +815,12 @@
 
   <div class="pver appver"></div>
 </main>
+</div>
+
+<div class="starnote" id="starnote" role="dialog" aria-labelledby="starText" hidden>
+  <span data-i="star"></span>
+  <p id="starText">Gostando do EasyRGB? Uma estrela no GitHub ajuda outras pessoas a encontrar o projeto.</p>
+  <div class="starbtns"><a class="btn sm primary" id="starYes" href="https://github.com/lucianookdp/EasyRGB" target="_blank" rel="noopener">Dar uma estrela</a><button class="btn sm ghost" id="starLater">Agora não</button></div>
 </div>
 
 <div class="player" id="player">
@@ -948,6 +966,7 @@ const I = {
   dots:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
   grid:'<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
   square:'<rect width="14" height="14" x="5" y="5" rx="2"/>',
+  star:'<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
   github:'<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/>',
   stop:'<rect x="4" y="4" width="16" height="16" rx="2"/>',
   help:'<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
@@ -1016,7 +1035,7 @@ if(!["pt","en"].includes(LANG_CODE)){
 }
 document.documentElement.lang=LANG==="pt"?"pt-BR":(Object.keys(XT).length?LANG_CODE:"en");
 const EN={
-  "Estilo":"Style","Cores da imagem":"Image colors","Sólidas":"Solid","Naturais":"Natural","Cores vivas e cheias, as que mais aparecem nos LEDs":"Vivid, full colors, the ones that show best on LEDs","Mantém o tom real da imagem":"Keeps the real tone of the image","Reaplicar o visual em todos os aparelhos (use se alguma luz ficou diferente)":"Re-apply the look to all devices (use it if a light looks different)","Do wallpaper":"From wallpaper","Usar as cores do papel de parede que você usa agora (Wallpaper Engine ou Windows)":"Use the colors of the wallpaper you have now (Wallpaper Engine or Windows)","Cores do Wallpaper Engine na paleta. Clique em Aplicar para manter.":"Wallpaper Engine colors are in the palette. Click Apply to keep them.","Cores do papel de parede do Windows na paleta. Clique em Aplicar para manter.":"Windows wallpaper colors are in the palette. Click Apply to keep them.","Não achei o seu papel de parede. Use o botão Da imagem para escolher um arquivo.":"Couldn't find your wallpaper. Use the From image button to pick a file.","Estilo da música":"Music style","Fluxo":"Flow","Troca de cor":"Color change","Piscar":"Flash","Onda na batida":"Beat wave","Conecte o celular no mesmo Wi-Fi do PC.":"Connect the phone to the same Wi-Fi as the PC.","Aponte a câmera para o código.":"Point the camera at the code.","Adicione a página à tela inicial.":"Add the page to your home screen.","Copiar link":"Copy link","Link copiado":"Link copied",
+  "Estilo":"Style","Usa o Wallpaper Engine se ele estiver aberto, senão o do Windows":"Uses Wallpaper Engine if it is open, otherwise the Windows one","Wallpaper Engine":"Wallpaper Engine","Windows":"Windows","O Wallpaper Engine não está aberto ou ainda está carregando. Espere um pouco e tente de novo, ou escolha Windows.":"Wallpaper Engine isn't open or is still loading. Wait a moment and try again, or choose Windows.","Gostando do EasyRGB? Uma estrela no GitHub ajuda outras pessoas a encontrar o projeto.":"Enjoying EasyRGB? A star on GitHub helps other people find the project.","Dar uma estrela":"Give a star","Agora não":"Not now","Dar uma estrela no GitHub":"Star on GitHub","Cores da imagem":"Image colors","Sólidas":"Solid","Naturais":"Natural","Cores vivas e cheias, as que mais aparecem nos LEDs":"Vivid, full colors, the ones that show best on LEDs","Mantém o tom real da imagem":"Keeps the real tone of the image","Reaplicar o visual em todos os aparelhos (use se alguma luz ficou diferente)":"Re-apply the look to all devices (use it if a light looks different)","Do wallpaper":"From wallpaper","Usar as cores do papel de parede que você usa agora (Wallpaper Engine ou Windows)":"Use the colors of the wallpaper you have now (Wallpaper Engine or Windows)","Cores do Wallpaper Engine na paleta. Clique em Aplicar para manter.":"Wallpaper Engine colors are in the palette. Click Apply to keep them.","Cores do papel de parede do Windows na paleta. Clique em Aplicar para manter.":"Windows wallpaper colors are in the palette. Click Apply to keep them.","Não achei o seu papel de parede. Use o botão Da imagem para escolher um arquivo.":"Couldn't find your wallpaper. Use the From image button to pick a file.","Estilo da música":"Music style","Fluxo":"Flow","Troca de cor":"Color change","Piscar":"Flash","Onda na batida":"Beat wave","Conecte o celular no mesmo Wi-Fi do PC.":"Connect the phone to the same Wi-Fi as the PC.","Aponte a câmera para o código.":"Point the camera at the code.","Adicione a página à tela inicial.":"Add the page to your home screen.","Copiar link":"Copy link","Link copiado":"Link copied",
   "Paleta vazia: escolha pelo menos uma cor.":"Empty palette: pick at least one color.",
   "Não consegui acessar a internet. Confira a conexão e tente de novo.":"Couldn't reach the internet. Check your connection and try again.",
   "Não consegui falar com o OpenRGB. Abra o menu ⋯, clique em Procurar dispositivos de novo e tente outra vez.":"Couldn't reach OpenRGB. Open the ⋯ menu, click Search for devices again, and try once more.",
@@ -1870,7 +1889,7 @@ $("#apply").onclick=e=>run(e.currentTarget,()=>commit(false));
 $("#reapply").onclick=e=>run(e.currentTarget,()=>commit(false));
 $("#applySave").onclick=e=>run(e.currentTarget,()=>commit(true));
 $("#burn").onclick=e=>run(e.currentTarget,()=>{ closeMenu(); return commit(true); });
-$("#discard").onclick=()=>{ if(!S.applied) return; closePicker(); restore(S.applied); S.preset=null; render(); preview(); toast("Alterações descartadas"); };
+$("#discard").onclick=()=>{ if(!S.applied) return; imgGen++; imgSrc=null; renderImgOpts(); closePicker(); restore(S.applied); S.preset=null; render(); preview(); toast("Alterações descartadas"); };
 $("#off").onclick=e=>run(e.currentTarget,async()=>{ closeMenu(); await api("/api/quick",{action:"toggle"}); await loadState(!S.applied||snap()===S.applied); toast(S.off?"Luzes apagadas":"Luzes acesas"); });
 function setOff(v){   // apagado: o menu oferece acender, e a barra não diz que as cores estão no PC
   S.off=!!v; $("#off").innerHTML=icon("power")+tr(S.off?"Acender as luzes":"Apagar as luzes");
@@ -2057,10 +2076,24 @@ async function importCode(){ const code=$("#importCode").value.trim(); if(!code)
   toast(tr("{x} importado. Clique em Aplicar para manter.",{x:look.name||tr("Visual")})); }
 $("#importGo").onclick=e=>run(e.currentTarget,importCode);
 
+/* ---- aviso para dar uma estrela: o PC decide quando (3 dias de uso, cores já aplicadas); qualquer resposta fecha para sempre ---- */
+let starShut=false;   // já respondido nesta janela: o próximo estado do PC não traz o aviso de volta antes de gravar
+function maybeStar(due){
+  const box=$("#starnote");
+  if(!due||starShut){ box.hidden=true; return; }
+  if(!$("#wiz").hidden) return;   // nunca por cima do assistente
+  box.hidden=false;
+}
+const starClose=action=>{ starShut=true; $("#starnote").hidden=true; api("/api/star",{action}).catch(()=>{}); };
+$("#starYes").onclick=()=>starClose("starred");   // o link abre o GitHub em outra aba
+$("#starLater").onclick=()=>starClose("later");
+$("#starMenu").onclick=()=>{ closeMenu(); starClose("starred"); };
+
 /* ---- paleta a partir de uma imagem ---- */
 const IMG_BAD="Não consegui ler essa imagem. Use PNG, JPG, WEBP, BMP ou GIF.";
 async function useImage(file){
   if(!file) return;
+  const gen=++imgGen;
   // confere os primeiros bytes do arquivo, não o nome nem o tipo que o sistema declara
   const h=new Uint8Array(await file.slice(0,12).arrayBuffer()), at=(t,o=0)=>[...t].every((c,i)=>h[o+i]===c.charCodeAt(0));
   if(!(at("\x89PNG")||at("\xFF\xD8\xFF")||at("GIF8")||at("BM")||(at("RIFF")&&at("WEBP",8)))) throw new Error(IMG_BAD);
@@ -2070,23 +2103,29 @@ async function useImage(file){
   const k=Math.min(1,256/Math.max(bmp.width,bmp.height)), c=document.createElement("canvas");
   c.width=Math.max(1,Math.round(bmp.width*k)); c.height=Math.max(1,Math.round(bmp.height*k));
   c.getContext("2d").drawImage(bmp,0,0,c.width,c.height); bmp.close();
+  if(gen!==imgGen) return;   // descartou enquanto a imagem era lida
   imgSrc={image:c.toDataURL("image/png").split(",")[1]};
   await fromSource("image");
 }
 // de onde vieram as cores (a miniatura ou o papel de parede), para refazer com outra quantidade ou estilo
-let imgSrc=null; const imgOpts={count:5,style:"solid"};
+let imgSrc=null; const imgOpts={count:5,style:"solid",source:"auto"};
+let imgGen=0;   // cada pedido novo (ou Descartar) invalida os que ainda estão a caminho
 async function fromSource(kind){
-  const j=await api(imgSrc.image?"/api/image":"/api/wallpaper",{...imgSrc,...imgOpts});
+  const gen=++imgGen, src=imgSrc;
+  let j; try{ j=await api(src.image?"/api/image":"/api/wallpaper",{...src,...imgOpts}); }catch(e){ if(gen===imgGen) throw e; return; }
+  if(gen!==imgGen) return;   // descartou (ou pediu outra coisa) enquanto esperava: a resposta velha não volta
   closePicker(); S.colors=j.colors; S.preset=null; changed(); renderPresets(); renderImgOpts();
   toast(kind==="wallpaper"?(j.source==="engine"?"Cores do Wallpaper Engine na paleta. Clique em Aplicar para manter.":"Cores do papel de parede do Windows na paleta. Clique em Aplicar para manter."):"Cores da imagem na paleta. Clique em Aplicar para manter.");
 }
 function renderImgOpts(){
-  $("#imgOpts").hidden=!imgSrc;
+  $("#imgOpts").hidden=!imgSrc; $("#wpSource").hidden=!imgSrc?.wp;
+  document.querySelectorAll("#wpSource button").forEach(b=>b.classList.toggle("sel",b.dataset.v===imgOpts.source));
   document.querySelectorAll("#imgCount button").forEach(b=>b.classList.toggle("sel",+b.dataset.v===imgOpts.count));
   document.querySelectorAll("#imgStyle button").forEach(b=>b.classList.toggle("sel",b.dataset.v===imgOpts.style));
 }
 const again=()=>run(null,()=>fromSource(imgSrc.image?"image":"wallpaper"));
 document.querySelectorAll("#imgCount button").forEach(b=>b.onclick=()=>{ imgOpts.count=+b.dataset.v; again(); });
+document.querySelectorAll("#wpSource button").forEach(b=>b.onclick=()=>{ imgOpts.source=b.dataset.v; again(); });
 document.querySelectorAll("#imgStyle button").forEach(b=>b.onclick=()=>{ imgOpts.style=b.dataset.v; again(); });
 $("#wpBtn").onclick=e=>run(e.currentTarget,()=>{ imgSrc={wp:true}; return fromSource("wallpaper"); });
 // Ctrl+V com uma imagem copiada; colar texto nos campos continua normal
@@ -2173,6 +2212,7 @@ async function loadState(useLast){
   $("#status").title=s.connected?tr("Conectado ao OpenRGB"):tr("Desconectado");
   if(s.error) toast(s.error,"err",5000);
   setOff(s.off);
+  maybeStar(s.star);
   if(s.claude){ S.claude=s.claude; if(S.claudeSeen===null) S.claudeSeen=s.claude.active?.created||""; }
   S.pc=s.pc||null; if(S.pcSeen===null) S.pcSeen=S.pc?.configured||""; S.folder=s.folder||"";
   const liveFx = s.effect ? (s.effect_kind||"fluir") : s.off ? (s.last?.ui?.effect||"static") : "static";   // apagado: guarda o efeito salvo
