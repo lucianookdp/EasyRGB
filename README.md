@@ -140,7 +140,7 @@ If you own any of these, a 2-minute test helps everyone:
 1. Install EasyRGB and pick a color and an effect for each device.
 2. Open a [hardware test report](../../issues/new?template=hardware-test.yml) and tell us what worked.
 
-Something broke? In EasyRGB, open the **⋯** menu and click **Report a problem or test hardware**. It copies a summary of your PC and devices (no username, no folders) and opens the form above. Paste it there. EasyRGB sends nothing by itself.
+Something broke? In EasyRGB, open the **⋯** menu and click **Report a problem**. It copies a summary of your PC and devices (no username, no folders) and opens the form above. Paste it there. EasyRGB sends nothing by itself.
 
 Want to help in other ways? See [CONTRIBUTING.md](CONTRIBUTING.md).
 
