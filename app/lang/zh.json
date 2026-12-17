@@ -78,6 +78,8 @@
   "Não guarda a cor: volta ao padrão ao religar o PC": "会丢失颜色：电脑重启后重置",
   "Ative \"Restaurar ao ligar o PC\" na Automação": "请在“自动化”中开启“开机时恢复”",
   "O OpenRGB não está conectado.": "OpenRGB 未连接。",
+  "Conecte ao OpenRGB para começar": "连接 OpenRGB 即可开始",
+  "O EasyRGB fala com as suas luzes por meio do OpenRGB, que já vem no instalador. Sem essa conexão, nenhum aparelho aparece.": "EasyRGB 通过安装程序自带的 OpenRGB 控制你的灯光。没有这个连接，就不会显示任何设备。",
   "Conectar": "连接",
   "Conectado, mas nenhum dispositivo RGB foi encontrado. Peça para o seu agente de IA rodar o diagnóstico.": "已连接，但未找到 RGB 设备。请让你的 AI 智能体运行诊断。",
   "Respirar ": "呼吸 ",

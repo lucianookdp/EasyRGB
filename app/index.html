@@ -207,6 +207,14 @@
   .unit .body{flex:1}
   .unit.off .body{opacity:.4}
   .empty.unit{grid-column:1/-1}
+  .connectbar{display:flex;align-items:center;gap:16px;margin:0 0 18px;padding:18px 20px;border:1px solid #7c5cff;border-radius:14px;background:linear-gradient(135deg,rgba(124,92,255,.18),rgba(124,92,255,.06))}
+  .connectbar[hidden]{display:none}
+  .connectbar [data-i] svg{width:30px;height:30px;stroke-width:1.8;color:#a78bfa}
+  .connectbar h2{margin:0 0 4px;font-size:17px}
+  .connectbar p{margin:0;color:var(--muted);line-height:1.45;max-width:560px}
+  .connectbar .btn{margin-left:auto;flex:none}
+  @media(max-width:640px){.connectbar{flex-wrap:wrap}.connectbar .btn{margin-left:0;width:100%}}
+  .btn.lg{height:44px;padding:0 28px;font-size:15px}
   .hwrow{display:flex;align-items:center;gap:8px;padding:10px 12px 0;color:var(--dim)}
   .hwrow .i{width:15px;height:15px;flex:none}
   .fxsel{flex:1;min-width:0;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 8px center/14px;
@@ -693,6 +701,7 @@
   <div class="glow" aria-hidden="true"></div>
 <main>
   <div class="conflict" id="conflicts" hidden></div>
+  <section class="connectbar" id="connectBar" hidden role="alert"><span data-i="plug"></span><div><h2>Conecte ao OpenRGB para começar</h2><p>O EasyRGB fala com as suas luzes por meio do OpenRGB, que já vem no instalador. Sem essa conexão, nenhum aparelho aparece.</p></div><button class="btn primary lg" id="cbar">Conectar</button></section>
   <div class="page" data-page="light">
       <div class="sect" id="sec-cores"><span>Cores</span></div>
     <div class="lgrid">
@@ -1139,7 +1148,7 @@ const EN={
   "Guarda a cor sozinho ao desligar o PC":"Keeps its color when the PC is off","Guarda só uma cor fixa (botão Gravar na placa)":"Keeps one fixed color only (Save to board)",
   "Não guarda a cor: volta ao padrão ao religar o PC":"Loses its color: resets when the PC restarts",
   "Ative \"Restaurar ao ligar o PC\" na Automação":"Turn on \"Restore on PC start\" in Automation",
-  "O OpenRGB não está conectado.":"OpenRGB is not connected.","Conectar":"Connect",
+  "O OpenRGB não está conectado.":"OpenRGB is not connected.","Conecte ao OpenRGB para começar":"Connect to OpenRGB to get started","O EasyRGB fala com as suas luzes por meio do OpenRGB, que já vem no instalador. Sem essa conexão, nenhum aparelho aparece.":"EasyRGB talks to your lights through OpenRGB, which comes inside the installer. Without this connection, no device shows up.","Conectar":"Connect",
   "Conectado, mas nenhum dispositivo RGB foi encontrado. Peça para o seu agente de IA rodar o diagnóstico.":"Connected, but no RGB device was found. Ask your AI agent to run the diagnostics.",
   "Respirar ":"Breathe ",
   // IA
@@ -2010,6 +2019,7 @@ function setOff(v){   // apagado: o menu oferece acender, e a barra não diz que
 }
 $("#fxpill").onclick=e=>run(e.currentTarget,async()=>{ S.fx="static"; S.pfx={}; await api("/api/effect",{on:false}); await commit(false); render();
   toast("Efeito parado. As cores ficaram fixas e salvas assim."); });
+$("#cbar").onclick=e=>connect(e.currentTarget);
 $("#reconnect").onclick=e=>{ closeMenu(); connect(e.currentTarget); };
 async function savePreset(){ const n=$("#pname").value.trim(); if(!n){ $("#pname").focus(); return; }
   const j=await api("/api/preset",{name:n,colors:S.colors}); S.palettes=j.palettes; S.userPresets=j.user; S.preset=n; $("#pname").value=""; renderPresets(); toast(tr("Preset \"{x}\" salvo",{x:n})); }
@@ -2393,6 +2403,7 @@ async function loadState(useLast){
     $("#langSel").innerHTML=[["",tr("Automático")],...Object.entries(s.langs)].map(([c,n])=>`<option value="${esc(c)}">${esc(n)}</option>`).join("");
     $("#langSel").value=$("#langSel").dataset.cur=s.lang||"";
   }
+  $("#connectBar").hidden=!!s.connected;
   S.connected=s.connected; S.devices=s.devices||[]; S.palettes=s.palettes||{}; S.userPresets=s.user_presets||[]; S.conflicts=s.conflicts||[];
   $("#status").classList.toggle("on",s.connected);
   $("#stxt").textContent=s.connected?plural(S.devices.length,"dispositivo","dispositivos"):tr("Desconectado");

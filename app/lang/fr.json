@@ -78,6 +78,8 @@
   "Não guarda a cor: volta ao padrão ao religar o PC": "Perd sa couleur : réinitialisé au redémarrage du PC",
   "Ative \"Restaurar ao ligar o PC\" na Automação": "Activez « Restaurer au démarrage du PC » dans Automatisation",
   "O OpenRGB não está conectado.": "OpenRGB n'est pas connecté.",
+  "Conecte ao OpenRGB para começar": "Connectez-vous à OpenRGB pour commencer",
+  "O EasyRGB fala com as suas luzes por meio do OpenRGB, que já vem no instalador. Sem essa conexão, nenhum aparelho aparece.": "EasyRGB parle à vos lumières via OpenRGB, fourni avec l'installateur. Sans cette connexion, aucun appareil n'apparaît.",
   "Conectar": "Connecter",
   "Conectado, mas nenhum dispositivo RGB foi encontrado. Peça para o seu agente de IA rodar o diagnóstico.": "Connecté, mais aucun appareil RGB trouvé. Demandez à votre agent IA de lancer le diagnostic.",
   "Respirar ": "Respiration ",
