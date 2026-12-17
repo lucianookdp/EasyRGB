@@ -64,7 +64,7 @@ Prefer no installer? Download **EasyRGB-windows.zip** from [Releases](../../rele
 | **Palette & keyboard map** | Color combinations, shuffle, eyedropper and drag to reorder. The keyboard card draws each key in its color. |
 | **Recent looks** | Go back to any of your last looks from the **⋯** menu or the tray icon. |
 | **Backup & undo** | Export your settings to a file and import them on another PC. **Undo everything** (with two confirmations) puts the PC back the way it was. |
-| **Light** | About 50 MB in the background, near 0% CPU with static colors, tray icon next to the clock. |
+| **Light, leave it running** | About 50 MB in the background and near 0% CPU with static colors. It sits in the tray next to the clock, so you don't need to quit it: closing the window keeps it running, and choose Quit EasyRGB in the tray menu only if you want to stop it. Animated effects, game mode and schedules work only while it runs. Heavy parts (music, image colors) run only while you use them. |
 | **Your language** | English, Portuguese, Spanish, French and Simplified Chinese built in: the app follows Windows, or pick one in the **⋯** menu. Any other language can be translated for you by an AI (*How to use → Translate with AI*). Installer in 30 languages. |
 
 ### Control from your phone
