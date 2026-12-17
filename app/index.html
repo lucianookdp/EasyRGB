@@ -156,6 +156,8 @@
   .speedrow.hide{display:none}
   .wdir{display:inline-flex;align-items:center;gap:6px;color:var(--dim)}
   .wdir select{height:28px;border-radius:7px;border:1px solid var(--border2);background:var(--bg);color:var(--text);font:inherit;padding:0 6px}
+  .mstyle{margin:14px 0 4px}
+  .mstyle .lb2{display:block;margin-bottom:6px}
   .fxnote{margin:8px 0 0;font-size:11.5px;color:var(--dim)}
 
   /* ---------- dispositivos ---------- */
@@ -675,7 +677,6 @@
             <input type="range" id="bri" min="5" max="100" value="100" style="margin:12px 0 0">
           </div>
           <div class="ctl full"><div class="speedrow" id="speedrow"><span class="dim">Velocidade</span><input type="range" id="spd" min="1" max="10" value="3"><span id="spdv" class="dim">3</span>
-              <label class="wdir" id="mstyleRow">Estilo <select id="mstyle"><option value="fluxo">Fluxo</option><option value="troca">Troca de cor</option><option value="piscar">Piscar</option><option value="onda">Onda na batida</option></select></label>
               <label class="wdir" id="wdirRow">Direção <select id="wdir"><option value="direita">Para a direita</option><option value="esquerda">Para a esquerda</option><option value="baixo">Para baixo</option><option value="cima">Para cima</option><option value="centro">Do centro para fora</option><option value="dentro">De fora para o centro</option></select></label></div></div>
         </div>
       </div>
@@ -714,6 +715,11 @@
               <button data-v="musica"><span class="pv pv-musica"><i></i></span><span class="fxn"><span data-i="music"></span>Música</span></button>
           </div>
         </div>
+        <div class="mstyle" hidden><span class="lb2">Estilo da música</span><div class="seg mseg">
+          <button data-v="fluxo"><span data-i="waves"></span>Fluxo</button>
+          <button data-v="troca"><span data-i="repeat"></span>Troca de cor</button>
+          <button data-v="piscar"><span data-i="zap"></span>Piscar</button>
+          <button data-v="onda"><span data-i="wave"></span>Onda na batida</button></div></div>
         <details class="fine" data-fine="pc">
           <summary><span data-i="chevron"></span><b>Ajuste fino</b><small>cor de cada zona da placa e das memórias, e efeitos do próprio chip</small></summary>
           <div class="devs" id="devsPc"></div>
@@ -723,7 +729,11 @@
 
     <div class="sect"><span>Periféricos</span></div>
     <section class="card zone-card" id="perCard">
-      <div class="cb"><div class="perlist" id="periph"></div><p class="fxnote" id="fxnote" hidden></p></div>
+      <div class="cb"><div class="mstyle" hidden><span class="lb2">Estilo da música</span><div class="seg mseg">
+          <button data-v="fluxo"><span data-i="waves"></span>Fluxo</button>
+          <button data-v="troca"><span data-i="repeat"></span>Troca de cor</button>
+          <button data-v="piscar"><span data-i="zap"></span>Piscar</button>
+          <button data-v="onda"><span data-i="wave"></span>Onda na batida</button></div></div><div class="perlist" id="periph"></div><p class="fxnote" id="fxnote" hidden></p></div>
     </section>
 
   </div>
@@ -999,7 +1009,7 @@ if(!["pt","en"].includes(LANG_CODE)){
 }
 document.documentElement.lang=LANG==="pt"?"pt-BR":(Object.keys(XT).length?LANG_CODE:"en");
 const EN={
-  "Estilo":"Style","Fluxo":"Flow","Troca de cor":"Color change","Piscar":"Flash","Onda na batida":"Beat wave","Conecte o celular no mesmo Wi-Fi do PC.":"Connect the phone to the same Wi-Fi as the PC.","Aponte a câmera para o código.":"Point the camera at the code.","Adicione a página à tela inicial.":"Add the page to your home screen.","Copiar link":"Copy link","Link copiado":"Link copied",
+  "Estilo":"Style","Estilo da música":"Music style","Fluxo":"Flow","Troca de cor":"Color change","Piscar":"Flash","Onda na batida":"Beat wave","Conecte o celular no mesmo Wi-Fi do PC.":"Connect the phone to the same Wi-Fi as the PC.","Aponte a câmera para o código.":"Point the camera at the code.","Adicione a página à tela inicial.":"Add the page to your home screen.","Copiar link":"Copy link","Link copiado":"Link copied",
   "Paleta vazia: escolha pelo menos uma cor.":"Empty palette: pick at least one color.",
   "Não consegui acessar a internet. Confira a conexão e tente de novo.":"Couldn't reach the internet. Check your connection and try again.",
   "Não consegui falar com o OpenRGB. Abra o menu ⋯, clique em Procurar dispositivos de novo e tente outra vez.":"Couldn't reach OpenRGB. Open the ⋯ menu, click Search for devices again, and try once more.",
@@ -1515,7 +1525,7 @@ function renderPalette(fromText){
   $("#fxpill").hidden=!!S.off||!anim();
   $("#bri").value=S.bri; $("#briv").textContent=S.bri+"%"; $("#spd").value=S.speed;
   $("#wdirRow").hidden=!live.includes("onda"); $("#wdir").value=S.dir;
-  $("#mstyleRow").hidden=!live.includes("musica"); $("#mstyle").value=S.music||"fluxo";
+  document.querySelectorAll(".mstyle").forEach(r=>{ r.hidden=!live.includes("musica"); r.querySelectorAll("button").forEach(b=>b.classList.toggle("sel",b.dataset.v===(S.music||"fluxo"))); });
   const FXNOTE={tela:"As luzes copiam as cores da sua tela (no teclado, cada tecla pega a parte da tela em cima dela).",
     teclas:"Cada tecla apertada solta um anel de cor. Nada do que você digita é guardado.",
     estrelas:"Teclas e LEDs piscam como estrelas, com as cores da paleta."};
@@ -1843,7 +1853,7 @@ document.querySelectorAll("#mode button").forEach(b=>b.onclick=()=>{ S.mode=b.da
 $("#bri").oninput=e=>{ S.bri=+e.target.value; changed(); };
 $("#spd").oninput=e=>{ S.speed=+e.target.value; changed(); };
 $("#wdir").onchange=e=>{ S.dir=e.target.value; changed(); };
-$("#mstyle").onchange=e=>{ S.music=e.target.value; changed(); };
+document.querySelectorAll(".mstyle button").forEach(b=>b.onclick=()=>{ S.music=b.dataset.v; changed(); });
 document.querySelectorAll("#fxseg button").forEach(b=>b.onclick=()=>{
   const v=b.dataset.v; if(v===S.fx) return; S.fx=v; changed();
   if(v!=="static") toast(tr("{x}: deixe o EasyRGB aberto para o efeito continuar.",{x:tr(FXNAME[v])}));
