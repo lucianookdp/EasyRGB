@@ -636,18 +636,9 @@
   #toast.ok .i{color:var(--ok)} #toast.err .i{color:var(--err)} #toast.ai .i{color:var(--ai)}
   .spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
   /* ---------- telas pequenas (celular / janela estreita) ---------- */
-  /* navegação entre seções: fica colada no topo, marca onde você está */
-  .jump{position:sticky;top:58px;z-index:15;display:flex;gap:6px;padding:8px 0;margin:-8px 0 -4px;overflow-x:auto;scrollbar-width:none;background:linear-gradient(var(--bg) 70%,transparent)}
-  .jump::-webkit-scrollbar{display:none}
-  .jump a{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:13px;font-weight:500;text-decoration:none;white-space:nowrap;flex:none}
-  .jump a:hover{color:var(--text);border-color:var(--border2)}
-  .jump a.on{color:var(--on-text);background:var(--text);border-color:var(--text)}
-  .jump a .i{width:15px;height:15px}
-  .sect{scroll-margin-top:110px}
   .card{box-shadow:0 1px 0 var(--line-soft) inset,0 10px 30px -22px var(--shadow)}
   .ch{padding:16px 18px} .cb{padding:18px}
   @media(min-width:760px) and (max-width:1100px){ main{padding:18px 22px 120px} .presets{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))} .perlist{display:grid;grid-template-columns:1fr 1fr;gap:12px} }
-  @media(max-width:700px){ .jump{top:58px;margin-left:-12px;margin-right:-12px;padding-left:12px;padding-right:12px} .ch{padding:14px} .cb{padding:14px} .ch{flex-wrap:wrap} }
   @supports(padding:max(0px)){ main{padding-left:max(var(--pl,28px),env(safe-area-inset-left));padding-right:max(var(--pl,28px),env(safe-area-inset-right))} }
   main{overflow-x:clip}
   .lgrid>*,.col,.ctl,.per,.unit{min-width:0}
@@ -709,12 +700,7 @@
 <main>
   <div class="conflict" id="conflicts" hidden></div>
   <div class="page" data-page="light">
-    <nav class="jump" id="jump" aria-label="Seções">
-    <a href="#sec-cores" data-s="sec-cores"><span data-i="gradient"></span>Cores</a>
-    <a href="#sec-pc" data-s="sec-pc"><span data-i="cpuchip"></span>Computador</a>
-    <a href="#sec-per" data-s="sec-per"><span data-i="keyboard"></span>Periféricos</a>
-  </nav>
-    <div class="sect" id="sec-cores"><span>Cores</span></div>
+      <div class="sect" id="sec-cores"><span>Cores</span></div>
     <div class="lgrid">
     <section class="card" id="palCard">
       <div class="ch">
@@ -1112,7 +1098,7 @@ if(!["pt","en"].includes(LANG_CODE)){
 }
 document.documentElement.lang=LANG==="pt"?"pt-BR":(Object.keys(XT).length?LANG_CODE:"en");
 const EN={
-  "Estilo":"Style","Seções":"Sections","Periféricos":"Peripherals","Copiar relatório para suporte":"Copy support report","Copia um resumo do seu PC e dos aparelhos para colar num pedido de ajuda. Sem seu nome de usuário e sem pastas. Nada é enviado.":"Copies a summary of your PC and devices to paste into a help request. No username, no folders. Nothing is sent.","Relatório copiado. Cole onde estiver pedindo ajuda. Nada foi enviado.":"Report copied. Paste it wherever you're asking for help. Nothing was sent.","Tema claro":"Light theme","Combinações":"Combinations","Combinações de cores a partir da primeira cor da paleta":"Color combinations based on the first color of the palette","Sortear":"Shuffle","Uma paleta nova ao acaso":"A new random palette","Conta-gotas":"Eyedropper","Pegar uma cor de qualquer lugar da tela":"Pick a color from anywhere on the screen","Análogas":"Analogous","Complementar":"Complementary","Tríade":"Triadic","Tétrade":"Tetradic","Dividida":"Split","Tons da mesma cor":"Shades of one color","Mapa de cores do teclado":"Keyboard color map","Capa do jogo":"Game cover","As cores vêm da capa que a Steam guarda no seu PC":"The colors come from the cover Steam keeps on your PC","Recentes":"Recent","Os últimos visuais que você aplicou. Clique em um para ver no PC; depois é só Aplicar ou Descartar.":"The last looks you applied. Click one to see it on your PC, then Apply or Discard.","Ainda não há visuais aplicados. Quando você usar Aplicar, eles aparecem aqui.":"No applied looks yet. When you use Apply, they show up here.","Atual":"Current","Visual carregado. Clique em Aplicar para manter ou em Descartar para voltar.":"Look loaded. Click Apply to keep it or Discard to go back.","Usa o Wallpaper Engine se ele estiver aberto, senão o do Windows":"Uses Wallpaper Engine if it is open, otherwise the Windows one","Wallpaper Engine":"Wallpaper Engine","Windows":"Windows","O Wallpaper Engine não está aberto ou ainda está carregando. Espere um pouco e tente de novo, ou escolha Windows.":"Wallpaper Engine isn't open or is still loading. Wait a moment and try again, or choose Windows.","Gostando do EasyRGB? Uma estrela no GitHub ajuda outras pessoas a encontrar o projeto.":"Enjoying EasyRGB? A star on GitHub helps other people find the project.","Dar uma estrela":"Give a star","Agora não":"Not now","Dar uma estrela no GitHub":"Star on GitHub","Cores da imagem":"Image colors","Sólidas":"Solid","Naturais":"Natural","Cores vivas e cheias, as que mais aparecem nos LEDs":"Vivid, full colors, the ones that show best on LEDs","Mantém o tom real da imagem":"Keeps the real tone of the image","Reaplicar o visual em todos os aparelhos (use se alguma luz ficou diferente)":"Re-apply the look to all devices (use it if a light looks different)","Do wallpaper":"From wallpaper","Usar as cores do papel de parede que você usa agora (Wallpaper Engine ou Windows)":"Use the colors of the wallpaper you have now (Wallpaper Engine or Windows)","Cores do Wallpaper Engine na paleta. Clique em Aplicar para manter.":"Wallpaper Engine colors are in the palette. Click Apply to keep them.","Cores do papel de parede do Windows na paleta. Clique em Aplicar para manter.":"Windows wallpaper colors are in the palette. Click Apply to keep them.","Não achei o seu papel de parede. Use o botão Da imagem para escolher um arquivo.":"Couldn't find your wallpaper. Use the From image button to pick a file.","Estilo da música":"Music style","Fluxo":"Flow","Troca de cor":"Color change","Piscar":"Flash","Onda na batida":"Beat wave","Conecte o celular no mesmo Wi-Fi do PC.":"Connect the phone to the same Wi-Fi as the PC.","Aponte a câmera para o código.":"Point the camera at the code.","Adicione a página à tela inicial.":"Add the page to your home screen.","Copiar link":"Copy link","Link copiado":"Link copied",
+  "Estilo":"Style","Periféricos":"Peripherals","Copiar relatório para suporte":"Copy support report","Copia um resumo do seu PC e dos aparelhos para colar num pedido de ajuda. Sem seu nome de usuário e sem pastas. Nada é enviado.":"Copies a summary of your PC and devices to paste into a help request. No username, no folders. Nothing is sent.","Relatório copiado. Cole onde estiver pedindo ajuda. Nada foi enviado.":"Report copied. Paste it wherever you're asking for help. Nothing was sent.","Tema claro":"Light theme","Combinações":"Combinations","Combinações de cores a partir da primeira cor da paleta":"Color combinations based on the first color of the palette","Sortear":"Shuffle","Uma paleta nova ao acaso":"A new random palette","Conta-gotas":"Eyedropper","Pegar uma cor de qualquer lugar da tela":"Pick a color from anywhere on the screen","Análogas":"Analogous","Complementar":"Complementary","Tríade":"Triadic","Tétrade":"Tetradic","Dividida":"Split","Tons da mesma cor":"Shades of one color","Mapa de cores do teclado":"Keyboard color map","Capa do jogo":"Game cover","As cores vêm da capa que a Steam guarda no seu PC":"The colors come from the cover Steam keeps on your PC","Recentes":"Recent","Os últimos visuais que você aplicou. Clique em um para ver no PC; depois é só Aplicar ou Descartar.":"The last looks you applied. Click one to see it on your PC, then Apply or Discard.","Ainda não há visuais aplicados. Quando você usar Aplicar, eles aparecem aqui.":"No applied looks yet. When you use Apply, they show up here.","Atual":"Current","Visual carregado. Clique em Aplicar para manter ou em Descartar para voltar.":"Look loaded. Click Apply to keep it or Discard to go back.","Usa o Wallpaper Engine se ele estiver aberto, senão o do Windows":"Uses Wallpaper Engine if it is open, otherwise the Windows one","Wallpaper Engine":"Wallpaper Engine","Windows":"Windows","O Wallpaper Engine não está aberto ou ainda está carregando. Espere um pouco e tente de novo, ou escolha Windows.":"Wallpaper Engine isn't open or is still loading. Wait a moment and try again, or choose Windows.","Gostando do EasyRGB? Uma estrela no GitHub ajuda outras pessoas a encontrar o projeto.":"Enjoying EasyRGB? A star on GitHub helps other people find the project.","Dar uma estrela":"Give a star","Agora não":"Not now","Dar uma estrela no GitHub":"Star on GitHub","Cores da imagem":"Image colors","Sólidas":"Solid","Naturais":"Natural","Cores vivas e cheias, as que mais aparecem nos LEDs":"Vivid, full colors, the ones that show best on LEDs","Mantém o tom real da imagem":"Keeps the real tone of the image","Reaplicar o visual em todos os aparelhos (use se alguma luz ficou diferente)":"Re-apply the look to all devices (use it if a light looks different)","Do wallpaper":"From wallpaper","Usar as cores do papel de parede que você usa agora (Wallpaper Engine ou Windows)":"Use the colors of the wallpaper you have now (Wallpaper Engine or Windows)","Cores do Wallpaper Engine na paleta. Clique em Aplicar para manter.":"Wallpaper Engine colors are in the palette. Click Apply to keep them.","Cores do papel de parede do Windows na paleta. Clique em Aplicar para manter.":"Windows wallpaper colors are in the palette. Click Apply to keep them.","Não achei o seu papel de parede. Use o botão Da imagem para escolher um arquivo.":"Couldn't find your wallpaper. Use the From image button to pick a file.","Estilo da música":"Music style","Fluxo":"Flow","Troca de cor":"Color change","Piscar":"Flash","Onda na batida":"Beat wave","Conecte o celular no mesmo Wi-Fi do PC.":"Connect the phone to the same Wi-Fi as the PC.","Aponte a câmera para o código.":"Point the camera at the code.","Adicione a página à tela inicial.":"Add the page to your home screen.","Copiar link":"Copy link","Link copiado":"Link copied",
   "Paleta vazia: escolha pelo menos uma cor.":"Empty palette: pick at least one color.",
   "Não consegui acessar a internet. Confira a conexão e tente de novo.":"Couldn't reach the internet. Check your connection and try again.",
   "Não consegui falar com o OpenRGB. Abra o menu ⋯, clique em Procurar dispositivos de novo e tente outra vez.":"Couldn't reach OpenRGB. Open the ⋯ menu, click Search for devices again, and try once more.",
@@ -1600,7 +1586,6 @@ const FXICON={static:"square",onda:"wave",respirar:"wind",ciclo:"repeat",arcoiri
 function renderPeriph(){
   const box=$("#periph"), ps=S.devices.filter(isPeriph);
   $("#perCard").previousElementSibling.hidden=$("#perCard").hidden=!ps.length;
-  document.querySelector('#jump [data-s="sec-per"]').hidden=!ps.length;
   const colorsOf=plan();
   box.innerHTML=ps.map(d=>{
     const on=!S.disabled.has(d.id), cur=S.pfx[d.id]||"", kb=d.type==="KEYBOARD"&&d.led_names?.length?kbMapSvg(d.led_names,colorsOf[d.id]||[]):null;
@@ -2284,16 +2269,6 @@ $("#reportBtn").onclick=e=>run(e.currentTarget,async()=>{
   try{ await navigator.clipboard.writeText(txt); }
   catch{ const ta=document.createElement("textarea"); ta.value=txt; ta.style.cssText="position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); }
   toast(tr("Relatório copiado. Cole onde estiver pedindo ajuda. Nada foi enviado."),"ok",5000); });
-/* destaca na barra a seção que está na tela (um observador só, sem trabalho enquanto você não rola) */
-{ const links=[...document.querySelectorAll("#jump a")];
-  const mark=id=>links.forEach(a=>a.classList.toggle("on",a.dataset.s===id));
-  const vis=new Map();
-  if("IntersectionObserver" in window){
-    const io=new IntersectionObserver(es=>{ es.forEach(e=>vis.set(e.target.id,e.isIntersecting?e.boundingClientRect.top:null));
-      const first=[...vis].filter(([,t])=>t!==null).sort((a,b)=>a[1]-b[1])[0]; if(first) mark(first[0]); },{rootMargin:"-110px 0px -60% 0px"});
-    links.forEach(a=>{ const t=document.getElementById(a.dataset.s); if(t) io.observe(t); }); }
-  links.forEach(a=>a.onclick=e=>{ e.preventDefault(); document.getElementById(a.dataset.s).scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"}); mark(a.dataset.s); });
-  mark("sec-cores"); }
 /* ---- paleta a partir de uma imagem ---- */
 const IMG_BAD="Não consegui ler essa imagem. Use PNG, JPG, WEBP, BMP ou GIF.";
 async function useImage(file){
