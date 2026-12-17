@@ -2397,24 +2397,46 @@ def quit_app_now(code=0):
 _exit_attempts = []
 
 
-def quit_for_installer(stop_openrgb=False):
+def quit_for_installer():
     """O instalador não consegue fechar (taskkill) um EasyRGB que roda como administrador; este pedido, que vem de
-    dentro, consegue. O OpenRGB só é fechado na desinstalação."""
+    dentro, consegue."""
     time.sleep(0.3)   # deixa a resposta chegar
     try:
         stop_effect()
     except Exception:
         pass
-    if stop_openrgb:
-        subprocess.run(["taskkill", "/im", "OpenRGB.exe", "/f"], capture_output=True,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     quit_app_now(0)
 
 
-def ask_running_app_to_quit(stop_openrgb=False):
+def openrgb_running():
+    r = subprocess.run(["tasklist", "/fi", "imagename eq OpenRGB.exe", "/nh"], capture_output=True, text=True,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    return "OpenRGB.exe" in (r.stdout or "")
+
+
+def stop_openrgb():
+    """Fecha o OpenRGB que o EasyRGB abriu. Ele roda como administrador, então um taskkill comum é negado: aí pede
+    permissão uma vez (o Windows mostra o aviso). Sem isso o instalador não consegue trocar os arquivos dele."""
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    subprocess.run(["taskkill", "/im", "OpenRGB.exe", "/f"], capture_output=True, creationflags=flags)
+    if not openrgb_running():
+        return True
+    script = _temp_script("easyrgb_openrgb_", "Get-Process OpenRGB -ErrorAction SilentlyContinue | Stop-Process -Force\n")
+    subprocess.run(["powershell", "-NoProfile", "-Command",
+                    f"Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden "
+                    f"-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"{_ps(script)}\"'"],
+                   check=False, creationflags=flags)
+    try:
+        script.unlink()
+    except OSError:
+        pass
+    return not openrgb_running()
+
+
+def ask_running_app_to_quit():
     """CLI 'sair': pede ao EasyRGB que está rodando para fechar e espera ele sair. Sem app rodando, não faz nada."""
     import urllib.request
-    req = urllib.request.Request(f"http://127.0.0.1:{UI_PORT}/api/quit", data=json.dumps({"openrgb": stop_openrgb}).encode(),
+    req = urllib.request.Request(f"http://127.0.0.1:{UI_PORT}/api/quit", data=b"{}",
                                  headers={"Content-Type": "application/json"}, method="POST")
     try:
         urllib.request.urlopen(req, timeout=3).read()
@@ -3492,7 +3514,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/autostart":
                 return self._send(200, {"ok": True, "autostart": set_autostart(bool(body.get("on")))})
             if self.path == "/api/quit":   # usado pelo instalador/desinstalador: fecha o app mesmo se ele rodar como administrador
-                threading.Thread(target=quit_for_installer, args=(bool(body.get("openrgb")),), daemon=True).start()
+                threading.Thread(target=quit_for_installer, daemon=True).start()
                 return self._send(200, {"ok": True})
             if self.path == "/api/open-url":   # abre no navegador padrão (só links do projeto)
                 open_external(body.get("url"))
@@ -3744,7 +3766,9 @@ def cli(argv):
         print("OK:", restore_backup(json.loads(Path(argv[1]).read_text(encoding="utf-8")), apply_now=False))
         return
     if cmd == "sair":   # usado pelo instalador e pelo desinstalador
-        ask_running_app_to_quit("--openrgb" in argv[1:])
+        ask_running_app_to_quit()
+        if "--openrgb" in argv[1:] and openrgb_running():
+            stop_openrgb()
         return
     if cmd == "celular" and argv[1:] == ["remover"]:   # usado pelo desinstalador: tira a regra do firewall
         phone.remove(sys.modules[__name__])

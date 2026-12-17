@@ -75,6 +75,20 @@ class QuitForInstaller(Isolated):
         with mock.patch.object(rc, "UI_PORT", 1):   # porta fechada
             self.assertFalse(rc.ask_running_app_to_quit())
 
+    def test_stop_openrgb_asks_for_permission_only_when_plain_kill_is_denied(self):
+        calls = []
+        running = iter([True, False])   # depois do taskkill ainda roda; depois do pedido de administrador, não
+        with mock.patch.object(rc, "openrgb_running", lambda: next(running)), \
+                mock.patch.object(rc.subprocess, "run", lambda cmd, **kw: calls.append(cmd)):
+            self.assertTrue(rc.stop_openrgb())
+        self.assertEqual(calls[0][0], "taskkill")
+        self.assertIn("RunAs", calls[1][-1])
+        calls.clear()
+        with mock.patch.object(rc, "openrgb_running", lambda: False), \
+                mock.patch.object(rc.subprocess, "run", lambda cmd, **kw: calls.append(cmd)):
+            self.assertTrue(rc.stop_openrgb())
+        self.assertEqual(len(calls), 1)   # o taskkill bastou: nenhum aviso de administrador
+
 
 if __name__ == "__main__":
     unittest.main()
