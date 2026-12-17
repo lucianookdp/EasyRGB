@@ -2557,8 +2557,11 @@ setInterval(async()=>{
       toast("A IA configurou o EasyRGB para o seu PC","ai",4500);
     }
     if(!S.connected) await loadState(!S.applied);
+    // logo que o app abre, o OpenRGB ainda está achando os aparelhos (o teclado chega por último): atualiza a lista por 2 minutos
+    else if(Date.now()-BOOT_AT<120000 && ++bootTick%2===0) await loadState(!S.applied||snap()===S.applied);
   }catch{}
 },3000);
+const BOOT_AT=Date.now(); let bootTick=0;
 
 render();
 loadState(true).then(loadAuto).catch(e=>toast(e.message,"err",6000));
