@@ -1,24 +1,27 @@
-EasyRGB 1.3.0 has a cleaner screen, three more languages and a new license.
+EasyRGB 1.4.0 adds control from your phone, music that follows the bass, colors from your wallpaper and a keyboard color map.
 
 ## What's new
 
-- **Languages:** Spanish, French and Simplified Chinese, next to English and Portuguese. Pick one in the **⋯** menu. If a translation sounds off, please open an issue or a pull request.
-- **New screen:** redesigned header, menu, help and keyboard card. The keyboard's effects, brightness, speed, key colors and chip effect now sit in one aligned list. The bottom bar is smaller and can be minimized.
-- **Lights off and on:** the same button in the **⋯** menu turns the lights back on, with the effects you had.
-- **Ask AI for colors:** the copied request now tells your AI how to connect to EasyRGB and asks it to confirm that the look was applied.
+- **Control from your phone:** scan a QR code and use your Android phone or iPhone as a remote for the lights. You can change the palette, presets, effects, brightness and speed, or take colors from a photo. It is off by default and works only on your home network. The connection inside your network isn't encrypted.
+- **Music follows the bass:** the Music effect now listens to what the PC plays and reacts to the kick and bass. It doesn't use the microphone and records nothing. Pick a style: Flow, Color swap, Blink or Wave.
+- **Colors from an image:** choose 3 to 6 colors, solid or natural. Black and white pictures work too. You can paste an image with Ctrl+V, and **Discard** cancels a pending result.
+- **Colors from your wallpaper:** one click takes the colors of the wallpaper you use now, from Wallpaper Engine or Windows.
+- **Game cover in game mode:** a Steam game can light the PC with the colors of its cover. EasyRGB reads the cover Steam already keeps on your PC and downloads nothing.
+- **Keyboard color map:** the keyboard card draws your keyboard with the color of each key.
+- **Palette tools:** color combinations, a shuffle button, an eyedropper where the browser supports it, and drag to reorder colors.
+- **Recent looks:** go back to any of your last looks from the **⋯** menu or the tray icon.
+- **Refresh button:** the bar at the bottom can send the look to every device again.
+- **Light theme and accessibility:** a light theme in the **⋯** menu, focus rings, and less motion if Windows asks for it.
+- **Sections and layout:** a section bar at the top, plus better layouts for tablets and phones.
+- **Support report:** a button in the **⋯** menu copies a summary of your PC and devices without your username or folders. Nothing is sent anywhere.
+- **GitHub star:** after a few days of use the app asks once if you want to give EasyRGB a star. You can say later.
+- **What's new:** click the version number in the **⋯** menu to read these notes.
 
 ## Fixes
 
-- Using a shortcut while a look was being saved could replace your colors with the default ones.
-- Stopping the Music effect could crash the app.
-- A damaged backup is now refused before anything changes. It used to be imported halfway.
-- Switching presets with the color picker open could break the page.
-- Error messages are now translated.
-- The local page only runs EasyRGB's own code, and updates download to a private folder.
-
-## License
-
-EasyRGB is now [GPL-3.0-or-later](https://github.com/lucianookdp/EasyRGB/blob/v1.3.0/LICENSE). Using it stays free. If you share a changed version, keep it under the GPL with its source code and keep the [author credit](https://github.com/lucianookdp/EasyRGB/blob/v1.3.0/NOTICE). Versions up to 1.2.5 stay under MIT.
+- Music reacted weakly or not at all with some players.
+- Fast taps on the phone no longer pile up.
+- **Discard** now also cancels an image that is still loading.
 
 ## Install or update
 

@@ -51,16 +51,18 @@ Prefer no installer? Download **EasyRGB-windows.zip** from [Releases](../../rele
 | | |
 |---|---|
 | **Computer & peripherals** | **Computer** (motherboard, RAM, strips, coolers) and one card per **peripheral** (e.g. *Keyboard – Logitech G PRO*), each with its own effect, brightness and speed. |
-| **Effects** | **Color wave** in your colors, Breathe, Color cycle, Rainbow, Flow and Music. Keyboards also get **Key ripple**, **Starlight** and **Screen color**, using each key's real position. Plus each chip's built-in effects. |
+| **Effects** | **Color wave** in your colors, Breathe, Color cycle, Rainbow, Flow and Music. Music follows the bass of what the PC plays, with four styles, and never uses the microphone. Keyboards also get **Key ripple**, **Starlight** and **Screen color**, using each key's real position. Plus each chip's built-in effects. |
 | **Live preview** | Your PC changes while you pick a color; then **Apply** or **Discard**. |
 | **Per-zone & per-key colors** | Give any zone or key group (WASD, arrows, F-keys...) its own color. RAM sticks separate, mirrored or continuous. |
 | **Works with brand apps** | Keep Logitech G HUB open: EasyRGB paints the keyboard directly over USB and takes the lights back when G HUB resets them. **Beta:** Razer Synapse, Corsair iCUE and SteelSeries GG. |
-| **Game mode** | **Find my games** reads Steam, Epic, GOG, Ubisoft, Xbox, EA, Riot and Battle.net; each game can switch to its own preset. |
-| **Colors from an image** | Pick or drag a wallpaper, game cover or photo onto the palette and get 3 to 5 vivid colors from it, previewed before you apply. |
+| **Game mode** | **Find my games** reads Steam, Epic, GOG, Ubisoft, Xbox, EA, Riot and Battle.net; each game can switch to its own preset, or to the colors of its Steam cover. |
+| **Colors from an image** | Pick or drag a wallpaper, game cover or photo onto the palette and get 3 to 6 vivid colors from it, solid or natural, previewed before you apply. One click also takes your current wallpaper (Wallpaper Engine or Windows). |
 | **Lights off when the PC sleeps** | The lights go dark when you lock the screen, the PC suspends or the monitor turns off, and your look comes back afterwards. On by default under Automation; it works while EasyRGB is open. |
 | **Control from your phone** | Scan a QR code and your Android phone or iPhone gets the lights, palette, presets, effects, brightness and speed, plus colors from a photo. No app to install. Off by default, home network only. |
 | **Schedules & shortcuts** | Night mode dims at night and restores in the morning. Global shortcuts you choose yourself. |
 | **Presets & sharing** | 13 built-in presets (GTA VI, Cyberpunk 2077, Valorant, Synthwave...) plus your own. Share looks with `EASYRGB1-...` codes and the [community gallery](GALLERY.md). |
+| **Palette & keyboard map** | Color combinations, shuffle, eyedropper and drag to reorder. The keyboard card draws each key in its color. |
+| **Recent looks** | Go back to any of your last looks from the **⋯** menu or the tray icon. |
 | **Backup & undo** | Export your settings to a file and import them on another PC. **Undo everything** (with two confirmations) puts the PC back the way it was. |
 | **Light** | About 50 MB in the background, near 0% CPU with static colors, tray icon next to the clock. |
 | **Your language** | English, Portuguese, Spanish, French and Simplified Chinese built in: the app follows Windows, or pick one in the **⋯** menu. Any other language can be translated for you by an AI (*How to use → Translate with AI*). Installer in 30 languages. |

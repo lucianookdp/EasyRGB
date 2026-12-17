@@ -208,6 +208,14 @@ When the user asks for something like "when I open Valorant, make it red" or "di
 
 The person turns it on in the app (phone icon at the top). It shows a QR code and lists connected phones. It runs on port 6751, only while the option is on, and only for private networks (Windows firewall rule `EasyRGB (celular)`, created by the installer or by the app, which asks for administrator). Code: `app/phone.py` and `app/phone.html`. The key is in `app/phone.json` (never share it). The phone server has its own short list of routes: never forward a request from it to the app's API. If a phone can't connect: the PC and phone are on the same Wi-Fi, the network is set to Private in Windows, and `firewall` in the app's window shows no warning.
 
+## Features added in 1.4.0
+
+- Music: `music` style in `ui` is one of `fluxo`, `troca`, `piscar`, `onda`. It reads the PC's audio output (bass only), never the microphone.
+- Game cover: a game rule with `"preset": "@capa"` and a `"steam"` app id lights the PC with the colors of Steam's local cover. Nothing is downloaded.
+- Recent looks: the last 20 looks are in `app/history.json`. The app reads them, so don't write to that file.
+- Image and wallpaper colors: `POST /api/image` (3 to 6 colors, solid or natural) and `POST /api/wallpaper` (source `auto`, `engine` or `windows`). Both belong to the app window and aren't exposed to the phone.
+- Support report: `GET /api/report` returns a summary with the username and folders removed. Nothing leaves the PC.
+
 ## Other commands
 
 - `python rgb_controller.py listar`: devices, zones and chip effects.
