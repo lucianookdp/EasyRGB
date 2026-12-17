@@ -61,13 +61,15 @@ Prefer no installer? Download **EasyRGB-windows.zip** from [Releases](../../rele
 | **Control from your phone** | Scan a QR code and your Android phone or iPhone gets the lights, palette, presets, effects, brightness and speed, plus colors from a photo. No app to install. Off by default, home network only. |
 | **Schedules & shortcuts** | Night mode dims at night and restores in the morning. Global shortcuts you choose yourself. |
 | **Presets & sharing** | 13 built-in presets (GTA VI, Cyberpunk 2077, Valorant, Synthwave...) plus your own. Share looks with `EASYRGB1-...` codes and the [community gallery](GALLERY.md). |
-| **Palette & keyboard map** | Color combinations, shuffle, eyedropper and drag to reorder. The keyboard card draws each key in its color. |
+| **Palette & keyboard map** | Color combinations, shuffle, eyedropper and drag to reorder. The keyboard card draws each key in its color, and a click on a key gives it its own color. |
 | **Recent looks** | Go back to any of your last looks from the **⋯** menu or the tray icon. |
 | **Backup & undo** | Export your settings to a file and import them on another PC. **Undo everything** (with two confirmations) puts the PC back the way it was. |
 | **Light, leave it running** | About 50 MB in the background and near 0% CPU with static colors. It sits in the tray next to the clock, so you don't need to quit it: closing the window keeps it running, and choose Quit EasyRGB in the tray menu only if you want to stop it. Animated effects, game mode and schedules work only while it runs. Heavy parts (music, image colors) run only while you use them. |
 | **Your language** | English, Portuguese, Spanish, French and Simplified Chinese built in: the app follows Windows, or pick one in the **⋯** menu. Any other language can be translated for you by an AI (*How to use → Translate with AI*). Installer in 30 languages. |
 
 ### Control from your phone
+
+<p align="center"><img src="docs/phone.png" width="280" alt="The EasyRGB page on an iPhone: palette, presets and an undo button"></p>
 
 Click the phone icon at the top of the app, turn it on and point your camera at the QR code. Then use your browser's **Add to Home screen**. On iPhone the icon opens full screen. On Android it opens in Chrome with the address bar, because Chrome only installs pages served over HTTPS.
 
