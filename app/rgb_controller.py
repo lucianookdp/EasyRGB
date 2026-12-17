@@ -1155,8 +1155,111 @@ IMAGE_MAX_BYTES, IMAGE_MAX_PIXELS = 8_000_000, 40_000_000
 _BAD_IMAGE = "Não consegui ler essa imagem. Use PNG, JPG, WEBP, BMP ou GIF."
 
 
-def image_colors(data, most=5):
-    """De 3 a 5 cores vivas de uma imagem (bytes), em #RRGGBB. Cinza, preto e cores apagadas ficam de fora."""
+_BAD_WALLPAPER = "Não achei o seu papel de parede. Use o botão Da imagem para escolher um arquivo."
+
+
+def we_preview(config_file, running_user=None):
+    """Imagem de prévia do papel de parede que o Wallpaper Engine mostra agora (config.json da pasta dele), ou None.
+    Só lê a prévia que o projeto declara, e só se ela estiver dentro da pasta do projeto."""
+    try:
+        cfg = json.loads(Path(config_file).read_text(encoding="utf-8-sig"))
+        for user in cfg.values():
+            if not isinstance(user, dict):
+                continue
+            chosen = (((user or {}).get("general") or {}).get("wallpaperconfig") or {}).get("selectedwallpapers") or {}
+            if not chosen:
+                continue
+            file = (chosen.get("Monitor0") or next(iter(chosen.values()))).get("file")
+            if not file:
+                continue
+            folder = Path(file).resolve().parent
+            name = json.loads((folder / "project.json").read_text(encoding="utf-8-sig")).get("preview")
+            img = (folder / name).resolve()
+            if folder in img.parents and img.suffix.lower() in (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp") and img.is_file():
+                return img
+    except (OSError, ValueError, AttributeError, TypeError, StopIteration):
+        pass
+    return None
+
+
+def _we_config():
+    """config.json do Wallpaper Engine, se ele estiver aberto (a pasta vem do programa em execução)."""
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.windll.kernel32
+    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    k32.OpenProcess.restype = wintypes.HANDLE
+
+    class Entry(ctypes.Structure):
+        _fields_ = [("size", wintypes.DWORD), ("usage", wintypes.DWORD), ("pid", wintypes.DWORD),
+                    ("heap", ctypes.c_size_t), ("module", wintypes.DWORD), ("threads", wintypes.DWORD),
+                    ("parent", wintypes.DWORD), ("prio", ctypes.c_long), ("flags", wintypes.DWORD),
+                    ("exe", ctypes.c_wchar * 260)]
+
+    snap = k32.CreateToolhelp32Snapshot(0x2, 0)   # TH32CS_SNAPPROCESS
+    try:
+        e = Entry()
+        e.size = ctypes.sizeof(e)
+        ok = k32.Process32FirstW(snap, ctypes.byref(e))
+        while ok:
+            if e.exe.lower() in ("wallpaper64.exe", "wallpaper32.exe"):
+                h = k32.OpenProcess(0x1000, False, e.pid)   # PROCESS_QUERY_LIMITED_INFORMATION
+                if h:
+                    buf, n = ctypes.create_unicode_buffer(520), wintypes.DWORD(520)
+                    got = k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n))
+                    k32.CloseHandle(h)
+                    cfg = Path(buf.value).with_name("config.json")
+                    if got and cfg.is_file():
+                        return cfg
+            ok = k32.Process32NextW(snap, ctypes.byref(e))
+    finally:
+        k32.CloseHandle(snap)
+    return None
+
+
+def _image_opts(body):
+    """(quantas cores, naturais?) pedidos pela tela; valores estranhos viram o padrão."""
+    n = body.get("count")
+    return (n if isinstance(n, int) and not isinstance(n, bool) and 3 <= n <= 6 else 5), body.get("style") == "natural"
+
+
+def wallpaper_colors(most=5, natural=False):
+    """Cores do papel de parede de agora: a prévia do Wallpaper Engine, se ele estiver aberto, senão o do Windows."""
+    import ctypes
+    img, source = None, "engine"
+    cfg = _we_config()
+    if cfg:
+        img = we_preview(cfg)
+    if img is None:
+        source = "windows"
+        buf = ctypes.create_unicode_buffer(520)
+        ctypes.windll.user32.SystemParametersInfoW(0x73, 520, buf, 0)   # SPI_GETDESKWALLPAPER
+        if buf.value and Path(buf.value).is_file():
+            img = Path(buf.value)
+    if img is None or img.stat().st_size > IMAGE_MAX_BYTES:
+        raise ValueError(_BAD_WALLPAPER)
+    return image_colors(img.read_bytes(), most, natural), source
+
+
+def gray_tones(small, most=5):
+    """Tons de cinza de uma imagem sem cor: o brilho em partes iguais, de 30% (o mínimo que ainda acende) a 100%."""
+    levels = sorted(v for n, (r, g, b, a) in small.getcolors(small.width * small.height) if a >= 128
+                    for v in [max(r, g, b) / 255] * n)
+    tones = []
+    for q in (0.1, 0.3, 0.5, 0.7, 0.95):
+        v = max(0.3, levels[int(q * (len(levels) - 1))])
+        if all(abs(v - t) > 0.07 for t in tones):
+            tones.append(v)
+    for v in (0.3, 0.65, 1.0):   # imagem de um tom só: completa para dar gradiente
+        if len(tones) < 3 and all(abs(v - t) > 0.07 for t in tones):
+            tones.append(v)
+    return [to_hex((round(t * 255),) * 3) for t in sorted(tones)[:most]]
+
+
+def image_colors(data, most=5, natural=False):
+    """De 3 a 6 cores vivas de uma imagem (bytes), em #RRGGBB. Cinza, preto e cores apagadas ficam de fora.
+    natural: mantém a saturação e o brilho da imagem (com piso para o LED acender), em vez de cores sólidas."""
+    most = max(3, min(6, int(most)))
     import colorsys
     import io
     from PIL import Image
@@ -1189,8 +1292,10 @@ def image_colors(data, most=5):
         box = bins[int(h * 36) % 36]
         for i, x in enumerate((1, math.cos(h * math.tau), math.sin(h * math.tau), s, v)):
             box[i] += w * x
-    if not vivid or vivid < seen * 0.005:
+    if not seen:
         raise ValueError("Não achei cores vivas nessa imagem. Tente uma mais colorida.")
+    if vivid < seen * 0.005:   # preto e branco ou cinza: tons claros e escuros da imagem (preto seria LED apagado)
+        return gray_tones(small, most)
     near = [[sum(bins[(k + d) % 36][i] for d in (-1, 0, 1)) for i in range(5)] for k in range(36)]
     total, picked = sum(b[0] for b in bins), []
     for k in sorted(range(36), key=lambda k: (-near[k][0], -bins[k][0])):
@@ -1210,7 +1315,7 @@ def image_colors(data, most=5):
     gap = max(range(len(hsv)), key=lambda i: (hsv[i][0] - hsv[i - 1][0]) % 1)
     hsv = hsv[gap:] + hsv[:gap]
     # cor sólida: saturação quase total e brilho cheio; nos LEDs, cor lavada vira branco e escura fica opaca
-    return [to_hex(tuple(round(c * 255) for c in colorsys.hsv_to_rgb(h, max(s, 0.95), 1.0)))
+    return [to_hex(tuple(round(c * 255) for c in colorsys.hsv_to_rgb(h, *((max(s, 0.5), max(v, 0.55)) if natural else (max(s, 0.95), 1.0)))))
             for h, s, v in hsv]
 
 
@@ -3180,7 +3285,10 @@ class Handler(BaseHTTPRequestHandler):
                     data = base64.b64decode(body.get("image"), validate=True)
                 except (TypeError, ValueError):
                     raise ValueError(_BAD_IMAGE) from None
-                return self._send(200, {"ok": True, "colors": image_colors(data)})
+                return self._send(200, {"ok": True, "colors": image_colors(data, *_image_opts(body))})
+            if self.path == "/api/wallpaper":   # cores do papel de parede atual (Windows ou Wallpaper Engine)
+                colors, source = wallpaper_colors(*_image_opts(body))
+                return self._send(200, {"ok": True, "colors": colors, "source": source})
             if self.path == "/api/share":
                 if body.get("code"):
                     return self._send(200, {"ok": True, "look": read_share_code(body["code"])})

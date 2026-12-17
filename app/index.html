@@ -158,6 +158,8 @@
   .wdir select{height:28px;border-radius:7px;border:1px solid var(--border2);background:var(--bg);color:var(--text);font:inherit;padding:0 6px}
   .mstyle{margin:14px 0 4px}
   .mstyle .lb2{display:block;margin-bottom:6px}
+  .imgopts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:2px 0 12px}
+  .imgopts .seg button{padding:0 12px}
   .fxnote{margin:8px 0 0;font-size:11.5px;color:var(--dim)}
 
   /* ---------- dispositivos ---------- */
@@ -393,9 +395,9 @@
   #barMin{width:30px;height:30px;margin-left:-8px} #barMin .i{width:16px;height:16px}
   .player:has(.dirty.show) #barMin{display:none}
   .player.min:not(:has(.dirty.show)){left:auto;right:18px;transform:none;height:46px;padding:0 5px;border-radius:14px}
-  .player.min:not(:has(.dirty.show)) :is(.npt,.fxpill,.okstate,#barMin){display:none}
+  .player.min:not(:has(.dirty.show)) :is(.npt,.fxpill,.okstate,#reapply,#barMin){display:none}
   .pver{margin:14px 2px 0;text-align:right;font-size:12px;color:var(--dim)}
-  .player:has(.dirty.show) .okstate{display:none}
+  .player:has(.dirty.show) :is(.okstate,#reapply){display:none}
   @media(max-width:520px){.player:has(.dirty.show) .fxpill{display:none}}
   .dirty{display:none;align-items:center;gap:8px}
   .dirty.show{display:flex}
@@ -652,6 +654,7 @@
         <div class="sp"></div>
         <button class="btn sm primary" id="saveBtn" title="Salvar estas cores nos seus presets"><span data-i="bookmarkplus"></span>Salvar preset</button>
         <button class="btn sm" id="imgBtn" title="Usar as cores de um papel de parede, capa de jogo ou foto"><span data-i="image"></span>Da imagem</button>
+        <button class="btn sm" id="wpBtn" title="Usar as cores do papel de parede que você usa agora (Wallpaper Engine ou Windows)"><span data-i="monitor"></span>Do wallpaper</button>
         <input type="file" id="imgFile" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif" hidden>
         <button class="btn sm" id="shareBtn" title="Copiar um código do visual para mandar para alguém"><span data-i="share"></span>Compartilhar</button>
         <button class="btn sm ghost" id="importBtn" title="Usar o visual de outra pessoa"><span data-i="download"></span>Importar</button>
@@ -661,6 +664,9 @@
         <div class="strip" id="strip"></div>
         <div class="swatches" id="swatches"></div>
         <div class="hexline"><div class="field"><span data-i="hash"></span><input id="hex" class="mono" spellcheck="false" placeholder="Cole uma paleta: #FF2E88, 9B3DFF, rgb(0,217,200)"></div></div>
+        <div class="imgopts" id="imgOpts" hidden><span class="lb2">Cores da imagem</span>
+          <div class="seg" id="imgCount"><button data-v="3">3</button><button data-v="4">4</button><button data-v="5">5</button><button data-v="6">6</button></div>
+          <div class="seg" id="imgStyle"><button data-v="solid" title="Cores vivas e cheias, as que mais aparecem nos LEDs">Sólidas</button><button data-v="natural" title="Mantém o tom real da imagem">Naturais</button></div></div>
         <div class="hexline saverow" id="saveRow" hidden><div class="field"><span data-i="bookmark"></span><input id="pname" placeholder="Nome do seu preset (ex.: Meu setup)"></div><button class="btn primary" id="savePreset">Salvar</button></div>
         <div class="hexline" id="importRow" hidden><div class="field"><span data-i="download"></span><input id="importCode" class="mono" spellcheck="false" placeholder="Cole aqui um código EASYRGB1-..."></div><button class="btn" id="importGo">Usar</button></div>
         <div class="controls">
@@ -803,6 +809,7 @@
   <div class="np"><button class="npc" id="npc" title="Mostrar ou minimizar a barra"></button><div class="npt"><b id="npName">Paleta personalizada</b><small id="npFx">Estático</small></div></div>
   <button class="btn sm fxpill" id="fxpill" hidden title="As cores estão mudando sozinhas por causa deste efeito. Clique para parar."><span data-i="stop"></span>Parar</button>
   <span class="okstate"><span data-i="check"></span>Aplicado no PC</span>
+  <button class="ib" id="reapply" title="Reaplicar o visual em todos os aparelhos (use se alguma luz ficou diferente)"><span data-i="refresh"></span></button>
   <button class="ib" id="barMin" title="Mostrar ou minimizar a barra"><span data-i="down"></span></button>
   <div class="dirty" id="dirty">
   <div class="msg"><span class="pulse"></span><span>Pré-visualizando no PC.</span></div>
@@ -1009,7 +1016,7 @@ if(!["pt","en"].includes(LANG_CODE)){
 }
 document.documentElement.lang=LANG==="pt"?"pt-BR":(Object.keys(XT).length?LANG_CODE:"en");
 const EN={
-  "Estilo":"Style","Estilo da música":"Music style","Fluxo":"Flow","Troca de cor":"Color change","Piscar":"Flash","Onda na batida":"Beat wave","Conecte o celular no mesmo Wi-Fi do PC.":"Connect the phone to the same Wi-Fi as the PC.","Aponte a câmera para o código.":"Point the camera at the code.","Adicione a página à tela inicial.":"Add the page to your home screen.","Copiar link":"Copy link","Link copiado":"Link copied",
+  "Estilo":"Style","Cores da imagem":"Image colors","Sólidas":"Solid","Naturais":"Natural","Cores vivas e cheias, as que mais aparecem nos LEDs":"Vivid, full colors, the ones that show best on LEDs","Mantém o tom real da imagem":"Keeps the real tone of the image","Reaplicar o visual em todos os aparelhos (use se alguma luz ficou diferente)":"Re-apply the look to all devices (use it if a light looks different)","Do wallpaper":"From wallpaper","Usar as cores do papel de parede que você usa agora (Wallpaper Engine ou Windows)":"Use the colors of the wallpaper you have now (Wallpaper Engine or Windows)","Cores do Wallpaper Engine na paleta. Clique em Aplicar para manter.":"Wallpaper Engine colors are in the palette. Click Apply to keep them.","Cores do papel de parede do Windows na paleta. Clique em Aplicar para manter.":"Windows wallpaper colors are in the palette. Click Apply to keep them.","Não achei o seu papel de parede. Use o botão Da imagem para escolher um arquivo.":"Couldn't find your wallpaper. Use the From image button to pick a file.","Estilo da música":"Music style","Fluxo":"Flow","Troca de cor":"Color change","Piscar":"Flash","Onda na batida":"Beat wave","Conecte o celular no mesmo Wi-Fi do PC.":"Connect the phone to the same Wi-Fi as the PC.","Aponte a câmera para o código.":"Point the camera at the code.","Adicione a página à tela inicial.":"Add the page to your home screen.","Copiar link":"Copy link","Link copiado":"Link copied",
   "Paleta vazia: escolha pelo menos uma cor.":"Empty palette: pick at least one color.",
   "Não consegui acessar a internet. Confira a conexão e tente de novo.":"Couldn't reach the internet. Check your connection and try again.",
   "Não consegui falar com o OpenRGB. Abra o menu ⋯, clique em Procurar dispositivos de novo e tente outra vez.":"Couldn't reach OpenRGB. Open the ⋯ menu, click Search for devices again, and try once more.",
@@ -1860,6 +1867,7 @@ document.querySelectorAll("#fxseg button").forEach(b=>b.onclick=()=>{
 });
 $("#pq").addEventListener("input",e=>{ S.presetQuery=e.target.value; renderPresets(); });
 $("#apply").onclick=e=>run(e.currentTarget,()=>commit(false));
+$("#reapply").onclick=e=>run(e.currentTarget,()=>commit(false));
 $("#applySave").onclick=e=>run(e.currentTarget,()=>commit(true));
 $("#burn").onclick=e=>run(e.currentTarget,()=>{ closeMenu(); return commit(true); });
 $("#discard").onclick=()=>{ if(!S.applied) return; closePicker(); restore(S.applied); S.preset=null; render(); preview(); toast("Alterações descartadas"); };
@@ -1867,7 +1875,7 @@ $("#off").onclick=e=>run(e.currentTarget,async()=>{ closeMenu(); await api("/api
 function setOff(v){   // apagado: o menu oferece acender, e a barra não diz que as cores estão no PC
   S.off=!!v; $("#off").innerHTML=icon("power")+tr(S.off?"Acender as luzes":"Apagar as luzes");
   $(".okstate").innerHTML=S.off?icon("power")+tr("Luzes apagadas"):icon("check")+tr("Aplicado no PC");
-  $(".okstate").classList.toggle("off",S.off); $("#fxpill").hidden=S.off||!anim();
+  $(".okstate").classList.toggle("off",S.off); $("#fxpill").hidden=S.off||!anim(); $("#reapply").hidden=S.off;   // com as luzes apagadas, reaplicar acenderia sozinho
 }
 $("#fxpill").onclick=e=>run(e.currentTarget,async()=>{ S.fx="static"; S.pfx={}; await api("/api/effect",{on:false}); await commit(false); render();
   toast("Efeito parado. As cores ficaram fixas e salvas assim."); });
@@ -2053,17 +2061,40 @@ $("#importGo").onclick=e=>run(e.currentTarget,importCode);
 const IMG_BAD="Não consegui ler essa imagem. Use PNG, JPG, WEBP, BMP ou GIF.";
 async function useImage(file){
   if(!file) return;
-  if(!/^image\/(png|jpeg|webp|bmp|gif)$/.test(file.type)) throw new Error(IMG_BAD);
+  // confere os primeiros bytes do arquivo, não o nome nem o tipo que o sistema declara
+  const h=new Uint8Array(await file.slice(0,12).arrayBuffer()), at=(t,o=0)=>[...t].every((c,i)=>h[o+i]===c.charCodeAt(0));
+  if(!(at("\x89PNG")||at("\xFF\xD8\xFF")||at("GIF8")||at("BM")||(at("RIFF")&&at("WEBP",8)))) throw new Error(IMG_BAD);
   if(file.size>30e6) throw new Error("Imagem grande demais.");
   // reduz aqui mesmo: só uma miniatura vai para o EasyRGB, e o arquivo original não sai do lugar
   let bmp; try{ bmp=await createImageBitmap(file); }catch{ throw new Error(IMG_BAD); }
   const k=Math.min(1,256/Math.max(bmp.width,bmp.height)), c=document.createElement("canvas");
   c.width=Math.max(1,Math.round(bmp.width*k)); c.height=Math.max(1,Math.round(bmp.height*k));
   c.getContext("2d").drawImage(bmp,0,0,c.width,c.height); bmp.close();
-  const j=await api("/api/image",{image:c.toDataURL("image/png").split(",")[1]});
-  closePicker(); S.colors=j.colors; S.preset=null; changed(); renderPresets();
-  toast("Cores da imagem na paleta. Clique em Aplicar para manter.");
+  imgSrc={image:c.toDataURL("image/png").split(",")[1]};
+  await fromSource("image");
 }
+// de onde vieram as cores (a miniatura ou o papel de parede), para refazer com outra quantidade ou estilo
+let imgSrc=null; const imgOpts={count:5,style:"solid"};
+async function fromSource(kind){
+  const j=await api(imgSrc.image?"/api/image":"/api/wallpaper",{...imgSrc,...imgOpts});
+  closePicker(); S.colors=j.colors; S.preset=null; changed(); renderPresets(); renderImgOpts();
+  toast(kind==="wallpaper"?(j.source==="engine"?"Cores do Wallpaper Engine na paleta. Clique em Aplicar para manter.":"Cores do papel de parede do Windows na paleta. Clique em Aplicar para manter."):"Cores da imagem na paleta. Clique em Aplicar para manter.");
+}
+function renderImgOpts(){
+  $("#imgOpts").hidden=!imgSrc;
+  document.querySelectorAll("#imgCount button").forEach(b=>b.classList.toggle("sel",+b.dataset.v===imgOpts.count));
+  document.querySelectorAll("#imgStyle button").forEach(b=>b.classList.toggle("sel",b.dataset.v===imgOpts.style));
+}
+const again=()=>run(null,()=>fromSource(imgSrc.image?"image":"wallpaper"));
+document.querySelectorAll("#imgCount button").forEach(b=>b.onclick=()=>{ imgOpts.count=+b.dataset.v; again(); });
+document.querySelectorAll("#imgStyle button").forEach(b=>b.onclick=()=>{ imgOpts.style=b.dataset.v; again(); });
+$("#wpBtn").onclick=e=>run(e.currentTarget,()=>{ imgSrc={wp:true}; return fromSource("wallpaper"); });
+// Ctrl+V com uma imagem copiada; colar texto nos campos continua normal
+window.addEventListener("paste",e=>{
+  const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith("image/"));
+  if(!f) return;
+  e.preventDefault(); run($("#imgBtn"),()=>useImage(f));
+});
 $("#imgBtn").onclick=()=>$("#imgFile").click();
 $("#imgFile").onchange=e=>{ const f=e.target.files[0]; e.target.value=""; run($("#imgBtn"),()=>useImage(f)); };
 // soltar um arquivo fora do cartão não pode fazer a janela abrir o arquivo no lugar do app

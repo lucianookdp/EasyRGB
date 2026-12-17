@@ -57,14 +57,44 @@ class TestImageColors(Isolated):
             with self.subTest(fmt):
                 self.assertTrue(rc.image_colors(picture(((255, 0, 0), 60), fmt=fmt)))
 
+    def test_count_and_natural_style(self):
+        data = picture(*(((int(r), int(g), int(b)), 20) for r, g, b in (
+            (255, 0, 0), (255, 200, 0), (0, 200, 0), (0, 200, 255), (0, 0, 255), (200, 0, 255))))
+        for n in (3, 4, 5, 6):
+            self.assertLessEqual(len(rc.image_colors(data, n)), n)
+        self.assertGreater(len(rc.image_colors(data, 6)), len(rc.image_colors(data, 3)))
+        self.assertEqual(len(rc.image_colors(data, 99)), len(rc.image_colors(data, 6)))   # fora da faixa: limita
+        dull = picture(((150, 70, 70), 60))   # vermelho apagado
+        solid, natural = rc.image_colors(dull), rc.image_colors(dull, natural=True)
+        self.assertNotEqual(solid, natural)
+        sat = lambda c: colorsys.rgb_to_hsv(*(int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)))[1]   # noqa: E731
+        self.assertGreater(min(map(sat, solid)), 0.9)
+        self.assertLess(min(map(sat, natural)), 0.9)
+
+    def test_route_options_are_validated(self):
+        for body, want in (({}, (5, False)), ({"count": 4, "style": "natural"}, (4, True)), ({"count": 9}, (5, False)),
+                           ({"count": "3"}, (5, False)), ({"count": True}, (5, False)), ({"style": "x"}, (5, False))):
+            self.assertEqual(rc._image_opts(body), want, body)
+
+    def test_black_and_white_still_works(self):
+        bw = rc.image_colors(picture(((0, 0, 0), 30), ((128, 128, 128), 30), ((255, 255, 255), 30)))
+        self.assertGreaterEqual(len(bw), 3)
+        for c in bw:
+            r, g, b = (int(c[i:i + 2], 16) for i in (1, 3, 5))
+            self.assertTrue(r == g == b and r >= 76, c)   # cinza, nunca abaixo de 30%
+        self.assertEqual(bw, sorted(bw))
+        for flat in ((90, 90, 90), (0, 0, 0), (255, 255, 255)):
+            self.assertGreaterEqual(len(rc.image_colors(picture((flat, 60)))), 3)
+
     def test_rejects_what_it_should(self):
         clear = picture(((255, 0, 0, 0), 60), mode="RGBA")
         bomb = io.BytesIO()
         Image.new("1", (8000, 6000)).save(bomb, "PNG")
         good = picture(((255, 0, 0), 60))
-        for name, data in (("cinza", picture(((90, 90, 90), 60))), ("transparente", clear), ("lixo", b"nada" * 50),
+        for name, data in (("transparente", clear), ("lixo", b"nada" * 50),
                            ("vazio", b""), ("cortada", good[:40]), ("formato fora da lista", picture(((255, 0, 0), 60), fmt="TIFF")),
-                           ("eps", b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n"), ("gigante", bomb.getvalue()),
+                           ("svg", b'<svg xmlns="http://www.w3.org/2000/svg"><rect width="9" height="9" fill="red"/></svg>'),
+                           ("texto renomeado", b"ola, isto nao e uma imagem " * 20), ("eps", b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n"), ("gigante", bomb.getvalue()),
                            ("pesada", b"x" * (rc.IMAGE_MAX_BYTES + 1))):
             with self.subTest(name), self.assertRaises(ValueError):
                 rc.image_colors(data)
