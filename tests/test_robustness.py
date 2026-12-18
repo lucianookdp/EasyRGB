@@ -46,6 +46,8 @@ class Isolated(unittest.TestCase):
         self.patches += [mock.patch.object(rc, k, self.tmp / v) for k, v in DATA_FILES.items()]
         # nenhum teste (nem uma tarefa que sobre dele) pode abrir ou falar com o OpenRGB de verdade
         self.patches += [mock.patch.object(rc, n, return_value=False) for n in ("openrgb_running", "start_openrgb")]
+        # nenhum teste pode registrar/remover a tarefa de inicialização do Windows de verdade
+        self.patches.append(mock.patch.object(rc, "set_autostart", return_value=False))
         for p in self.patches:
             p.start()
         rc._hw_cache.clear()
