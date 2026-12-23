@@ -121,6 +121,17 @@ class TestSetupScript(unittest.TestCase):
         self.assertEqual([(Path(d["exe"]).parts[:len(self.safe.parts)], d["sha"].lower()) for d in run], [(self.safe.parts, sha(self.DRIVER))])
         self.assertEqual([d for d in did if d["do"] in ("download", "box")], [])
 
+    def test_opened_from_powershell_7(self):
+        """O PowerShell 7 deixa os módulos dele na frente. No do Windows, o mesmo módulo abre com a DLL antiga, sem Get-FileHash."""
+        seven = self.pf / "PowerShell" / "7" / "Modules"
+        (seven / "Microsoft.PowerShell.Utility").mkdir(parents=True)
+        (seven / "Microsoft.PowerShell.Utility" / "Microsoft.PowerShell.Utility.psd1").write_text(
+            "@{ ModuleVersion = '7.0'; NestedModules = 'Microsoft.PowerShell.Commands.Utility.dll'; "
+            "CmdletsToExport = 'Get-UICulture', 'Write-Host', 'ConvertTo-Json', 'Get-FileHash' }")
+        with mock.patch.dict(os.environ, PSModulePath=f"{seven};{os.environ.get('PSModulePath', '')}"):
+            self.setup()
+        self.assertIn("EasyRGB OpenRGB", self.tasks, self.out)
+
     def test_changed_files_are_never_installed(self):
         (self.base / "OpenRGB" / "OpenRGB Windows 64-bit" / "Qt6Core.dll").write_bytes(b"trocado")
         did = self.setup("-Autostart", "on")
