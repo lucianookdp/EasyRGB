@@ -33,6 +33,11 @@
   <img src="docs/demo.gif" alt="Clicking presets and effects in EasyRGB changes the lights right away" width="720">
 </p>
 
+<p align="center">
+  <img src="docs/devices.png" alt="Devices tab: every part of the PC with its colors, zones and own effect" width="49%">
+  <img src="docs/automation.png" alt="Automation tab: colors for each game, night mode and schedules" width="49%">
+</p>
+
 ## Install
 
 1. **[Download EasyRGB-Setup.exe](../../releases/latest/download/EasyRGB-Setup.exe)** and run it.
@@ -94,6 +99,35 @@ Codex and LM Studio**. Then just ask: *"make everything purple"*, *"keyboard wav
 where EasyRGB is and how to connect. Paste it into an AI that runs on your PC, describe a mood, and it applies the look.
 A chat in the browser can't reach your lights: pick **A chat in the browser** and it gives you colors to paste into the
 palette instead.
+
+<details>
+<summary><b>MCP server: the tools and the settings for any client</b></summary>
+
+EasyRGB comes with a local MCP server (stdio). It needs no account and no API key, and it talks only to the EasyRGB app on
+your PC.
+
+| Tool | What it does |
+|---|---|
+| `easyrgb_get_status` | Reads the look, the devices with their zones and the presets |
+| `easyrgb_apply_look` | Applies colors or a preset, with effect, speed, direction and brightness |
+| `easyrgb_set_device` | Changes one device or one zone (only the keyboard, only the RAM) |
+| `easyrgb_set_brightness` | Dims or brightens every light |
+| `easyrgb_switch_lights` | Turns the lights off, or back on with the same look |
+| `easyrgb_save_preset` | Saves the current look, or a palette, as a preset |
+
+```json
+{
+  "mcpServers": {
+    "easyrgb": {
+      "command": "C:\\Users\\YOU\\AppData\\Local\\Programs\\EasyRGB\\EasyRGB.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+*Settings → Connect an AI → Other AI* shows this with the right folder already filled in.
+</details>
 
 <details>
 <summary><b>Let an AI agent set up everything from source</b></summary>

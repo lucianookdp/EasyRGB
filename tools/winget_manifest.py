@@ -49,8 +49,9 @@ License: GPL-3.0-or-later
 LicenseUrl: {REPO}/blob/v{version}/LICENSE
 ShortDescription: Control your PC's RGB lights in one light app. Built on OpenRGB.
 Description: |-
-  EasyRGB controls motherboard, RAM, keyboard and other RGB lights in one place, with per-device effects,
-  game mode, schedules and hotkeys. AI is optional: AI chat apps can connect through MCP to change the lights.
+  EasyRGB controls motherboard, RAM, LED strips, keyboard and other RGB lights in one place, with per-device
+  effects, game mode, a phone remote, schedules and hotkeys. AI is optional: AI chat apps can connect through
+  MCP to change the lights.
 Tags: [rgb, openrgb, lighting, led, keyboard, gaming, mcp]
 ReleaseNotesUrl: {REPO}/releases/tag/v{version}
 ManifestType: defaultLocale

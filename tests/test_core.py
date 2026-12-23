@@ -449,14 +449,19 @@ class TestMcpServer(unittest.TestCase):
         self.assertIn("tools", r["capabilities"])
         self.assertIsNone(self.m.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}))
         names = [t["name"] for t in self.rpc("tools/list")["result"]["tools"]]
-        self.assertEqual(names, ["easyrgb_status", "easyrgb_apply_look", "easyrgb_brightness", "easyrgb_lights",
+        self.assertEqual(names, ["easyrgb_get_status", "easyrgb_apply_look", "easyrgb_set_brightness", "easyrgb_switch_lights",
                                  "easyrgb_set_device", "easyrgb_save_preset"])
         self.assertIn("error", self.rpc("nada/aqui"))
 
+    def test_names_from_before_1_5_still_work(self):   # um app de IA pode ter a lista antiga guardada
+        for old, args in (("easyrgb_status", {}), ("easyrgb_brightness", {"percent": 50}), ("easyrgb_lights", {"on": False})):
+            self.assertFalse(self.rpc("tools/call", {"name": old, "arguments": args})["result"]["isError"], old)
+
     def test_status_uses_nicknames(self):
-        r = self.rpc("tools/call", {"name": "easyrgb_status", "arguments": {}})["result"]
+        r = self.rpc("tools/call", {"name": "easyrgb_get_status", "arguments": {}})["result"]
         out = json.loads(r["content"][0]["text"])
         self.assertFalse(r["isError"])
+        self.assertEqual(out["lights"], "on")
         self.assertEqual(out["devices"][1]["name"], "Teclado")
         self.assertIn("GTA VI", out["presets"])
 

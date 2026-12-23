@@ -26,7 +26,7 @@ INSTRUCTIONS = (
     "EasyRGB controls this PC's RGB lighting (motherboard, RAM, LED strips, keyboard and other peripherals). "
     "When the user describes a look or mood, call easyrgb_apply_look with vivid, saturated colors (2 to 5 hex colors). "
     "To change a single device (only the keyboard, only the RAM), call easyrgb_set_device. "
-    "Call easyrgb_status first if you need the device list, the current look or preset names. "
+    "Call easyrgb_get_status first if you need the device list, the current look or preset names. "
     "Answer the user in their own language."
 )
 
@@ -36,45 +36,54 @@ EFFECT_HELP = ("static=no animation, onda=color wave, respirar=breathe, ciclo=co
                "teclas=key-press ripple (keyboard)")
 
 TOOLS = [
-    {"name": "easyrgb_status", "title": "Current look and devices",
-     "description": "Current RGB look (palette, effects, brightness), the PC's RGB devices and the available presets.",
+    {"name": "easyrgb_get_status", "title": "Current look and devices",
+     "description": "Read the RGB lighting of this PC: whether the lights are on, the saved look (colors, effects, brightness), "
+                    "the devices with their zones, and the preset names. Changes nothing. Use it to find the device, zone and "
+                    "preset names the other tools take, or to answer a question about the lights. Returns the saved look, which "
+                    "stays the same while a game or the lights-off switch overrides it, and `conflicts`: other RGB programs "
+                    "that may fight over the lights.",
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "easyrgb_apply_look", "title": "Apply a look",
-     "description": "Apply a lighting look to the PC. Give either `colors` or `preset`; anything left out keeps its "
-                    "current value. Saved as the user's look and shown in the EasyRGB app history. "
-                    "Animated effects run while EasyRGB is open. Effects: " + EFFECT_HELP + ".",
+     "description": "Apply a lighting look to the whole PC. Give either `colors` or `preset`; anything left out keeps its "
+                    "current value. Saved as the user's look; the previous one stays in the app under Recent. "
+                    "To change one device, use easyrgb_set_device; to only dim, easyrgb_set_brightness. "
+                    "Animated effects run while EasyRGB is open. Returns the look now in use and any device that failed. "
+                    "An unknown preset changes nothing and returns the valid names. Effects: " + EFFECT_HELP + ".",
      "inputSchema": {"type": "object", "properties": {
          "name": {"type": "string", "description": "Short name for the look, e.g. 'Cyberpunk night'"},
          "colors": {"type": "array", "items": {"type": "string"}, "description": "2-5 hex colors like #FF2E88"},
-         "preset": {"type": "string", "description": "Name of a preset from easyrgb_status (e.g. 'GTA VI')"},
-         "brightness": {"type": "integer", "minimum": 5, "maximum": 100},
+         "preset": {"type": "string", "description": "Name of a preset from easyrgb_get_status (e.g. 'GTA VI')"},
+         "brightness": {"type": "integer", "minimum": 5, "maximum": 100, "description": "Percent, for every light"},
          "mode": {"type": "string", "enum": ["gradiente", "alternado", "zona"],
                   "description": "gradiente=smooth gradient, alternado=alternating LEDs, zona=one color per zone"},
          "effect": {"type": "string", "enum": EFFECTS, "description": "Effect for the computer (board, RAM, strips)"},
          "peripheral_effects": {"type": "object", "additionalProperties": {"type": "string", "enum": EFFECTS},
-                                "description": "Per-peripheral effect, e.g. {\"teclado\": \"onda\"} (keyboard wave)"},
-         "speed": {"type": "integer", "minimum": 1, "maximum": 10},
+                                "description": "Per-peripheral effect, e.g. {\"keyboard\": \"onda\"} (keyboard wave)"},
+         "speed": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Effect speed: 1=slowest, 10=fastest"},
          "direction": {"type": "string", "enum": ["direita", "esquerda", "baixo", "cima", "centro", "dentro"],
                        "description": "Direction of color wave and rainbow: right, left, down, up, center-out, outside-in"}}}},
-    {"name": "easyrgb_brightness", "title": "Brightness of all lights",
-     "description": "Change the brightness of all lights (5-100%) without changing the colors. For a single device, use "
-                    "easyrgb_set_device; to turn the lights off, use easyrgb_lights.",
-     "inputSchema": {"type": "object", "properties": {"percent": {"type": "integer", "minimum": 5, "maximum": 100}},
-                     "required": ["percent"]}},
-    {"name": "easyrgb_lights", "title": "Lights on or off",
+    {"name": "easyrgb_set_brightness", "title": "Brightness of all lights",
+     "description": "Set the brightness of all lights without changing the colors or effects. Takes effect right away and is "
+                    "saved with the look. For a single device, use easyrgb_set_device; to turn the lights off, use "
+                    "easyrgb_switch_lights. Returns the brightness now in use.",
+     "inputSchema": {"type": "object", "properties": {
+         "percent": {"type": "integer", "minimum": 5, "maximum": 100, "description": "5=dimmest, 100=full brightness"}},
+         "required": ["percent"]}},
+    {"name": "easyrgb_switch_lights", "title": "Lights on or off",
      "description": "Turn every RGB light on this PC off, or back on. The saved look is kept while they are off, so turning "
-                    "them on brings back the same colors, effect and brightness. Fails if no look was ever applied. "
-                    "To dim the lights, use easyrgb_brightness.",
+                    "them on brings back the same colors, effect and brightness. Turning them on fails if no look was ever "
+                    "applied: use easyrgb_apply_look. To dim the lights, use easyrgb_set_brightness. Returns the new state.",
      "inputSchema": {"type": "object", "properties": {
          "on": {"type": "boolean", "description": "true = on with the saved look, false = all lights off"}}, "required": ["on"]}},
     {"name": "easyrgb_set_device", "title": "Change one device",
      "description": "Change a single device, or one zone of it, and leave the rest of the look as it is. Send at least one of "
                     "`color`, `effect` or `brightness`. Saved as part of the user's look. To change every light, use "
-                    "easyrgb_apply_look. Effects: " + EFFECT_HELP + ".",
+                    "easyrgb_apply_look. Returns the devices changed and any that failed; an unknown name changes nothing and "
+                    "returns the valid ones. Effects: " + EFFECT_HELP + ".",
      "inputSchema": {"type": "object", "properties": {
-         "device": {"type": "string", "description": "Name, id or type from easyrgb_status, e.g. 'keyboard' or 'ram' (every stick)"},
-         "zone": {"type": "string", "description": "Only for `color`: a zone name from easyrgb_status, e.g. the header an LED strip "
-                                                   "is plugged into. Left out: the whole device"},
+         "device": {"type": "string", "description": "Name, id or type from easyrgb_get_status, e.g. 'keyboard' or 'ram' (every stick)"},
+         "zone": {"type": "string", "description": "Only for `color`: a zone name from easyrgb_get_status, e.g. the header an LED "
+                                                   "strip is plugged into. Left out: the whole device"},
          "color": {"type": "string", "description": "One hex color like #FF2E88, or 'palette' to follow the look again"},
          "effect": {"type": "string", "enum": EFFECTS, "description": "Effect for this device only"},
          "brightness": {"type": "integer", "minimum": 5, "maximum": 100, "description": "Percent of the look's brightness"}},
@@ -83,15 +92,15 @@ TOOLS = [
      "description": "Save one of the user's presets, so they can pick it later in the app. Without `colors`, saves the whole "
                     "current look: colors, effect, speed, brightness and zone colors. With `colors`, only those colors. A preset "
                     "the user already has is replaced only with `replace`. Presets can't be deleted from here: the user does "
-                    "that in the app.",
+                    "that in the app. Returns the saved name and colors. To change the lights, use easyrgb_apply_look.",
      "inputSchema": {"type": "object", "properties": {
          "name": {"type": "string", "description": "Preset name, up to 40 characters"},
-         "colors": {"type": "array", "items": {"type": "string"}, "description": "2-5 hex colors like #FF2E88"},
+         "colors": {"type": "array", "items": {"type": "string"}, "description": "2-5 hex colors like #FF2E88. Left out: the current look"},
          "replace": {"type": "boolean", "description": "true only after the user agreed to replace the preset with this name"}},
          "required": ["name"]}},
 ]
 for _t in TOOLS:   # hints for the AI app: only one just reads, and only a replaced preset can't be brought back
-    _t["annotations"] = {"readOnlyHint": _t["name"] == "easyrgb_status", "destructiveHint": _t["name"] == "easyrgb_save_preset",
+    _t["annotations"] = {"readOnlyHint": _t["name"] == "easyrgb_get_status", "destructiveHint": _t["name"] == "easyrgb_save_preset",
                          "idempotentHint": True, "openWorldHint": False}
 
 
@@ -123,6 +132,8 @@ def ensure_app():
     """Start the EasyRGB app in the background if it is closed (tray icon, no window)."""
     if _running():
         return
+    if sys.platform != "win32":
+        raise RuntimeError("The lights are on a Windows PC and this server is running on another system. Run EasyRGB on that PC.")
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
     if FROZEN:
         cmd = [sys.executable, "--no-browser"]
@@ -147,7 +158,7 @@ def tool_status(_args):
              "type": d["type"], "leds": sum(z["leds"] for z in d["zones"]),
              **({"zones": [z.get("label") or z["name"] for z in d["zones"] if not z.get("hidden")]} if len(d["zones"]) > 1 else {})}
             for d in st.get("devices", [])]
-    return {"connected": st.get("connected"), "devices": devs,
+    return {"connected": st.get("connected"), "lights": "off" if st.get("off") else "on", "devices": devs,
             "look": {"colors": last.get("palette"), "brightness": last.get("brightness"), "mode": last.get("mode"),
                      "effect": ui.get("effect", "static"), "peripheral_effects": ui.get("pfx") or {}},
             "presets": list((st.get("palettes") or {}).keys()),
@@ -202,9 +213,11 @@ def tool_save_preset(args):
     return {"saved": name, "colors": _call("/api/preset", {"name": name, **only})["palettes"][name]}
 
 
-HANDLERS = {"easyrgb_status": tool_status, "easyrgb_apply_look": tool_apply,
-            "easyrgb_brightness": tool_brightness, "easyrgb_lights": tool_lights,
-            "easyrgb_set_device": tool_set_device, "easyrgb_save_preset": tool_save_preset}
+HANDLERS = {"easyrgb_get_status": tool_status, "easyrgb_apply_look": tool_apply,
+            "easyrgb_set_brightness": tool_brightness, "easyrgb_switch_lights": tool_lights,
+            "easyrgb_set_device": tool_set_device, "easyrgb_save_preset": tool_save_preset,
+            # names used up to 1.4: an AI app may still have the old list
+            "easyrgb_status": tool_status, "easyrgb_brightness": tool_brightness, "easyrgb_lights": tool_lights}
 
 
 # ---------------------------------------------------------------- MCP (JSON-RPC over stdio)

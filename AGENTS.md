@@ -24,9 +24,9 @@ instead of `python rgb_controller.py <command>` (same commands; no `bibliotecas`
 In the app, **Get colors from… → An AI on this PC** copies a request that sends you here. EasyRGB is already installed then: connect,
 apply the look (section 2) and skip the quick setup. Use the first way that works for you:
 
-1. **You have the `easyrgb_*` tools (MCP)**: call `easyrgb_status`. If it answers, you are connected; use
-   `easyrgb_apply_look`, `easyrgb_set_device` (one device only), `easyrgb_save_preset`, `easyrgb_brightness` and
-   `easyrgb_lights`. No terminal needed.
+1. **You have the `easyrgb_*` tools (MCP)**: call `easyrgb_get_status`. If it answers, you are connected; use
+   `easyrgb_apply_look`, `easyrgb_set_device` (one device only), `easyrgb_save_preset`, `easyrgb_set_brightness` and
+   `easyrgb_switch_lights`. No terminal needed.
 2. **You can run commands on this PC**: run `listar`. If it prints the devices, you are connected; apply looks with `ia`.
    - Installed app, in PowerShell: `& "<folder>\EasyRGB.exe" listar | Out-String`. **Keep the `| Out-String`**:
      EasyRGB.exe is a windowed program, and without it PowerShell doesn't wait and shows no output.
@@ -224,8 +224,11 @@ When the user asks for something like "when I open Valorant, make it red" or "di
 
 The person turns it on in the app (phone icon at the top). It shows a QR code and lists connected phones. It runs on port 6751, only while the option is on, and only on private networks: on a network Windows calls Public the port stays closed (Windows firewall rule `EasyRGB (celular)`, created by the installer or by the app, which asks for administrator). Code: `app/phone.py` and `app/phone.html`. The key is in `app/phone.json` (never share it). The phone server has its own short list of routes: never forward a request from it to the app's API. If a phone can't connect: the PC and phone are on the same Wi-Fi, the network is set to Private in Windows, and `firewall` in the app's window shows no warning.
 
-## Features added in 1.4.0
+## More of what the app does
 
+- Presets saved in the app or with `easyrgb_save_preset` keep the whole look: effect, speed, brightness and zone colors.
+- LED strips: `POST /api/strip` `{"device": 0, "zone": 5, "leds": 24}` says how many lights the strip on an ARGB output has, like
+  typing it in the Devices tab. Ask the person for the number: OpenRGB can't detect it.
 - Music: `music` style in `ui` is one of `fluxo`, `troca`, `piscar`, `onda`. It reads the PC's audio output (bass only), never the microphone.
 - Game cover: a game rule with `"preset": "@capa"` and a `"steam"` app id lights the PC with the colors of Steam's local cover. Nothing is downloaded.
 - Recent looks: the last 20 looks are in `app/history.json`. The app reads them, so don't write to that file.

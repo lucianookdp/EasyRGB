@@ -205,7 +205,7 @@ def _install_source(rc, info):
     git = shutil.which("git")
     if (rc.ROOT / ".git").exists() and git:
         def g(*a):
-            return subprocess.run([git, "-C", str(rc.ROOT), *a], capture_output=True, text=True, timeout=180,
+            return subprocess.run([git, "-C", str(rc.ROOT), *a], capture_output=True, encoding="utf-8", errors="replace", timeout=180,
                                   creationflags=NO_WINDOW)
         if g("status", "--porcelain", "--untracked-files=no").stdout.strip():
             raise RuntimeError("Esta pasta tem mudanças no código feitas à mão. Salve-as e atualize com 'git pull'.")

@@ -99,7 +99,7 @@ class TestDiagnostics(Base):
         self.assertIn("## Connect to EasyRGB", agents)
         prompt = HTML[HTML.index("function colorPrompt"):HTML.index("async function copyPromptQuick")]
         self.assertEqual(prompt.count("Connect to EasyRGB"), 2)   # pt e en
-        for tool in ("easyrgb_status", "easyrgb_apply_look"):
+        for tool in ("easyrgb_get_status", "easyrgb_apply_look"):
             self.assertEqual(prompt.count(tool), 2)
             self.assertIn(tool, agents)
 
@@ -115,6 +115,21 @@ class TestOutsideTheApp(unittest.TestCase):
                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.assertEqual(out.stderr, "")
         self.assertEqual(len(json.loads(out.stdout.splitlines()[1])["result"]["tools"]), 6)
+
+    def test_docs_list_every_ai_tool(self):
+        import mcp_server
+        for f in ("README.md", "README.pt-BR.md", "AGENTS.md"):
+            for t in mcp_server.TOOLS:
+                self.assertIn(t["name"], (ROOT / f).read_text(encoding="utf-8"), f)
+
+    def test_other_systems_get_a_quick_answer(self):   # um diretório de MCP roda em Linux: nada de esperar 90 s o app abrir
+        import mcp_server
+        with mock.patch.object(mcp_server, "_running", return_value=False), mock.patch.object(mcp_server.sys, "platform", "linux"), \
+                mock.patch.object(mcp_server.subprocess, "Popen") as opened:
+            r = mcp_server.handle({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "easyrgb_get_status"}})["result"]
+        self.assertTrue(r["isError"])
+        self.assertIn("Windows", r["content"][0]["text"])
+        opened.assert_not_called()
 
     def test_docs_do_not_mention_the_old_menu(self):   # o menu ⋯ virou a aba Ajustes na 1.5
         for f in [*ROOT.glob("*.md"), *(ROOT / ".github").rglob("*.yml")]:

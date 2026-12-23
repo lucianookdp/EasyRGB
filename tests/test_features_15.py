@@ -191,7 +191,11 @@ class TestAiOneDevice(ApiServer):
     def test_every_tool_says_what_it_does(self):
         for t in self.ai.TOOLS:
             self.assertTrue(t["title"] and t["name"] in self.ai.HANDLERS)
-        self.assertEqual([t["name"] for t in self.ai.TOOLS if t["annotations"]["readOnlyHint"]], ["easyrgb_status"])
+            self.assertRegex(t["name"], "^easyrgb_(get|apply|set|switch|save)_[a-z]+$")   # verbo_nome em todas
+            self.assertIn("Returns", t["description"])
+            for name, about in t["inputSchema"]["properties"].items():
+                self.assertTrue(about.get("description"), f"{t['name']}: falta explicar {name}")
+        self.assertEqual([t["name"] for t in self.ai.TOOLS if t["annotations"]["readOnlyHint"]], ["easyrgb_get_status"])
         self.assertEqual([t["name"] for t in self.ai.TOOLS if t["annotations"]["destructiveHint"]], ["easyrgb_save_preset"])
 
 

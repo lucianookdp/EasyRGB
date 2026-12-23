@@ -465,7 +465,7 @@ class TestMcpFuzz(unittest.TestCase):
         """Uma linha estragada não pode derrubar o servidor: o programa de IA perderia o EasyRGB até reabrir."""
         half = json.dumps("\ud83d")
         lines = ["", "null", "[" * 100000, '{"id": 1, "method": "tools/call", "params": {"name": []}}', f'{{"id": 2, "method": {half}}}',
-                 f'{{"id": {half}, "method": "ping"}}', '{"id": 3, "method": "tools/call", "params": {"name": "easyrgb_brightness"}}',
+                 f'{{"id": {half}, "method": "ping"}}', '{"id": 3, "method": "tools/call", "params": {"name": "easyrgb_set_brightness"}}',
                  '{"id": 4, "method": "ping"}']
         out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")   # como a saída de verdade: meio emoji não passa
         self.m.serve(io.StringIO("\n".join(lines)), out)

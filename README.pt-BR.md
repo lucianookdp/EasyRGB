@@ -22,6 +22,11 @@
   <img src="docs/demo.gif" alt="Clicar em presets e efeitos no EasyRGB muda as luzes na hora" width="720">
 </p>
 
+<p align="center">
+  <img src="docs/devices.png" alt="Aba Aparelhos: cada peça do PC com suas cores, zonas e efeito próprio" width="49%">
+  <img src="docs/automation.png" alt="Aba Automação: cores para cada jogo, modo noite e horários" width="49%">
+</p>
+
 > O app e a página do celular já vêm em português. Ele segue o idioma do Windows, ou você escolhe na aba **Ajustes**.
 
 ## Instalar
@@ -59,7 +64,7 @@ Prefere sem instalador? Baixe o **EasyRGB-windows.zip** em [Releases](../../rele
 | **Visuais recentes** | Volte a qualquer um dos seus últimos visuais em **Recentes**, ao lado dos presets, ou pelo ícone da bandeja. |
 | **Backup e desfazer** | Exporte suas configurações para um arquivo e importe em outro PC. **Desfazer tudo...** (com duas confirmações) deixa o PC como era antes. |
 | **Leve, pode ficar ligado** | Cerca de 50 MB em segundo plano e quase 0% de CPU com cores fixas. Fica na bandeja, perto do relógio, então não precisa fechar: fechar a janela mantém o app rodando, e só use Sair do EasyRGB no menu da bandeja se quiser parar. Efeitos animados, modo jogo e horários funcionam só enquanto ele roda. As partes pesadas (música, cores de imagem) só rodam enquanto você as usa. |
-| **Seu idioma** | Inglês, português, espanhol, francês e chinês simplificado já vêm no app. Qualquer outro idioma pode ser traduzido por uma IA (*Ajustes → Traduzir com IA*). Instalador em 30 idiomas. |
+| **Seu idioma** | Inglês, português, espanhol, francês e chinês simplificado já vêm no app, que segue o Windows ou o idioma que você escolher na aba **Ajustes**. Qualquer outro idioma pode ser traduzido por uma IA (*Ajustes → Traduzir com IA*). Instalador em 30 idiomas. |
 
 ### Controle pelo celular
 
@@ -76,6 +81,34 @@ Você nunca precisa de IA para usar o EasyRGB, mas ela agiliza algumas coisas.
 **Mude suas luzes conversando.** No EasyRGB abra *Ajustes → Conectar a uma IA* e clique em **Conectar** ao lado da sua IA. Um clique funciona para **Claude Desktop, Claude Code, Cursor, GitHub Copilot (VS Code), Windsurf, Gemini CLI, Codex e LM Studio**. Depois é só pedir: *"deixa tudo roxo"*, *"onda no teclado com as cores do GTA VI"*, *"brilho em 30%"*, *"apaga as luzes"*. Usa outro app com MCP? *Outra IA (configuração para copiar)* mostra as configurações para copiar (comando `EasyRGB.exe`, argumento `--mcp`).
 
 **Peça cores a uma IA.** Clique em **Pegar cores de… → Uma IA neste PC**. Ele copia um pedido pronto que diz à IA onde o EasyRGB está e como conectar. Cole numa IA que rode no seu PC, descreva um clima e ela aplica o visual. Um chat no navegador não alcança as suas luzes: escolha **Um chat no navegador**, e ele te devolve cores para colar na paleta.
+
+<details>
+<summary><b>Servidor MCP: as ferramentas e a configuração para qualquer app</b></summary>
+
+O EasyRGB vem com um servidor MCP local (stdio). Não precisa de conta nem de chave de API, e só conversa com o EasyRGB do seu PC.
+
+| Ferramenta | O que faz |
+|---|---|
+| `easyrgb_get_status` | Lê o visual, os aparelhos com suas zonas e os presets |
+| `easyrgb_apply_look` | Aplica cores ou um preset, com efeito, velocidade, direção e brilho |
+| `easyrgb_set_device` | Muda um aparelho ou uma zona (só o teclado, só a memória) |
+| `easyrgb_set_brightness` | Muda o brilho de todas as luzes |
+| `easyrgb_switch_lights` | Apaga as luzes ou acende de novo com o mesmo visual |
+| `easyrgb_save_preset` | Salva o visual de agora, ou uma paleta, como preset |
+
+```json
+{
+  "mcpServers": {
+    "easyrgb": {
+      "command": "C:\\Users\\VOCE\\AppData\\Local\\Programs\\EasyRGB\\EasyRGB.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+*Ajustes → Conectar a uma IA → Outra IA* mostra isso já com a pasta certa.
+</details>
 
 <details>
 <summary><b>Deixe uma IA configurar tudo a partir do código</b></summary>
