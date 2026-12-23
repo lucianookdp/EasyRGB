@@ -17,6 +17,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 from unittest import mock
 
@@ -27,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ["EASYRGB_NO_VENDORS"] = "1"
 os.environ["EASYRGB_NO_EXIT"] = "1"
 import rgb_controller as rc  # noqa: E402
+import updater  # noqa: E402
 from test_core import FakeClient, FakeDev, FakeMode, FakeZone, HAS_LIB, fake_pc  # noqa: E402
 
 DATA_FILES = {"STATE_FILE": "last_state.json", "CLAUDE_FILE": "claude_color.json", "PC_FILE": "pc.json",
@@ -42,10 +44,11 @@ class Isolated(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         shutil.copy(APP / "palettes.json", self.tmp / "palettes.json")
         self.patches = [mock.patch.object(rc, "HERE", self.tmp),
+                        mock.patch.object(tempfile, "tempdir", str(self.tmp)),   # as sobras de atualização também
                         mock.patch.object(rc, "PALETTES_FILE", self.tmp / "palettes.json")]
         self.patches += [mock.patch.object(rc, k, self.tmp / v) for k, v in DATA_FILES.items()]
         # nenhum teste (nem uma tarefa que sobre dele) pode abrir ou falar com o OpenRGB de verdade
-        self.patches += [mock.patch.object(rc, n, return_value=False) for n in ("openrgb_running", "start_openrgb")]
+        self.patches += [mock.patch.object(rc, n, return_value=False) for n in ("openrgb_running", "openrgb_open", "start_openrgb")]
         # nenhum teste pode registrar/remover a tarefa de inicialização do Windows de verdade
         self.patches.append(mock.patch.object(rc, "set_autostart", return_value=False))
         for p in self.patches:
@@ -54,9 +57,11 @@ class Isolated(unittest.TestCase):
         if hasattr(rc, "_pc_cache"):
             rc._pc_cache.update(key=None, v=None)
         rc._layout_mem.update(saved=None, file=None, applied=None, seen=None)
+        rc._night.update(clock=None, v=None, until=None, todo=False)
 
     def tearDown(self):
         rc._layout_mem.update(saved=None, file=None, applied=None, seen=None)
+        rc._night.update(clock=None, v=None, until=None, todo=False)
         rc.stop_effect()
         for p in self.patches:
             p.stop()
@@ -110,6 +115,55 @@ class TestCorruptFiles(Isolated):
         self.assertIn("my_presets", done)
         self.assertTrue((self.tmp / "antes-de-restaurar.json").exists())
 
+    # o app lia o arquivo estragado como vazio e gravava por cima: os presets da pessoa sumiam de vez
+    def test_saving_keeps_a_copy_of_the_broken_file(self):
+        good = json.dumps({"Meu": ["#FF0000"], "Outro": ["#0000FF"]})
+        for n, text in enumerate((good[:20], good[:-1] + ",}", f"[{good}]"), 1):   # cortado, vírgula a mais, lista
+            self.write("my_presets.json", text)
+            rc.save_user_preset("Novo", ["#00FF00"])
+            kept = self.tmp / f"my_presets.estragado-{n}.json"
+            with self.subTest(content=text):
+                self.assertEqual(rc.user_presets(), {"Novo": ["#00FF00"]})
+                self.assertTrue(kept.exists(), "o arquivo antigo foi apagado")
+                self.assertEqual(kept.read_text(encoding="utf-8"), text)
+        rc.save_user_preset("Mais um", ["#0000FF"])   # arquivo bom: não deixa cópia
+        self.assertEqual(len(list(self.tmp.glob("*.estragado-*"))), 3)
+
+    def test_saving_keeps_a_preset_the_app_cannot_use(self):
+        self.write("my_presets.json", json.dumps({"Com erro": ["#GG0000"], "Bom": ["#FF0000"]}))
+        rc.save_user_preset("Novo", ["#00FF00"])
+        rc.delete_user_preset("Bom")
+        self.assertEqual(rc._read_json(rc.USER_PRESETS_FILE), {"Com erro": ["#GG0000"], "Novo": ["#00FF00"]})
+
+    def test_file_with_a_bom_is_not_broken(self):   # o PowerShell põe essa marca no começo do arquivo
+        self.write("my_presets.json", "\ufeff" + json.dumps({"Meu": ["#FF0000"]}))
+        self.assertEqual(rc.user_presets(), {"Meu": ["#FF0000"]})
+        self.write("pc.json", "\ufeff" + json.dumps({"nicknames": {"0": "Placa"}}))
+        self.assertEqual(rc.load_pc(), {"nicknames": {"0": "Placa"}})
+
+    def test_text_reaches_the_disk_before_the_swap(self):   # senão, faltar luz logo depois deixa o arquivo vazio
+        order = []
+        with mock.patch.object(rc.os, "fsync", side_effect=lambda fd: order.append("disco")), \
+             mock.patch.object(rc.os, "replace", side_effect=lambda a, b: order.append("troca")):
+            rc._save(self.tmp / "my_presets.json", "{}")
+        self.assertEqual(order, ["disco", "troca"])
+
+    def test_screen_knows_which_file_is_broken(self):
+        srv = rc.Server(("127.0.0.1", 0), rc.Handler)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+
+        def broken(path, body=None):
+            req = urllib.request.Request(f"http://127.0.0.1:{srv.server_address[1]}{path}",
+                                         data=body and json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                return json.load(r).get("broken")
+        self.assertEqual(broken("/api/state"), [])
+        self.write("my_presets.json", "{")
+        self.assertEqual(broken("/api/state"), ["my_presets.json"])
+        self.assertEqual(broken("/api/preset", {"name": "Novo", "colors": ["#00FF00"]}), [])   # salvou: o aviso some
+
 
 # ------------------------------------------------------------------ API recebendo qualquer coisa
 POST_ROUTES = ["/api/apply", "/api/preview", "/api/effect", "/api/off", "/api/auto", "/api/quick", "/api/share",
@@ -123,7 +177,9 @@ BAD_BODIES = [{}, {"colors": "zz"}, {"colors": ["#GGGGGG", None, 5]}, {"colors":
               {"games": "x"}, {"confirm": "nao"}, {"app": "inexistente"}]
 
 
-class TestApiFuzz(Isolated):
+class ApiServer(Isolated):
+    """O servidor do app de verdade, numa porta livre, com aparelhos simulados."""
+
     def setUp(self):
         super().setUp()
         self.devs = fake_pc()
@@ -144,6 +200,7 @@ class TestApiFuzz(Isolated):
     def tearDown(self):
         self.srv.shutdown()
         self.srv.server_close()
+        rc.stop_effect()   # antes de tirar os aparelhos simulados
         for p in self.more:
             p.stop()
         super().tearDown()
@@ -162,6 +219,8 @@ class TestApiFuzz(Isolated):
         self.assertEqual(code, 200)
         json.loads(body)
 
+
+class TestApiFuzz(ApiServer):
     def test_every_route_answers_bad_input_with_json(self):
         import mcp_server
         with mock.patch.object(mcp_server, "connect_client", side_effect=ValueError("app desconhecido")):
@@ -169,7 +228,7 @@ class TestApiFuzz(Isolated):
                 for body in BAD_BODIES:
                     with self.subTest(route=route, body=str(body)[:60]):
                         code, data = self.raw(route, json.dumps(body).encode())
-                        self.assertIn(code, (200, 400, 404, 500))
+                        self.assertIn(code, (200, 400, 404), data)   # 500 = erro do app, não do pedido
                         out = json.loads(data)   # sempre JSON, nunca conexão cortada
                         if code != 200:
                             self.assertIn("error", out)
@@ -180,7 +239,7 @@ class TestApiFuzz(Isolated):
             for route in ("/api/apply", "/api/effect", "/api/preset", "/api/claude"):
                 with self.subTest(route=route, data=data):
                     code, out = self.raw(route, data)
-                    self.assertIn(code, (200, 400, 500))
+                    self.assertIn(code, (200, 400), out)
                     json.loads(out)
         self.alive()
 
@@ -264,6 +323,8 @@ class TestApiFuzz(Isolated):
             self.assertEqual(html.count("<script"), 1)
             self.assertIn(f'<script nonce="{nonce}">', html)
             self.assertIn("frame-ancestors 'none'", csp)
+            self.assertNotIn("http", csp)   # nada vem de fora: a tela abre igual sem internet
+            self.assertEqual(re.findall(r"""<(?:link|img|script)[^>]*(?:href|src)=["']?(?:https?:)?//[^>]*>""", html), [])
             seen.add(nonce)
         self.assertEqual(len(seen), 2)
 
@@ -440,14 +501,12 @@ class TestInstallScripts(unittest.TestCase):
                 compile(f.read_text(encoding="utf-8"), str(f), "exec")
 
     def test_prompts_match_everywhere(self):
-        """O prompt de configuração em inglês é o mesmo no README, no START-HERE e no botão do app."""
-        import re
-        html = (APP / "index.html").read_text(encoding="utf-8")
-        m = re.search(r"Set up EasyRGB on my PC[^`\n]*", html)
-        if not m:
-            self.skipTest("prompt não está no app")
-        prompt = m.group(0)
-        self.assertIn(prompt, (ROOT / "START-HERE.txt").read_text(encoding="utf-8"))
+        """O prompt de configuração do README é o mesmo do START-HERE, que tem também a versão em português."""
+        start = (ROOT / "START-HERE.txt").read_text(encoding="utf-8")
+        prompt = re.search(r"Set up EasyRGB on my PC[^`\n]*", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIsNotNone(prompt, "o prompt saiu do README")
+        self.assertIn(prompt[0].strip(), start)
+        self.assertIn("Configure o EasyRGB no meu PC", start)
 
 
 # ------------------------------------------------------------------ código: sem erro bobo
@@ -474,6 +533,16 @@ class TestCodeHygiene(unittest.TestCase):
                         continue   # a janela do app é para aparecer
                     with self.subTest(file=f.name, line=n.lineno):
                         self.fail(f"subprocess sem creationflags (pode piscar janela): {cmd[:60]}")
+
+    def test_no_function_is_defined_twice(self):
+        """A segunda apaga a primeira em silêncio: foi assim que o app passou a confundir OpenRGB aberto com pronto."""
+        import ast
+        for f in list(APP.glob("*.py")) + list((ROOT / "tests").glob("*.py")):
+            tree = ast.parse(f.read_text(encoding="utf-8"))
+            for scope in [tree] + [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]:
+                names = [n.name for n in scope.body if isinstance(n, (ast.FunctionDef, ast.ClassDef))]
+                with self.subTest(file=f.name, scope=getattr(scope, "name", None)):
+                    self.assertEqual([n for n in names if names.count(n) > 1], [])
 
     def test_javascript_parses(self):
         node = shutil.which("node")
@@ -506,7 +575,7 @@ class TestCodeHygiene(unittest.TestCase):
 
 
 # ------------------------------------------------------------------ segurança
-class TestSecurity(TestApiFuzz):
+class TestSecurity(ApiServer):
     """Um site aberto no navegador não pode mandar comandos para o EasyRGB (CSRF / DNS rebinding)."""
 
     def req(self, path, body=None, headers=None):
@@ -591,7 +660,61 @@ class TestSecurity(TestApiFuzz):
         self.alive()
 
 
-class TestErrorMessages(TestApiFuzz):
+class TestAiKeepsSettings(ApiServer):
+    """A ferramenta da IA promete manter o que não foi citado: do visual salvo, só muda o que foi pedido."""
+
+    def setUp(self):
+        super().setUp()
+        import mcp_server
+        self.ai = mcp_server
+        p = mock.patch.object(mcp_server, "BASE", self.base)
+        p.start()
+        self.addCleanup(p.stop)
+        self.look = {"palette": ["#112233", "#445566"], "brightness": 80, "mode": "zona", "devices": [0, 1, 3],
+                     "overrides": {"3": {"L5": "#FFFFFF"}}, "groups": [{"ids": [1, 2], "mode": "span"}],
+                     "hw": {"1": {"mode": "Chase", "speed": 70}},
+                     "ui": {"links": {"DRAM": "span"}, "effect": "static", "speed": 7, "dir": "cima", "music": "piscar",
+                            "preset": "Fire", "pfx": {"3": "onda"}, "pbri": {"3": 40}, "pspd": {"3": 9}},
+                     "layout": rc.layout_of(self.devs)}
+
+    def after(self, **args):
+        """O visual salvo depois do pedido da IA."""
+        rc._save(rc.STATE_FILE, json.dumps(self.look))
+        self.answer = self.ai.tool_apply(args)
+        return json.loads(rc.STATE_FILE.read_text(encoding="utf-8"))
+
+    def test_each_request_changes_only_itself(self):
+        for args, change in (({"brightness": 60}, {"brightness": 60}), ({"mode": "alternado"}, {"mode": "alternado"}),
+                             ({"effect": "respirar"}, {"ui": {**self.look["ui"], "effect": "respirar"}}),
+                             ({"speed": 2}, {"ui": {**self.look["ui"], "speed": 2}}),
+                             ({"direction": "baixo"}, {"ui": {**self.look["ui"], "dir": "baixo"}}),
+                             ({"peripheral_effects": {"placa": "ciclo"}},
+                              {"ui": {**self.look["ui"], "pfx": {"3": "onda", "0": "ciclo"}}}),
+                             ({"colors": ["#FF0000"]}, {"palette": ["#FF0000"], "ui": {**self.look["ui"], "preset": None}})):
+            with self.subTest(args=args):
+                self.assertEqual(self.after(**args), {**self.look, **change})
+
+    def test_preset_by_name_and_answer_to_the_ai(self):
+        name, colors = next(iter(rc.load_palettes().items()))
+        saved = self.after(preset=name.upper(), brightness=30)
+        self.assertEqual((saved["palette"], saved["brightness"], saved["ui"]["preset"]), (colors, 30, name))
+        self.assertEqual((self.answer["applied"], self.answer["colors"], self.answer["effect"]), (name, colors, "static"))
+        self.assertEqual(rc.load_claude()["active"]["name"], name)   # a tela aberta percebe e se atualiza
+
+    def test_bad_requests_change_nothing(self):
+        for args in ({"effect": "explodir"}, {"preset": "não existe"}):
+            with self.subTest(args=args), self.assertRaises(RuntimeError):
+                self.after(**args)
+            self.assertEqual(json.loads(rc.STATE_FILE.read_text(encoding="utf-8")), self.look)
+
+    def test_first_look_needs_colors(self):
+        with self.assertRaises(RuntimeError):
+            self.ai.tool_apply({"brightness": 50})
+        self.ai.tool_apply({"colors": ["#FF0000"]})
+        self.assertEqual(rc.load_state()["palette"], ["#FF0000"])
+
+
+class TestErrorMessages(ApiServer):
     """Erro vira mensagem que a pessoa entende; o detalhe técnico fica só no log."""
 
     def test_friendly_messages(self):
@@ -623,7 +746,7 @@ class TestErrorMessages(TestApiFuzz):
         with mock.patch.object(rc, "client", side_effect=ConnectionRefusedError()):
             code, data = self.raw("/api/apply", json.dumps({"colors": ["#FF0000"]}).encode())
         self.assertEqual(code, 503)
-        self.assertIn("Procurar dispositivos de novo", json.loads(data)["error"])
+        self.assertIn("Procurar de novo", json.loads(data)["error"])
 
 
 class TestUpdateSafety(Isolated):
@@ -645,16 +768,10 @@ class TestUpdateSafety(Isolated):
             z.writestr("EasyRGB/EasyRGB.exe", "x")
         info = {"available": True, "can_install": True, "latest": "9.9.9",
                 "url": f"https://github.com/{rc.REPO}/releases/download/v9.9.9/EasyRGB-windows.zip"}
-
-        class Resp(io.BytesIO):
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *a):
-                return False
         with mock.patch.object(rc, "check_update", return_value=info), mock.patch.object(rc, "FROZEN", True), \
-             mock.patch("urllib.request.urlopen", return_value=Resp(buf.getvalue())), \
-             mock.patch.object(rc, "_run_after_exit") as run:
+             mock.patch.object(rc, "ROOT", self.tmp), \
+             mock.patch("urllib.request.urlopen", return_value=FakeDownload(buf.getvalue())), \
+             mock.patch.object(updater, "_run_after_exit") as run:
             with self.assertRaises(RuntimeError):
                 rc.install_update()
             run.assert_not_called()
@@ -662,9 +779,9 @@ class TestUpdateSafety(Isolated):
 
 class FakeDownload:
     """Resposta de download falsa (o conteúdo de um zip)."""
-    def __init__(self, data):
+    def __init__(self, data, length=None):
         import io
-        self.b = io.BytesIO(data)
+        self.b, self.length = io.BytesIO(data), length or len(data)
 
     def read(self, *a):
         return self.b.read(*a)
@@ -688,7 +805,7 @@ class TestSourceUpdate(Isolated):
         self.info = {"available": True, "can_install": True, "latest": "9.9.9", "tag": "v9.9.9"}
         self.p2 = [mock.patch.object(rc, "ROOT", self.root), mock.patch.object(rc, "FROZEN", False),
                    mock.patch.object(rc, "check_update", return_value=self.info),
-                   mock.patch.object(rc, "_run_after_exit")]
+                   mock.patch.object(updater, "_run_after_exit")]
         for x in self.p2:
             x.start()
 
@@ -715,7 +832,7 @@ class TestSourceUpdate(Isolated):
         self.assertEqual((self.root / "app" / "rgb_controller.py").read_text(encoding="utf-8"), "novo")
         self.assertEqual((self.root / "README.md").read_text(encoding="utf-8"), "leia")
         self.assertEqual(json.loads((self.root / "app" / "pc.json").read_text(encoding="utf-8")), {"meu": "perfil"})
-        rc._run_after_exit.assert_called_once()   # fecha e abre de novo com o código novo
+        updater._run_after_exit.assert_called_once()   # fecha e abre de novo com o código novo
 
     def test_zip_update_rejects_tricks(self):
         bad = self.zip_of({"../../fora.txt": "x", "EasyRGB-9.9.9/app/rgb_controller.py": "novo"})
@@ -749,7 +866,7 @@ class TestSourceUpdate(Isolated):
              mock.patch.object(rc.subprocess, "run", side_effect=fake_run) as run, self.assertRaises(RuntimeError):
             rc.install_update()
         self.assertFalse(any("pull" in c[0][0] for c in run.call_args_list))
-        rc._run_after_exit.assert_not_called()
+        updater._run_after_exit.assert_not_called()
 
 
 class TestVendorKeepalive(Isolated):
@@ -757,7 +874,6 @@ class TestVendorKeepalive(Isolated):
 
     def setUp(self):
         super().setUp()
-        import vendors
         kb = FakeDev("PRO Gaming Keyboard", 5, [FakeZone("Keyboard", 2)], [FakeMode("Direct", 32, 1)])
         kb.leds = [type("L", (), {"name": "Key: A"})(), type("L", (), {"name": "Key: S"})()]
         kb.metadata = type("M", (), {"vendor": "Logitech"})()
@@ -909,6 +1025,33 @@ class TestDeviceLayout(Isolated):
             self.assertEqual(len(rc.vendor_devices(devs)), 1)   # sem layout salvo: o comportamento de antes
             rc._vend.update(t=0.0, devs=[], keys=[], sig=None)
 
+    @unittest.skipUnless(HAS_LIB, "precisa da biblioteca openrgb-python")
+    def test_nicknames_follow_each_device(self):
+        """O apelido foi salvo com o número daquele dia: sem o teclado, ou com ele em outro lugar, continua certo."""
+        pc = fake_pc()
+        nick = {"0": "Placa", "1": "Memória A", "2": "Memória B", "3": "Meu teclado"}
+        with mock.patch.object(rc, "client", return_value=FakeClient(pc)), mock.patch.dict(os.environ, {"EASYRGB_NO_VENDORS": "1"}):
+            rc.save_pc({"nicknames": nick})
+        for devs, want in ((pc, nick), (pc[:3], {k: nick[k] for k in "012"}), (pc[1:], {"0": "Memória A", "1": "Memória B", "2": "Meu teclado"}),
+                           (pc[3:] + pc[:3], {"0": "Meu teclado", "1": "Placa", "2": "Memória A", "3": "Memória B"})):
+            with self.subTest(n=[d.name for d in devs]):
+                self.assertEqual(rc.nicknames(devs), want)
+        self.assertEqual(rc._match_devices("meu teclado", pc), [3])      # a IA vê o apelido e pede por ele
+        self.assertEqual(rc._match_devices("memória b", pc), [2])
+        self.assertEqual(rc._match_devices("teclado", pc), [3])
+        self.assertEqual(rc._match_devices("ram", pc), [1, 2])
+
+    @unittest.skipUnless(HAS_LIB, "precisa da biblioteca openrgb-python")
+    def test_old_profile_learns_the_layout(self):
+        pc = fake_pc()
+        self.state(layout=rc.layout_of(pc))
+        self.write("pc.json", json.dumps({"nicknames": {"3": "Meu teclado"}, "vendors": {"logitech": {"enabled": True}}}))
+        self.tick(pc[3:] + pc[:3])
+        self.tick(pc[3:] + pc[:3])
+        saved = json.loads((self.tmp / "pc.json").read_text(encoding="utf-8"))
+        self.assertEqual(saved, {"nicknames": {"3": "Meu teclado"}, "vendors": {"logitech": {"enabled": True}}, "layout": rc.layout_of(pc)})
+        self.assertEqual(rc.nicknames(pc[3:] + pc[:3]), {"0": "Meu teclado"})
+
     def tick(self, devs, uptime=1000):
         c = FakeClient(devs)
         c.comms = mock.MagicMock()
@@ -1026,13 +1169,109 @@ class TestDiagnosticLog(Isolated):
         self.assertIn("paint-full", [x[3] for x in self.lines()])
 
 
+class TestPortInUse(Isolated):
+    """A porta da tela já ocupada: só a de outro EasyRGB é aberta; se for de outro programa, a pessoa é avisada."""
+
+    def test_only_another_easyrgb_is_opened(self):
+        class Other(BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"5")
+
+            def log_message(self, *a):
+                pass
+        for who, argv, opened, warned in ((rc.Handler, [], 1, 0), (Other, [], 0, 1), (Other, ["--background"], 0, 0), (None, [], 0, 1)):
+            srv = rc.Server(("127.0.0.1", 0), who or Other)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            port = srv.server_address[1]
+            if not who:   # ninguém atende: o próprio Windows reservou a porta
+                srv.shutdown()
+                srv.server_close()
+            with self.subTest(who=who, argv=argv), mock.patch.object(rc, "UI_PORT", port), mock.patch.object(sys, "argv", ["x", *argv]), \
+                    mock.patch.object(rc, "open_ui") as page, mock.patch.object(rc, "_alert", create=True) as alert, \
+                    mock.patch.object(rc, "_install_error_logging"), mock.patch.object(rc, "start_auto_engine", side_effect=AssertionError("abriu")), \
+                    mock.patch.object(rc, "Server", side_effect=PermissionError):
+                rc.serve()
+                self.assertEqual((page.call_count, alert.call_count), (opened, warned))
+            if who:
+                srv.shutdown()
+                srv.server_close()
+
+
+class TestOpenRGBConnection(unittest.TestCase):
+    """OpenRGB aberto não é OpenRGB pronto: ele leva segundos para responder e, aberto à mão, pode nem ter o servidor
+    ligado. O programa e a porta são simulados: o OpenRGB de verdade não é tocado."""
+
+    def setUp(self):
+        self.open = self.ready = False   # o programa existe / o servidor responde
+        self.launched = self.waits = 0
+        self.ready_at = None             # passa a responder depois de tantas esperas
+        sock = mock.Mock()
+        sock.connect.side_effect = self.connect
+        for p in (mock.patch("socket.socket", return_value=sock), mock.patch.object(rc.subprocess, "run", self.command),
+                  mock.patch.object(rc.time, "sleep", self.sleep), mock.patch.object(rc, "_client", None),
+                  mock.patch.object(rc, "OPENRGB_EXE", Path(sys.executable))):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def connect(self, address):
+        if not self.ready:
+            raise ConnectionRefusedError
+
+    def command(self, cmd, **kw):
+        if cmd[:2] == ["schtasks", "/run"]:   # o app abriu o OpenRGB com --server
+            self.launched += 1
+            self.open, self.ready_at = True, self.waits + 3
+        return mock.Mock(returncode=0, stdout="OpenRGB.exe   1234 Console" if self.open else "INFO: No tasks are running")
+
+    def sleep(self, seconds):
+        self.waits += 1
+        self.ready = self.ready or self.waits == self.ready_at
+
+    def test_open_is_not_ready(self):
+        self.open = True
+        self.assertFalse(rc.openrgb_running())
+        self.ready = True
+        self.assertTrue(rc.openrgb_running())
+
+    def test_waits_for_an_openrgb_that_is_still_opening(self):
+        self.open, self.ready_at = True, 3
+        self.assertTrue(rc.start_openrgb())
+        self.assertTrue(self.ready)
+        self.assertEqual(self.launched, 0)   # não abre um segundo
+
+    def test_starts_the_server_when_none_answers(self):
+        for is_open in (False, True):   # fechado, ou aberto à mão sem o servidor
+            with self.subTest(open=is_open):
+                self.open, self.ready, self.launched = is_open, False, 0
+                self.assertTrue(rc.start_openrgb())
+                self.assertTrue(self.ready)
+                self.assertEqual(self.launched, 1)
+
+    def test_does_not_insist_on_a_server_that_does_not_answer(self):
+        """Cada consulta da tela travava uns 20 s tentando 10 vezes falar com um servidor que não existia."""
+        self.open = True
+        lib = mock.Mock()
+        lib.OpenRGBClient.side_effect = ConnectionRefusedError
+        with mock.patch.dict(sys.modules, {"openrgb": lib}), self.assertRaises(RuntimeError):
+            rc.client(autostart=False)
+        self.assertEqual(lib.OpenRGBClient.call_count, 0)
+
+    def test_uninstall_closes_an_openrgb_that_does_not_answer(self):
+        self.open = True
+        with mock.patch.object(rc, "ask_running_app_to_quit"), mock.patch.object(rc, "stop_openrgb") as stop:
+            rc.cli(["sair", "--openrgb"])
+        stop.assert_called_once_with(ask=False)
+
+
 class TestUpdaterSurvivesAppExit(unittest.TestCase):
     """O atualizador precisa continuar vivo depois que o EasyRGB fecha (aberto pela tarefa do Windows, o
     EasyRGB leva junto tudo o que abriu): ele é aberto pelo WMI, fora do EasyRGB, e escondido."""
 
     def test_launches_through_wmi_hidden(self):
         with mock.patch.object(rc.subprocess, "run", return_value=subprocess.CompletedProcess([], 0)) as run,              mock.patch.object(rc.subprocess, "Popen") as popen, mock.patch.object(rc, "quit_app_now"):
-            rc._run_after_exit(Path(r"C:\Temp\O'Brientualizar.ps1"))
+            updater._run_after_exit(rc, Path(r"C:\Temp\O'Brientualizar.ps1"))
         ps = run.call_args[0][0][-1]
         self.assertIn("Win32_Process -MethodName Create", ps)
         self.assertIn("ShowWindow=[uint16]0", ps)
@@ -1041,7 +1280,7 @@ class TestUpdaterSurvivesAppExit(unittest.TestCase):
 
     def test_falls_back_if_wmi_fails(self):
         with mock.patch.object(rc.subprocess, "run", return_value=subprocess.CompletedProcess([], 9)),              mock.patch.object(rc.subprocess, "Popen") as popen, mock.patch.object(rc, "quit_app_now"):
-            rc._run_after_exit(Path(r"C:\Temptualizar.ps1"))
+            updater._run_after_exit(rc, Path(r"C:\Temptualizar.ps1"))
         popen.assert_called_once()
 
 
@@ -1087,7 +1326,7 @@ class TestNoSecretsInRepo(unittest.TestCase):
     def test_private_files_are_ignored(self):
         ign = (ROOT / ".gitignore").read_text(encoding="utf-8")
         for name in ("pc.json", "last_state.json", "automations.json", "my_presets.json", "claude_color.json",
-                     "*.log", "app/lib/"):
+                     "*.estragado-*", "*.log", "app/lib/"):
             with self.subTest(name=name):
                 self.assertIn(name, ign)
 

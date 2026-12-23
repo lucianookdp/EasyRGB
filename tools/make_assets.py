@@ -118,7 +118,7 @@ def social_preview():
     shot = ROOT / "docs" / "screenshot.png"
     if shot.exists():
         s = Image.open(shot).convert("RGB")
-        s = s.crop((0, 0, s.width, int(s.width * 0.75)))
+        s = s.crop((0, 0, s.width, min(s.height, int(s.width * 0.75))))
         s.thumbnail((500, 400))
         frame = Image.new("RGB", (s.width + 2, s.height + 2), (51, 51, 58))
         frame.paste(s, (1, 1))

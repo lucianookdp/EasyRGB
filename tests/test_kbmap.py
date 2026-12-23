@@ -72,6 +72,13 @@ class KeyboardMap(unittest.TestCase):
         self.assertIn("#27272a", r["svg"])
         self.assertEqual(r["extra"], 0)   # o Fn ocupa o lugar do Windows direito
 
+    def test_extra_lights_sit_above_the_keys_on_the_left(self):
+        n = names() + ["Logo", "Game Mode"]
+        svg = run([[n, []]])[0]["svg"]
+        at = {int(i): (float(x), float(y)) for i, x, y in re.findall(r'data-i="(\d+)" x="([\d.]+)" y="([\d.]+)"', svg)}
+        self.assertEqual([at.pop(len(n) - 2), at.pop(len(n) - 1)], [(0, 0), (1, 0)])
+        self.assertGreater(min(y for _, y in at.values()), 1)   # nenhuma tecla fica embaixo delas
+
     def test_huge_extra_list_is_capped(self):
         n = names() + [f"Key: X{i}" for i in range(500)]
         r = run([[n, []]])[0]

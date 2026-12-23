@@ -73,7 +73,7 @@ body:
     id: diag
     attributes:
       label: Diagnostic report (optional)
-      description: In EasyRGB, open the **⋯** menu and click **Report a problem**. It copies this report. Paste it here. It has no username or folders.
+      description: In EasyRGB, open the **Settings** tab and click **Report**. It copies this report. Paste it here. It has no username or folders.
       render: json
   - type: textarea
     id: diary

@@ -23,6 +23,9 @@ import json
 import math
 import os
 import re
+import select
+import shutil
+import struct
 import subprocess
 import sys
 import threading
@@ -37,40 +40,51 @@ SRC = Path(__file__).resolve().parent
 # HERE = dados que mudam (estado, perfil do PC, presets do usuário, log); RES = arquivos que vêm com o app.
 HERE = Path(sys.executable).resolve().parent / "app" if FROZEN else SRC
 RES = Path(getattr(sys, "_MEIPASS", SRC))
-ROOT = HERE.parent   # pasta do EasyRGB (OpenRGB, instalador, configurado.ok)
+ROOT = HERE.parent   # pasta do EasyRGB
 if FROZEN:
     HERE.mkdir(exist_ok=True)
 sys.path.insert(0, str(SRC))
 import phone  # noqa: E402  (controlar pelo celular)
+import automation  # noqa: E402  (jogos, horários e modo noite)
+from automation import (  # noqa: E402, F401  (também para os testes)
+    KNOWN_GAMES, _auto, _night, auto_tick, chose_colors, clock, due_schedules, find_installed_games, game_cover_colors, game_look,
+    game_rule, level, load_auto, night_now, night_tick, rule_look, run_schedule, running_processes, save_auto, set_level,
+    start_auto_engine)
+import updater  # noqa: E402  (atualização pelo GitHub)
 import vendors  # noqa: E402  (pontes com G HUB e outros programas de fabricante)
+from storage import broken as _broken, read_json as _read_json, save as _save  # noqa: E402
+
+automation.rc = sys.modules[__name__]
 # Bibliotecas ficam dentro do app, separadas por versão do Python (Pillow e outras têm partes compiladas:
 # as de um Python não servem em outro). Se o Python do PC mudar, o app instala de novo sozinho.
 LIB = HERE / "lib" / f"py{sys.version_info[0]}{sys.version_info[1]}"
-REQUIREMENTS = ["openrgb-python", "pycaw", "comtypes", "pystray", "pillow", "segno", "pyaudiowpatch"]
+REQUIREMENTS = SRC / "requirements.txt"   # versões fixas, com SHA-256
 sys.path.insert(0, str(HERE / "lib"))   # pasta antiga: só as bibliotecas sem partes compiladas servem
 sys.path.insert(0, str(LIB))
 
 
 def ensure_libs():
     """Instala as bibliotecas para o Python atual, uma vez (usa a internet só nessa hora)."""
-    want = " ".join(REQUIREMENTS)
+    if FROZEN:   # o .exe já vem com tudo
+        return True
+    want = sys.version + "\n" + REQUIREMENTS.read_text(encoding="utf-8")
     try:
         have = (LIB / ".ok").read_text(encoding="utf-8")
     except OSError:
         have = None
-    if FROZEN or (have is not None and want in have):   # .exe já vem com tudo; lista mudou: instala de novo
+    if have == want:   # lista mudou: instala de novo
         return True
     py = Path(sys.executable).with_name("python.exe")
     exe = py if py.exists() else Path(sys.executable)
     try:
         r = subprocess.run([str(exe), "-m", "pip", "install", "--disable-pip-version-check", "-q", "--upgrade",
-                            "--target", str(LIB), *REQUIREMENTS], capture_output=True, text=True, timeout=900,
+                            "--target", str(LIB), "--require-hashes", "-r", str(REQUIREMENTS)], capture_output=True, text=True, timeout=900,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except Exception as e:
         print("Não consegui instalar as bibliotecas:", e)
         return False
     if r.returncode == 0:
-        (LIB / ".ok").write_text(sys.version + "\n" + " ".join(REQUIREMENTS), encoding="utf-8")
+        (LIB / ".ok").write_text(want, encoding="utf-8")
         import importlib
         importlib.invalidate_caches()
         return True
@@ -81,10 +95,14 @@ def ensure_libs():
 PALETTES_FILE = RES / "palettes.json"
 STATE_FILE = HERE / "last_state.json"
 CLAUDE_FILE = HERE / "claude_color.json"
-OPENRGB_EXE = ROOT / "OpenRGB" / "OpenRGB Windows 64-bit" / "OpenRGB.exe"
+# O OpenRGB é o único que roda como administrador. Por isso fica onde só um administrador altera os arquivos, com os
+# ajustes dele também ali (ele carrega os plugins que achar ao lado). Quem põe ali é o "1-Configurar (admin).ps1"
+PROTECTED = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "EasyRGB"
+OPENRGB_EXE = PROTECTED / "OpenRGB 1.1" / "OpenRGB.exe"
+OPENRGB_TASK = "EasyRGB OpenRGB"
 APP_NAME = "EasyRGB"
 REPO = "lucianookdp/EasyRGB"   # de onde vêm as atualizações (GitHub Releases)
-VERSION = "1.4.0"
+VERSION = "1.5.0"
 UI_PORT = 6750
 SDK_PORT = 6742
 
@@ -170,6 +188,11 @@ def colors_for_device(dev, palette, mode, offset=0.0, zone_over=None):
     return out
 
 
+def clean_groups(groups):
+    """Os grupos de módulos que fazem sentido (vêm da tela, de uma IA ou de um arquivo antigo)."""
+    return [g for g in groups if isinstance(g, dict) and isinstance(g.get("ids"), list)] if isinstance(groups, list) else []
+
+
 def plan_colors(devs, ids, palette, mode, offset, overrides, groups):
     """Calcula as cores de cada dispositivo.
     groups: [{"ids": [1, 2], "mode": "mirror" | "span"}]
@@ -216,6 +239,7 @@ def plan_colors(devs, ids, palette, mode, offset, overrides, groups):
 
 # ---------------------------------------------------------------- OpenRGB
 def openrgb_running():
+    """O servidor do OpenRGB responde. O programa estar aberto não basta: para isso existe o openrgb_open()."""
     import socket
     s = socket.socket()
     s.settimeout(0.4)
@@ -229,19 +253,33 @@ def openrgb_running():
 
 
 def start_openrgb():
-    """Abre o OpenRGB minimizado com o servidor SDK (como admin, para acessar o chip RGB da placa)."""
+    """Abre o OpenRGB como servidor SDK, como administrador (para acessar o chip RGB da placa), pela tarefa do Windows
+    que o configurador criou: não pede permissão."""
     if openrgb_running():
         return True
-    if not OPENRGB_EXE.exists():
-        raise RuntimeError(f"OpenRGB não encontrado em {OPENRGB_EXE}. Rode o instalador primeiro.")
+    # aberto e mudo: quase sempre só está iniciando (4 a 8 s). Espera, para não abrir um segundo ao mesmo tempo
+    if openrgb_open() and _wait_openrgb(20):
+        return True
+    if not OPENRGB_EXE.exists():   # primeira vez, ou acabou de atualizar da 1.4, que tinha o OpenRGB na pasta do EasyRGB
+        setup()
+        if not OPENRGB_EXE.exists():
+            raise RuntimeError("Falta instalar o OpenRGB. Tente de novo e aceite o pedido de administrador do Windows.")
+    if subprocess.run(["schtasks", "/run", "/tn", OPENRGB_TASK], capture_output=True,
+                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode == 0:
+        return _wait_openrgb(60)
+    # sem a tarefa (a pessoa usa uma conta comum do Windows): pede administrador
     # só "--server": o OpenRGB roda como servidor invisível, sem janela e sem ícone próprio na bandeja
     # (o ícone que aparece é só o do EasyRGB). "--startminimized" criaria um segundo ícone.
-    args = "--server --noautoconnect"
-    ps = (f"Start-Process -FilePath '{_ps(OPENRGB_EXE)}' -ArgumentList '{args}' -Verb RunAs -WindowStyle Hidden "
+    args = f'--server --noautoconnect --config "{PROTECTED / "config"}"'
+    ps = (f"Start-Process -FilePath '{_ps(OPENRGB_EXE)}' -ArgumentList '{_ps(args)}' -Verb RunAs -WindowStyle Hidden "
           f"-WorkingDirectory '{_ps(OPENRGB_EXE.parent)}'")
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=False,
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))   # sem piscar janela (atrapalha jogos)
-    for _ in range(60):  # a detecção de hardware leva alguns segundos
+    return _wait_openrgb(60)
+
+
+def _wait_openrgb(tries):
+    for _ in range(tries):  # a detecção de hardware leva alguns segundos
         if openrgb_running():
             time.sleep(1.5)
             return True
@@ -262,6 +300,46 @@ def wait_for_devices(cl, expected, timeout=20, step=1.0):
     return len(cl.devices)
 
 
+def _saved_count():
+    """Quantos aparelhos o OpenRGB mostrava quando o visual foi salvo."""
+    return len([x for x in saved_layout() if not x.startswith("virtual:")])
+
+
+def _fix_library():
+    """Dois ajustes na biblioteca do OpenRGB."""
+    from openrgb import network, orgb, utils
+    if hasattr(orgb.Zone, "leds_max"):
+        return
+    # 1. ela lê quantas luzes cada saída aceita (mínimo e máximo) e joga fora; a tela precisa disso
+    read_zone = orgb.Zone._update
+
+    def _update(self, data):
+        self.leds_min, self.leds_max = data.leds_min, data.leds_max
+        read_zone(self, data)
+    orgb.Zone.leds_min = orgb.Zone.leds_max = 0
+    orgb.Zone._update = _update
+    # 2. o OpenRGB 1.1 às vezes esquece uma pergunta na fila do aparelho até chegar outro pacote para ele, e as luzes ficavam
+    # 10 s paradas esperando. Sem resposta em 0,1 s, um pacote de cor vazio acorda a fila (ele recusa: não muda luz nenhuma)
+    net = network.NetworkClient
+    ask, read = net.requestDeviceData, net.read
+
+    def request_awake(self, device):
+        self.asked = device
+        try:
+            ask(self, device)
+        finally:
+            self.asked = None
+
+    def read_awake(self):
+        for _ in range(100):   # 10 s, o limite da biblioteca
+            if self.asked is None or not self.connected or select.select([self.sock], [], [], 0.1)[0]:
+                return read(self)
+            self.sock.send(struct.pack("4sIII", b"ORGB", self.asked, utils.PacketType.RGBCONTROLLER_UPDATELEDS, 0))
+        self.stop_connection()
+        raise utils.OpenRGBDisconnected("sem resposta")
+    net.asked, net.requestDeviceData, net.read = None, request_awake, read_awake
+
+
 def client(refresh=False, autostart=True):
     """Conexão com o OpenRGB. refresh=True relê a lista de dispositivos (mais lento)."""
     global _client
@@ -279,12 +357,13 @@ def client(refresh=False, autostart=True):
             if not autostart or not start_openrgb():
                 raise RuntimeError("OpenRGB não está rodando (servidor SDK na porta 6742).")
         from openrgb import OpenRGBClient
+        _fix_library()
         last = None
         for _ in range(10):
             try:
                 _client = OpenRGBClient("127.0.0.1", SDK_PORT, APP_NAME)
                 if fresh:
-                    wait_for_devices(_client, len([x for x in saved_layout() if not x.startswith("virtual:")]))
+                    wait_for_devices(_client, _saved_count())
                 diag("openrgb-connected", devices=[getattr(d, "name", None) for d in _client.devices])
                 return _client
             except Exception as e:  # servidor ainda subindo
@@ -354,6 +433,14 @@ def layout_of(devs):
     return [("virtual:" if isinstance(d, vendors.VirtualDevice) else "") + _maker(d).strip() for d in devs]
 
 
+def layout_now():
+    """A lista de aparelhos de agora, ou None com o OpenRGB fechado."""
+    try:
+        return layout_of(all_devices(client(autostart=False)))
+    except Exception:
+        return None
+
+
 def saved_layout():
     """Layout do estado salvo (lido do disco uma vez; o app atualiza a cópia ao salvar)."""
     if _layout_mem["saved"] is None or _layout_mem["file"] != str(STATE_FILE):
@@ -363,12 +450,14 @@ def saved_layout():
 
 
 def remember_layout(lay):
-    """Estado salvo antes desta versão (sem layout): guarda o layout completo assim que ele aparece."""
-    L = _read_json(STATE_FILE)
-    if L and not L.get("layout"):
-        L["layout"] = lay
-        _save(STATE_FILE, json.dumps(L, ensure_ascii=False))
-        _layout_mem.update(saved=list(lay), file=str(STATE_FILE))
+    """Visual e perfil do PC salvos por uma versão antiga (sem layout): guarda o layout completo assim que ele aparece."""
+    lay = saved_layout() or lay
+    for f in (STATE_FILE, PC_FILE):
+        d = _read_json(f)
+        if d and not d.get("layout"):
+            d["layout"] = lay
+            _save(f, json.dumps(d, ensure_ascii=False))
+    _layout_mem.update(saved=list(lay), file=str(STATE_FILE))
 
 
 def id_map(old, new):
@@ -511,13 +600,78 @@ def _vendor_name(d):
     return str(getattr(getattr(d, "metadata", None), "vendor", "") or "").strip()
 
 
+def _zone_info(z):
+    lo, hi = getattr(z, "leds_min", 0), getattr(z, "leds_max", 0)
+    return {"name": z.name, "leds": len(z.leds), **({"min": lo, "max": hi} if hi > lo else {})}   # com limites: fita
+
+
+def zone_tags(dev):
+    """O que a pessoa mudou na lista de zonas de um aparelho: {número da zona: {"label": nome dado, "hidden": True}}."""
+    mine = _read_json(HERE / "settings.json").get("zones")
+    mine = mine.get(layout_of([dev])[0]) if isinstance(mine, dict) else None
+    out = {}
+    for i, z in enumerate(dev.zones):
+        t = mine.get(f"{i}:{z.name}") if isinstance(mine, dict) else None
+        if isinstance(t, dict):
+            label = t.get("label")
+            out[i] = {**({"label": label} if label and isinstance(label, str) else {}), **({"hidden": True} if t.get("hidden") is True else {})}
+    return out
+
+
+def _zones_info(dev):
+    tags = zone_tags(dev)
+    return [{**_zone_info(z), **tags.get(i, {})} for i, z in enumerate(dev.zones)]
+
+
+def zone_names(dev):
+    return [z.get("label") or z["name"] for z in _zones_info(dev)]
+
+
+def _find_zone(dev, zone):
+    devs = all_devices(client(refresh=True))
+    if any(type(n) is not int or n < 0 for n in (dev, zone)) or dev >= len(devs) or zone >= len(devs[dev].zones):
+        raise ValueError("Não achei essa saída. Procure os aparelhos de novo.")
+    return devs[dev], devs[dev].zones[zone]
+
+
+def set_zone(dev, zone, name=None, hidden=None):
+    """Nome dado pela pessoa a uma zona ("" = o original) e se ela aparece na lista. Nenhuma luz muda por isso.
+    Guardado pelo nome do aparelho: continua valendo se a ordem da lista mudar."""
+    d, z = _find_zone(dev, zone)
+    if not isinstance(name, (str, type(None))) or not isinstance(hidden, (bool, type(None))):
+        raise ValueError("Pedido inválido")
+    tag = zone_tags(d).get(zone, {})
+    if name is not None:
+        name = name.strip()[:40]
+        tag["label"] = "" if name == z.name else name
+    if hidden is not None:
+        tag["hidden"] = hidden
+    mine, key = _read_json(HERE / "settings.json").get("zones"), layout_of([d])[0]
+    mine = mine if isinstance(mine, dict) else {}
+    own = mine[key] if isinstance(mine.get(key), dict) else {}
+    save_setting(zones={**mine, key: {**own, f"{zone}:{z.name}": {k: v for k, v in tag.items() if v}}})
+
+
+def resize_zone(dev, zone, leds):
+    """Quantas luzes tem a fita ligada numa saída. O OpenRGB começa com 0 (a fita não acende) e guarda o número."""
+    _, z = _find_zone(dev, zone)
+    if type(leds) is not int or not (i := _zone_info(z)).get("min", 1) <= leds <= i.get("max", 0):
+        raise ValueError("Esse número não serve para esta saída.")
+    stop_effect()   # um quadro com o número antigo de luzes seria recusado
+    with _lock:
+        z.resize(leds)
+    diag("strip-size", id=dev, zone=z.name, leds=leds)
+    if load_state() and not _lights["off"] and not _lights["away"]:
+        restore_look()
+
+
 def device_info():
     c = client(refresh=True, autostart=False)
     return [{"id": i, "name": d.name, "type": dev_type(d),
              "backend": getattr(d, "backend", None) or (vendor_route(d).key if vendor_route(d) else "openrgb"),
              "effects": [] if vendor_route(d) or isinstance(d, vendors.VirtualDevice) else hw_effects(d),
              "persist": persist_kind(d), "vendor": _vendor_name(d),
-             "zones": [{"name": z.name, "leds": len(z.leds)} for z in d.zones],
+             "zones": _zones_info(d),
              **({"led_names": [getattr(l, "name", "") for l in getattr(d, "leds", None) or []]}
                 if dev_type(d) == "KEYBOARD" else {})}
             for i, d in enumerate(all_devices(c))]
@@ -567,8 +721,7 @@ def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, o
     if devices is not None:
         devices = [int(d) for d in devices if str(d).lstrip("-").isdigit()] if isinstance(devices, (list, tuple)) else None
     overrides = {str(k): v for k, v in overrides.items() if isinstance(v, dict)} if isinstance(overrides, dict) else {}
-    groups = [g for g in groups if isinstance(g, dict) and isinstance(g.get("ids"), list)] \
-        if isinstance(groups, list) else []
+    groups = clean_groups(groups)
     ui = ui if isinstance(ui, dict) else {}
     from openrgb.utils import RGBColor
     hw = {str(k): v for k, v in (hw if isinstance(hw, dict) else {}).items() if isinstance(v, dict) and v.get("mode")}
@@ -578,6 +731,7 @@ def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, o
     if remember and not fast:
         _last.update(palette=list(palette), brightness=brightness, mode=mode, devices=devices, overrides=overrides,
                      groups=groups, hw=hw, ui=ui, dev_bri=dev_bri)
+    shown = level(brightness)
     for attempt in (1, 2):
         try:
             c = client()
@@ -594,24 +748,24 @@ def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, o
                     if _lights["away"]:   # PC dormindo: fica apagado; o visual é pintado quando ele voltar
                         report.append({"id": idx, "device": dev.name, "leds": len(cols), "ok": True})
                         continue
-                    bri = brightness * max(0, min(100, float(dev_bri.get(str(idx), 100)))) / 100
+                    bri = shown * max(0, min(100, float(dev_bri.get(str(idx), 100)))) / 100
                     if frame:
                         cols = frame(idx, dev, cols)
-                        sig = (round(bri), tuple(cols))
+                    sc = [scale(x, bri) for x in cols]
+                    if frame:
                         last = _sent.get(idx)
                         # nada mudou neste aparelho: não manda de novo, mas reenvia a cada RESEND s (um quadro
                         # parado, como a ondulação sem teclas apertadas, cobre o G HUB se ele reassumir o teclado)
-                        if last and last[0] == sig and time.time() - last[1] < RESEND:
+                        if last and last[0] == sc and time.time() - last[1] < RESEND:
                             _stat(idx, dev, "skipped")
                             report.append({"id": idx, "device": dev.name, "leds": len(cols), "ok": True})
                             continue
-                        _sent[idx] = (sig, time.time())
+                        _sent[idx] = (sc, time.time())
                     elif not fast:
                         _sent.pop(idx, None)
                     try:
                         vb = vendor_route(dev)
                         if vb:   # pinta por cima do programa do fabricante, sem brigar com ele
-                            sc = [scale(x, bri) for x in cols]
                             if not vb.paint_keys([getattr(l, "name", "") for l in dev.leds], sc):
                                 raise RuntimeError(f"{vb.app} não respondeu")
                             _stat(idx, dev, "sent", sc)
@@ -620,16 +774,15 @@ def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, o
                         if str(idx) in hw:
                             if not fast:  # efeitos animados do app não mexem em quem usa efeito do chip
                                 h = hw[str(idx)]
-                                apply_hw(idx, dev, h["mode"], float(h.get("speed", 50)),
-                                         [scale(x, bri) for x in cols],
+                                apply_hw(idx, dev, h["mode"], float(h.get("speed", 50)), sc,
                                          [scale(x, bri) for x in palette], save, RGBColor)
                                 report.append({"id": idx, "device": dev.name, "leds": len(cols), "ok": True})
                             continue
                         _hw_cache.pop(idx, None)
                         if not fast:
                             prepare_device(dev)
-                        dev.set_colors([RGBColor(*scale(x, bri)) for x in cols], fast=fast)
-                        _stat(idx, dev, "sent", [scale(x, bri) for x in cols[:3]])
+                        dev.set_colors([RGBColor(*x) for x in sc], fast=fast)
+                        _stat(idx, dev, "sent", sc)
                         if save:
                             try:
                                 dev.save_mode()
@@ -651,21 +804,24 @@ def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, o
             if attempt == 2:
                 raise
     if not fast:
-        diag("paint-full", persist=persist, mode=mode, brightness=brightness,
+        diag("paint-full", persist=persist, mode=mode, brightness=shown,
              devices=[{"id": r["id"], "name": r.get("device"), "ok": r.get("ok"), **({"error": r["error"]} if r.get("error") else {}),
                        "via": _via(devs[r["id"]]), **({"hw": hw[str(r["id"])].get("mode")} if str(r["id"]) in hw else {})}
                       for r in report])
     if not fast:   # a lista de aparelhos com que o visual foi pintado (layout_tick repinta se ela mudar)
         _layout_mem["applied"] = layout_of(devs)
     if persist and not fast:
-        lay = layout_of(devs)
-        _layout_mem.update(saved=lay, file=str(STATE_FILE))
-        _save(STATE_FILE, json.dumps({
-            "palette": [to_hex(x) for x in palette], "brightness": brightness, "mode": mode,
-            "devices": devices, "overrides": overrides or {}, "groups": groups or [], "hw": hw, "ui": ui or {},
-            "layout": lay},
-            ensure_ascii=False))
+        _save_look(palette, brightness, mode, devices, overrides, groups, hw, ui, layout_of(devs))
     return report
+
+
+def _save_look(palette, brightness, mode, devices, overrides, groups, hw, ui, lay):
+    """Grava o visual da pessoa. lay: a lista de aparelhos a que os números (devices, overrides...) se referem."""
+    _layout_mem.update(saved=lay, file=str(STATE_FILE))
+    _save(STATE_FILE, json.dumps({
+        "palette": [to_hex(x) for x in palette], "brightness": brightness, "mode": mode, "devices": devices,
+        "overrides": overrides or {}, "groups": groups or [], "hw": hw or {}, "ui": ui or {}, "layout": lay},
+        ensure_ascii=False))
 
 
 def turn_off():
@@ -676,7 +832,7 @@ def turn_off():
 
 def _blackout(c):
     with _lock:
-        for dev in all_devices(c):
+        for idx, dev in enumerate(all_devices(c)):
             try:
                 vb = vendor_route(dev)
                 if vb:   # teclado pintado pelo G HUB: apaga por ele, sem brigar
@@ -690,10 +846,10 @@ def _blackout(c):
 # ---------------------------------------------------------------- efeitos animados pelo app
 # Funcionam em qualquer dispositivo, mas só enquanto o EasyRGB está aberto.
 EFFECTS = ("fluir", "respirar", "ciclo", "arcoiris", "musica", "onda", "estrelas", "tela", "teclas")
-SPATIAL = {"onda": 20, "estrelas": 15, "tela": 12, "teclas": 30}   # efeitos LED por LED -> quadros por segundo
+SPATIAL = {"onda": 20, "arcoiris": 20, "fluir": 20, "estrelas": 15, "tela": 12, "teclas": 30}   # efeitos LED por LED -> quadros por segundo
 MUSIC_STYLES = ("fluxo", "troca", "piscar", "onda")
 WAVE_DIRS = ("direita", "esquerda", "baixo", "cima", "centro", "dentro")
-RAINBOW = [(255, 0, 0), (255, 140, 0), (255, 255, 0), (0, 255, 60), (0, 200, 255), (60, 0, 255), (220, 0, 255)]
+RAINBOW = [(255, 0, 0), (255, 255, 0), (0, 255, 0), (0, 255, 255), (0, 0, 255), (255, 0, 255)]   # a mistura entre elas dá o espectro inteiro
 
 
 class AudioMeter:
@@ -839,19 +995,6 @@ def music_colors(palette, cols, pos, ctx):
     return [gradient(palette, 1, ((abs(x - 0.5) * 1.4 - shift) % 1.0) or 1e-6)[0] for x, _ in pos]
 
 
-def _frame(kind, palette, brightness, t, speed):
-    """Paleta, brilho e deslocamento de um quadro da animação."""
-    f = speed / 20.0  # velocidade 1..10 -> 0.05..0.5 voltas por segundo
-    if kind == "respirar":
-        import math
-        return palette, brightness * (0.08 + 0.92 * (0.5 - 0.5 * math.cos(2 * math.pi * t * f * 1.5))), 0
-    if kind == "ciclo":
-        return gradient(palette, 1, ((t * f * 0.6) % 1.0) or 1e-6), brightness, 0
-    if kind == "arcoiris":
-        return RAINBOW, brightness, ((t * f) % 1.0) or 1e-6
-    return palette, brightness, ((t * f) % 1.0) or 1e-6   # fluir
-
-
 _pos_cache = {}
 
 
@@ -991,7 +1134,7 @@ def friendly_error(exc):
     if type(exc).__module__ == "urllib.error":
         return 503, "Não consegui acessar a internet. Confira a conexão e tente de novo."
     if isinstance(exc, (ConnectionError, TimeoutError, OSError)):
-        return 503, "Não consegui falar com o OpenRGB. Abra o menu ⋯, clique em Procurar dispositivos de novo e tente outra vez."
+        return 503, "Não consegui falar com o OpenRGB. Na aba Aparelhos, clique em Procurar de novo e tente outra vez."
     return 500, "Algo deu errado aqui dentro. O detalhe foi salvo em app/easyrgb.log."
 
 
@@ -1041,10 +1184,10 @@ def effect_colors(kind, palette, cols, pos, kb, now, speed, ctx):
         return [tuple(round(v * k) for v in c) for c in cols]
     if kind == "ciclo":
         return [gradient(palette, 1, ((now * f * 0.6) % 1.0) or 1e-6)[0]] * n
-    if kind == "fluir":
-        return gradient(palette, n, ((now * f) % 1.0) or 1e-6)
-    if kind == "arcoiris":
-        return gradient(RAINBOW, n, ((now * f) % 1.0) or 1e-6)
+    if kind == "fluir":   # a onda andando para o outro lado
+        return wave_colors(palette, pos, -now, speed)
+    if kind == "arcoiris":   # corre pelas luzes como nos outros programas de RGB, o dobro da onda (velocidade 5: uma volta em 2 s)
+        return wave_colors(RAINBOW, pos, now, speed * 2, ctx["dir"])
     if kind == "musica":
         return music_colors(palette, cols, pos, ctx)
     if kind == "onda":
@@ -1058,13 +1201,21 @@ def effect_colors(kind, palette, cols, pos, kb, now, speed, ctx):
     return cols
 
 
+def _own_leds(dev, over):
+    """LEDs com cor escolhida à mão (zona inteira ou tecla)."""
+    over, out, at = over if isinstance(over, dict) else {}, set(), 0
+    for zi, z in enumerate(getattr(dev, "zones", [])):
+        if over.get(str(zi)):
+            out.update(range(at, at + len(z.leds)))
+        at += len(z.leds)
+    return out | {int(k[1:]) for k in over if k[:1] == "L" and k[1:].isdigit()}
+
+
 def start_effect(palette, brightness, mode, devices, speed, overrides=None, groups=None, kind="fluir", hw=None,
                  opts=None):
-    stop_effect()
     opts = opts if isinstance(opts, dict) else {}
     kind = kind if kind in EFFECTS else "static"
     ev = threading.Event()
-    _effect["stop"] = ev
 
     pbri = opts.get("pbri") or {}
     pspd = {str(k): float(v) for k, v in (opts.get("pspd") or {}).items() if v}
@@ -1080,10 +1231,6 @@ def start_effect(palette, brightness, mode, devices, speed, overrides=None, grou
             if _effect.get("stop") is ev and _effect.get("thread") is threading.current_thread():
                 _effect["on"] = False   # o repintar a cada 10 s volta a cuidar desses aparelhos
 
-    # o que está na tela agora (o celular lê daqui, e é o que volta quando o PC acorda)
-    _last.update(palette=list(palette), brightness=brightness, mode=mode, devices=devices, overrides=overrides,
-                 groups=groups, hw=hw, ui=dict(opts, effect=kind, speed=speed), dev_bri=pbri)
-
     def loop():
         apply(palette, brightness, mode, devices, overrides=overrides, groups=groups, persist=False, hw=hw,
               dev_bri=pbri, remember=False)
@@ -1092,9 +1239,8 @@ def start_effect(palette, brightness, mode, devices, speed, overrides=None, grou
         except Exception as e:
             diag("effect-no-devices", error=repr(e))
             return
-        n = len(devs)
-        kinds = {i: k for i, k in effect_map(kind, opts, [i for i in range(n) if devices is None or i in devices]).items()
-                 if k in EFFECTS}
+        ids = [i for i in range(len(devs)) if devices is None or i in devices]
+        kinds = {i: k for i, k in effect_map(kind, opts, ids).items() if k in EFFECTS}
         diag("effect-start", kind=kind, pfx=opts.get("pfx"), speed=speed,
              animated={str(i): f"{k} -> {getattr(devs[i], 'name', None)}" for i, k in kinds.items()})
         if not kinds:
@@ -1111,6 +1257,13 @@ def start_effect(palette, brightness, mode, devices, speed, overrides=None, grou
                "style": opts.get("music") if opts.get("music") in MUSIC_STYLES else "fluxo"}
         fps = max([SPATIAL.get(k, 10) for k in need] + [20 if meter else 10])
         live, t0 = sorted(kinds), time.time()
+        over = overrides if isinstance(overrides, dict) else {}   # a cor escolhida à mão fica; respirar e música já partem dela
+        own = {i: _own_leds(devs[i], over.get(str(i))) for i, k in kinds.items() if k not in ("respirar", "musica")}
+        joined = {}   # módulos contínuos são uma fita só: onde cada um começa nela e quanto ocupa
+        for g in clean_groups(groups):
+            row = [i for i in g["ids"] if i in ids] if g.get("mode") == "span" else []
+            size = [sum(len(z.leds) for z in getattr(devs[i], "zones", None) or []) for i in row]
+            joined.update({i: (sum(size[:k]) / sum(size), size[k] / sum(size)) for k, i in enumerate(row) if sum(size)})
         heard = t0
         while not ev.is_set():
             if _lights["away"]:
@@ -1138,9 +1291,14 @@ def start_effect(palette, brightness, mode, devices, speed, overrides=None, grou
 
             def fr(idx, dev, cols, now=now):
                 pos, kb = _positions(idx, dev, len(cols))
+                if idx in joined:
+                    start, part = joined[idx]
+                    pos = [(start + x * part, y) for x, y in pos]
                 ctx["idx"] = idx
-                return effect_colors(kinds.get(idx, "static"), palette, cols, pos, kb, now,
-                                     pspd.get(str(idx), speed), ctx)
+                new = effect_colors(kinds.get(idx, "static"), palette, cols, pos, kb, now,
+                                    pspd.get(str(idx), speed), ctx)
+                keep = own.get(idx)
+                return [cols[j] if j in keep else c for j, c in enumerate(new)] if keep else new
             try:
                 rep = apply(palette, brightness, mode, live, fast=True, overrides=overrides, groups=groups,
                             persist=False, hw=hw, frame=fr, dev_bri=pbri)
@@ -1152,16 +1310,25 @@ def start_effect(palette, brightness, mode, devices, speed, overrides=None, grou
             ev.wait(1.0 / fps)
 
     th = threading.Thread(target=run, daemon=True)
-    _effect.update(thread=th, on=has_animation({"effect": kind, "pfx": opts.get("pfx")}), kind=kind)
-    th.start()
+    with _fx_lock:
+        stop_effect()
+        # o que está na tela agora (o celular lê daqui, e é o que volta quando o PC acorda)
+        _last.update(palette=list(palette), brightness=brightness, mode=mode, devices=devices, overrides=overrides,
+                     groups=groups, hw=hw, ui=dict(opts, effect=kind, speed=speed), dev_bri=pbri)
+        _effect.update(stop=ev, thread=th, on=has_animation({"effect": kind, "pfx": opts.get("pfx")}), kind=kind)
+        th.start()
+
+
+_fx_lock = threading.RLock()   # dois pedidos ao mesmo tempo deixavam um efeito rodando sem ninguém para parar
 
 
 def stop_effect():
-    _effect["stop"].set()
-    th = _effect.get("thread")
-    if th and th.is_alive() and th is not threading.current_thread():
-        th.join(timeout=2)
-    _effect.update(thread=None, on=False)
+    with _fx_lock:
+        _effect["stop"].set()
+        th = _effect.get("thread")
+        if th and th.is_alive() and th is not threading.current_thread():
+            th.join(timeout=2)
+        _effect.update(thread=None, on=False)
 
 
 # ---------------------------------------------------------------- cores de uma imagem
@@ -1351,40 +1518,13 @@ def image_colors(data, most=5, natural=False):
 USER_PRESETS_FILE = HERE / "my_presets.json"
 
 
-def _read_json(path, default=None):
-    """Lê um JSON do app. Arquivo faltando, estragado ou com o tipo errado (ex.: lista no lugar de objeto)
-    devolve o padrão: o app sempre abre, mesmo se o PC desligou no meio de uma gravação."""
-    default = {} if default is None else default
-    for i in range(20):
-        try:
-            v = json.loads(path.read_text(encoding="utf-8"))
-            break
-        except PermissionError:   # o Windows está trocando o arquivo neste instante (_save)
-            time.sleep(0.005)
-        except Exception:
-            return default
-    else:
-        return default
-    return v if isinstance(v, type(default)) else default
-
-
-def _save(path, text):
-    """Grava num arquivo ao lado e troca de uma vez: quem lê no mesmo instante (ou depois de faltar luz) nunca vê
-    o arquivo pela metade. Sem isso, um atalho usado durante a gravação voltava para as cores padrão."""
-    path = Path(path)
-    tmp = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
-    tmp.write_text(text, encoding="utf-8")
-    for i in range(50):
-        try:
-            return os.replace(tmp, path)
-        except PermissionError:   # o Windows não troca enquanto alguém está lendo: espera um instante
-            time.sleep(0.01)
-    tmp.unlink(missing_ok=True)
-    raise RuntimeError(f"Não consegui salvar {path.name}. Feche o programa que está usando esse arquivo e tente de novo.")
+LOOK_PARTS = ("mode", "brightness", "overrides", "groups", "hw", "ui", "layout")   # o que um preset guarda além das cores
 
 
 def _clean_presets(d):
-    return {str(k): v for k, v in d.items() if isinstance(v, list) and parse_colors(v)}
+    """{nome: cores}. O preset da pessoa é uma lista de cores ou, com o visual inteiro, {"palette": cores, "ui": ...}."""
+    d = {str(k): v.get("palette") if isinstance(v, dict) else v for k, v in d.items()}
+    return {k: v for k, v in d.items() if isinstance(v, list) and parse_colors(v)}
 
 
 def builtin_presets():
@@ -1397,41 +1537,102 @@ def user_presets():
 
 def load_palettes():
     """Todos os presets: os do usuário primeiro, depois os padrão."""
-    return {**user_presets(), **{k: v for k, v in builtin_presets().items() if k not in user_presets()}}
+    mine = user_presets()
+    return {**mine, **{k: v for k, v in builtin_presets().items() if k not in mine}}
 
 
-def save_user_preset(name, colors):
+def preset_looks(now=None):
+    """Os presets que guardam o visual inteiro: {nome: o que muda além das cores}. now: a lista de aparelhos de agora,
+    para os números de cada um apontarem para o aparelho certo."""
+    out = {}
+    for name, d in _read_json(USER_PRESETS_FILE).items():
+        if isinstance(d, dict) and _clean_presets({name: d}):
+            L = _clean_look({k: d[k] for k in LOOK_PARTS if k in d})
+            L.update(brightness=_num(L.get("brightness"), 100, 5, 100), ui=dict(L["ui"], preset=name))
+            out[name] = remap_state(L, now) if now else L
+    return out
+
+
+def preset_look(name):
+    """O que muda no visual ao escolher um preset (None: não existe). Os que têm só as cores não mexem no efeito nem no brilho."""
+    colors = load_palettes().get(name)
+    return colors and {"palette": colors, "overrides": {}, "hw": {}, **preset_looks().get(name, {})}
+
+
+def _preset_name(name):
     name = str(name or "").strip()[:40]
     if not name:
         raise ValueError("Dê um nome ao preset")
     if name in builtin_presets():
         raise ValueError("Já existe um preset padrão com esse nome. Escolha outro.")
+    return name
+
+
+def save_user_preset(name, colors, look=None):
+    """look: guarda também o efeito, a velocidade, o brilho e a cor de cada parte. Sem ele, só as cores.
+    Quais aparelhos recebem a paleta fica de fora: é um ajuste do PC, e não do visual."""
+    name = _preset_name(name)
     cols = [to_hex(c) for c in parse_colors(colors)]
     if not cols:
         raise ValueError("Paleta vazia")
-    u = user_presets()
-    u[name] = cols
+    u = _read_json(USER_PRESETS_FILE)   # como está no arquivo: um preset com erro de digitação também fica
+    if look:
+        look = dict(look, layout=look.get("layout") or layout_now() or saved_layout())
+        if _night["v"] is not None:   # à noite a tela mostra o brilho desta noite: guarda o do visual
+            look["brightness"] = (load_state() or {}).get("brightness", 100)
+        u[name] = {"palette": cols, **{k: look[k] for k in LOOK_PARTS if k in look}}
+    else:
+        u[name] = cols
     _save(USER_PRESETS_FILE, json.dumps(u, indent=2, ensure_ascii=False))
 
 
 def delete_user_preset(name):
     if name in builtin_presets() and name not in user_presets():
         raise ValueError("Os presets padrão não podem ser apagados")
-    u = user_presets()
+    u = _read_json(USER_PRESETS_FILE)
     u.pop(name, None)
     _save(USER_PRESETS_FILE, json.dumps(u, indent=2, ensure_ascii=False))
 
 
+def rename_user_preset(old, new):
+    """Troca o nome sem mudar a ordem da lista. Os jogos, os horários, os recentes e o visual de agora acompanham."""
+    new, u = _preset_name(new), _read_json(USER_PRESETS_FILE)
+    if old not in u:
+        raise ValueError("Esse preset não existe mais")
+    if new == old:
+        return
+    if new in u:
+        raise ValueError("Você já tem um preset com esse nome")
+    _save(USER_PRESETS_FILE, json.dumps({new if k == old else k: v for k, v in u.items()}, indent=2, ensure_ascii=False))
+
+    def follow(rows, key):
+        hits = [r for r in rows if isinstance(r, dict) and r.get(key) == old]
+        for r in hits:
+            r[key] = new
+        return hits
+    auto = load_auto()
+    if follow(auto["games"], "preset") + follow([s for s in auto["schedule"] if s.get("action") == "preset"], "value"):
+        save_auto(auto)
+    follow([_auto["game"]], "preset")
+    L = load_state()
+    if L and follow([L["ui"]], "preset"):
+        _save(STATE_FILE, json.dumps(L, ensure_ascii=False))
+    with _history_lock:
+        items = history_list()
+        if follow([x.get("ui") for x in items], "preset"):
+            _save(_history_file(), json.dumps(items, ensure_ascii=False))
+
+
 def find_preset(name):
-    def norm(s):   # sem acento, sem espaço: "Pôr do Sol" == "por do sol"
-        import unicodedata
-        s = "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
-        return re.sub(r"[^a-z0-9]", "", s.lower()).replace("gtavi", "gta6")
-    key = norm(name or "")
-    for k, v in load_palettes().items():
-        if key and key in norm(k):
-            return k, v
-    return None, None
+    """(nome, cores) do preset: o nome igual ganha; depois sem ligar para maiúscula, acento e espaço; por fim um pedaço."""
+    import unicodedata
+
+    def norm(s):   # em qualquer alfabeto: "Pôr do Sol" == "por do sol", "Закат" == "закат"
+        return "".join(c for c in unicodedata.normalize("NFKD", s).casefold() if c.isalnum()).replace("gtavi", "gta6")
+    pal, key = load_palettes(), norm(name or "")
+    if name not in pal:
+        name = min((k for k in pal if key and key in norm(k)), key=lambda k: norm(k) != key, default=None)
+    return name, pal.get(name)
 
 
 # ---------------------------------------------------------------- Claude Color (cores por IA)
@@ -1459,24 +1660,26 @@ def _match_devices(sel, devs):
     s = str(sel).strip().lower()
     if s.isdigit():
         return [int(s)] if int(s) < len(devs) else []
+    nick = nicknames(devs)
+    names = [(str(nick.get(str(i), "")).lower(), d.name.lower()) for i, d in enumerate(devs)]
     typ = _ALIASES.get(s, s.upper())
-    hit = [i for i, d in enumerate(devs) if dev_type(d) == typ]
-    return hit or [i for i, d in enumerate(devs) if s in d.name.lower()]
+    return ([i for i, n in enumerate(names) if s in n] or [i for i, d in enumerate(devs) if dev_type(d) == typ]
+            or [i for i, n in enumerate(names) if s in n[0] or s in n[1]])
 
 
-def _match_zones(q, zones):
+def _match_zones(q, zones, given=()):
     """Zonas pedidas: vazio = todas; índice; nome exato; início de palavra; por último, trecho do nome.
-    (Evita que "io" pegue "Audio" quando existe "IO Cover".)"""
+    (Evita que "io" pegue "Audio" quando existe "IO Cover".) given: os nomes que a pessoa deu, que valem primeiro."""
     q = str(q or "").strip().lower()
     if not q:
         return list(range(len(zones)))
     if q.isdigit():
         return [int(q)] if int(q) < len(zones) else []
-    names = [z.name.lower() for z in zones]
-    for test in (lambda n: n == q, lambda n: re.search(r"\b" + re.escape(q), n), lambda n: q in n):
-        hit = [i for i, n in enumerate(names) if test(n)]
-        if hit:
-            return hit
+    for names in (given, [z.name for z in zones]):
+        for test in (lambda n: n == q, lambda n: re.search(r"\b" + re.escape(q), n), lambda n: q in n):
+            hit = [i for i, n in enumerate(names) if test(n.lower())]
+            if hit:
+                return hit
     return []
 
 
@@ -1491,7 +1694,7 @@ def resolve_profile(p, devs):
         if not color:
             continue
         for di in _match_devices(z.get("device", ""), devs):
-            for zi in _match_zones(z.get("zone", ""), devs[di].zones):
+            for zi in _match_zones(z.get("zone", ""), devs[di].zones, zone_names(devs[di])):
                 overrides.setdefault(str(di), {})[str(zi)] = to_hex(color[0])
     groups, links = [], {}
     for sel, lm in (p.get("links") or {}).items():
@@ -1524,12 +1727,112 @@ def _pfx_from_profile(p, ids):
     return out
 
 
+def change_look(p):
+    """Pedido parcial (ferramenta das IAs): parte do visual salvo e troca só o que foi citado."""
+    p = dict(p, name=p.get("name"), preset=p.get("preset") if not p.get("colors") else None)
+    whole = None
+    if p["preset"]:
+        name, p["colors"] = find_preset(str(p["preset"]))
+        if not name:
+            raise ValueError(f"Não há um preset chamado {p['preset']}. Há estes: {', '.join(load_palettes())}")
+        p.update(preset=name, name=p["name"] or name)
+        whole = preset_looks().get(name)
+    p["name"] = p["name"] or "AI look"
+    bad = {p.get("effect"), *(p.get("peripheral_effects") or {}).values()} - {None, "static", *EFFECTS}
+    if bad:
+        raise ValueError(f"Efeito desconhecido: {', '.join(map(str, bad))}")
+    now = layout_of(all_devices(client(refresh=True)))
+    L = remap_state(load_state() or {}, now)
+    if whole:   # o preset guarda o visual inteiro: o pedido muda só o que citou
+        L = {**L, **remap_state(whole, now)}
+    pal = [to_hex(c) for c in parse_colors(p.get("colors") or L.get("palette") or [])]
+    if not pal:
+        raise ValueError("Ainda não há um visual salvo: mande as cores")
+    ui = dict(L.get("ui") or {})
+    if p.get("colors"):
+        ui["preset"] = p["preset"]   # cores novas: deixou de ser o preset de antes
+    if p.get("effect"):
+        ui["effect"] = p["effect"]
+    if p.get("direction"):
+        ui["dir"] = p["direction"]
+    if p.get("speed") is not None:
+        ui["speed"] = _num(p["speed"], ui.get("speed", 3), 1, 10, float)
+    if p.get("peripheral_effects"):
+        ui["pfx"] = {**(ui.get("pfx") or {}), **_pfx_from_profile(p, None)}
+    bri = _num(p.get("brightness"), None, 5, 100)
+    asked = any(p.get(k) is not None for k in ("effect", "direction", "speed", "peripheral_effects"))   # num jogo, o efeito dele só sai se foi pedido
+    rep = apply_saved(dict(L, ui=ui), persist=True, palette=pal, brightness=None if bri is None else set_level(bri), mode=p.get("mode"),
+                      ui=ui if asked else None)
+    now = load_state()
+    return rep, _remember_ai(dict(p, brightness=level(now["brightness"]), mode=now["mode"], effect=ui.get("effect", "static"),
+                                  speed=ui.get("speed", 3), direction=ui.get("dir")), pal)
+
+
+def change_device(p):
+    """Pedido da IA para um aparelho só (ou uma zona dele): o resto do visual salvo fica como está."""
+    devs = all_devices(client(refresh=True))
+    L, nick = remap_state(load_state() or {}, layout_of(devs)), nicknames(devs)
+    if not L.get("palette"):
+        raise ValueError("Ainda não há um visual salvo: mande as cores")
+    sel, zone, color, kind = (str(p.get(k) or "").strip() for k in ("device", "zone", "color", "effect"))
+    names = [nick.get(str(i)) or d.name for i, d in enumerate(devs)]
+    ids = _match_devices(sel, devs) if sel else []
+    if not ids:
+        raise ValueError(f"Não há um aparelho chamado {sel or '?'}. Há estes: {', '.join(names)}")
+    for g in L.get("groups") or []:   # memórias ligadas seguem a cor da primeira: mudam juntas
+        if set(ids) & set(g.get("ids") or []):
+            ids = sorted({*ids, *g["ids"]})
+    bri, rgb = _num(p.get("brightness"), None, 5, 100), parse_colors(color) if color != "palette" else []
+    if not (color or kind or bri):
+        raise ValueError("Diga o que mudar: cor, efeito ou brilho")
+    if color and color != "palette" and not rgb:
+        raise ValueError(f"Cor desconhecida: {color}")
+    if kind and kind not in ("static", *EFFECTS):
+        raise ValueError(f"Efeito desconhecido: {kind}")
+    ui, over, hw = (dict(L.get(k) or {}) for k in ("ui", "overrides", "hw"))
+    pfx, pbri = (dict(ui.get(k) or {}) for k in ("pfx", "pbri"))
+    for i in ids:
+        k, zones = str(i), [str(z) for z in _match_zones(zone, devs[i].zones, zone_names(devs[i]))]
+        if not zones:
+            raise ValueError(f"Não há uma zona chamada {zone}. Há estas: {', '.join(zone_names(devs[i]))}")
+        if color:
+            own = over.get(k) or {} if zone else {}   # o aparelho inteiro: sai também a cor própria de cada tecla
+            over[k] = {z: c for z, c in own.items() if z not in zones} | {z: to_hex(rgb[0]) for z in zones if rgb}
+        if kind:
+            pfx[k] = kind
+        elif color == "palette" and not zone:
+            pfx.pop(k, None)
+        if color or kind:
+            hw.pop(k, None)   # o efeito gravado no próprio aparelho esconderia a mudança
+        if bri:
+            pbri[k] = bri
+    on = L.get("devices")
+    rep = apply_saved(L, persist=True, overrides={k: v for k, v in over.items() if v}, hw=hw, ui=dict(ui, pfx=pfx, pbri=pbri),
+                      devices=sorted({*on, *ids}) if isinstance(on, list) else None)
+    push_history()
+    _bump()
+    return rep, [names[i] for i in ids]
+
+
+def _remember_ai(p, colors):
+    """Lista de visuais da IA. A hora nova avisa a tela aberta, que se atualiza."""
+    prof = dict(p, colors=colors, created=time.strftime("%Y-%m-%d %H:%M:%S"))
+    hist = [h for h in load_claude().get("history", []) if h.get("name") != prof.get("name")]
+    _save(CLAUDE_FILE, json.dumps({"active": prof, "history": ([prof] + hist)[:20]}, indent=2,
+                                      ensure_ascii=False))
+    return prof
+
+
 def apply_claude(p, allow_effect=True):
+    if p.get("keep"):
+        return change_look(p)
     pal = parse_colors(p.get("colors", []))
     if not pal:
         raise ValueError("Perfil de IA sem cores")
     devs = all_devices(client(refresh=True))
     ids, overrides, groups, links, hw = resolve_profile(p, devs)
+    _lights.update(off=False, preview=0.0)
+    chose_colors()
     stop_effect()
     bri, mode = int(p.get("brightness", 100)), p.get("mode", "gradiente")
     kind = p.get("effect") or ("fluir" if p.get("fluir") else "static")
@@ -1541,12 +1844,7 @@ def apply_claude(p, allow_effect=True):
         start_effect(pal, bri, mode, ids, speed, overrides, groups, kind, hw, {"dir": p.get("direction"),
                                                                               "fxdevs": p.get("effect_devices"),
                                                                               "pfx": _pfx_from_profile(p, ids)})
-    prof = dict(p, colors=[to_hex(c) for c in pal], created=time.strftime("%Y-%m-%d %H:%M:%S"))
-    data = load_claude()
-    hist = [h for h in data.get("history", []) if h.get("name") != prof.get("name")]
-    _save(CLAUDE_FILE, json.dumps({"active": prof, "history": ([prof] + hist)[:20]}, indent=2,
-                                      ensure_ascii=False))
-    return rep, prof
+    return rep, _remember_ai(p, [to_hex(c) for c in pal])
 
 
 # ---------------------------------------------------------------- detecção do PC (para agentes de IA)
@@ -1682,7 +1980,7 @@ def load_pc():
         return None
     if key != _pc_cache["key"]:
         try:
-            v = json.loads(PC_FILE.read_text(encoding="utf-8"))
+            v = json.loads(PC_FILE.read_text(encoding="utf-8-sig"))
             _pc_cache.update(key=key, v=v if isinstance(v, dict) else None)
         except Exception:
             return None
@@ -1736,182 +2034,119 @@ def run_setup(body):
                            "mode": "gradiente", "brightness": 100, "effect": "static", "links": links})
     auto = None
     if body.get("autostart"):
-        auto = set_autostart(True)
+        auto = autostart_installed(fresh=True) or set_autostart(True)   # já ligado pelo instalador: sem outro pedido
     return {"ok": True, "pc": prof, "report": rep, "autostart": auto}
 
 
 def save_pc(p):
     """Perfil do PC: {"summary", "motherboard", "nicknames": {"<id>": "nome"}, "links": {"DRAM": "span"},
-    "notes": [...], "agent": "Claude Code"}"""
+    "notes": [...], "agent": "Claude Code"}. A lista de aparelhos de agora vai junto (ver nicknames)."""
     if not isinstance(p, dict):
         raise ValueError("Perfil do PC precisa ser um objeto JSON")
     p = dict(p, configured=time.strftime("%Y-%m-%d %H:%M:%S"))
+    try:
+        p["layout"] = layout_of(all_devices(client(autostart=False)))
+    except Exception:
+        p.pop("layout", None)   # OpenRGB fechado: o layout_tick guarda quando a lista aparecer
     _save(PC_FILE, json.dumps(p, indent=2, ensure_ascii=False))
     return p
 
 
+def nicknames(devs):
+    """{"<número de agora>": apelido}. O perfil guarda o número do dia em que foi salvo, e a lista muda de ordem."""
+    p, now = load_pc() or {}, layout_of(devs)
+    nick, old = p.get("nicknames"), p.get("layout") or saved_layout() or now
+    ids = {str(a): str(b) for a, b in id_map(old, now).items()}
+    return {ids.get(k, k): v for k, v in nick.items() if k in ids or not k.isdigit()} if isinstance(nick, dict) else {}
+
+
 # ---------------------------------------------------------------- estado salvo
+def _clean_look(d):
+    """Um visual lido do disco, com cada parte no formato certo: um arquivo mexido à mão não derruba nada."""
+    for k in ("ui", "overrides", "hw"):
+        if not isinstance(d.get(k), dict):
+            d[k] = {}
+    groups = d.get("groups") if isinstance(d.get("groups"), list) else []
+    d["groups"] = [g for g in groups if isinstance(g, dict) and isinstance(g.get("ids"), list)]
+    ui = d["ui"]
+    for k in ("pfx", "pbri", "pspd"):
+        if not isinstance(ui.get(k, {}), dict):
+            ui[k] = {}
+    if not isinstance(ui.get("speed", 3), (int, float)):
+        ui["speed"] = 3
+    return d
+
+
 def load_state():
     d = _read_json(STATE_FILE)
     if not d:
         return None
-    if not isinstance(d.get("ui"), dict):
-        d["ui"] = {}
-    for k in ("overrides", "hw"):
-        if not isinstance(d.get(k), dict):
-            d[k] = {}
-    if not isinstance(d.get("groups"), list):
-        d["groups"] = []
+    _clean_look(d)
     if d.get("devices") is not None and not isinstance(d.get("devices"), list):
         d["devices"] = None
     return d
 
 
-def apply_saved(state=None, persist=False, **changes):
-    """Reaplica o último estado salvo (ou outro), com mudanças opcionais (ex.: palette, brightness)."""
-    _lights["off"] = False
-    L = dict(state or load_state() or {})
+def shown_look():
+    """O que está nas luzes agora (também a cor que a pessoa testa e ainda não aplicou), no formato do visual salvo.
+    {} se o app ainda não pintou nada."""
+    if not _last:
+        return {}
+    return {"palette": [to_hex(c) for c in _last["palette"]], "brightness": _last["brightness"], "mode": _last["mode"],
+            "devices": _last["devices"], "overrides": _last["overrides"] or {}, "groups": _last["groups"] or [],
+            "hw": _last["hw"] or {}, "ui": _last["ui"] or {}, "layout": _layout_mem.get("applied")}
+
+
+def apply_saved(state=None, persist=False, preset=None, **changes):
+    """Reaplica o último estado salvo (ou outro), com mudanças opcionais (ex.: preset, palette, brightness)."""
+    if preset is not None:
+        if not (look := preset_look(preset)):   # apagado enquanto o menu da bandeja estava aberto
+            raise ValueError("Esse preset não existe mais")
+        changes = {**look, **changes}
+    changes = {k: v for k, v in changes.items() if v is not None}
+    _lights.update(off=False, preview=0.0)
+    L, now = dict(state or load_state() or {}), None
     try:   # os números salvos apontam para os aparelhos certos mesmo se a lista mudou de ordem
-        L = remap_state(L, layout_of(all_devices(client())))
+        now = layout_of(all_devices(client()))
+        L, changes = remap_state(L, now), remap_state(changes, now)
     except Exception:
         pass
-    diag("look-restore", by=sys._getframe(1).f_code.co_name, changes=sorted(k for k, v in changes.items() if v is not None),
+    diag("look-restore", by=sys._getframe(1).f_code.co_name, changes=sorted(changes),
          saved_layout=(state or load_state() or {}).get("layout"), now_layout=_layout_mem.get("seen"),
          pfx=(L.get("ui") or {}).get("pfx"), devices=L.get("devices"))
-    L.pop("layout", None)
-    L.update({k: v for k, v in changes.items() if v is not None})
+    L.update(changes)
     pal = parse_colors(L.get("palette") or ["#FFFFFF"])
     ui = L.get("ui") or {}
+    if preset is not None:
+        ui = L["ui"] = dict(ui, preset=preset)
+    if persist and (look := game_look()):
+        saved = load_state() or {}
+        saved = remap_state(saved, now) if now else saved
+        if pal == parse_colors(saved.get("palette") or []):   # só brilho ou efeito: o jogo mantém as cores dele
+            _save_look(pal, L.get("brightness", 100), L.get("mode", "gradiente"), L.get("devices"), L.get("overrides"),
+                       L.get("groups"), L.get("hw"), ui, layout_of(all_devices(client())))
+            # o brilho e o efeito do jogo saem se foi isso que a pessoa mudou agora
+            look = {k: v for k, v in look.items() if k not in ("brightness", "mode", "ui")
+                    or (k not in changes and L.get(k) == saved.get(k))}
+            _auto["game"]["look"] = look
+            L.update(remap_state(look, now) if now else look)
+            pal, ui, persist = parse_colors(L["palette"]), L.get("ui") or {}, False
+        else:
+            chose_colors()
     stop_effect()
     rep = apply(pal, int(L.get("brightness", 100)), L.get("mode", "gradiente"), L.get("devices"), False,
                 overrides=L.get("overrides"), groups=L.get("groups"), hw=L.get("hw"), persist=persist, ui=ui)
     if has_animation(ui):
-        start_effect(pal, int(L.get("brightness", 100)), L.get("mode", "gradiente"), L.get("devices"),
-                     float(ui.get("speed", 3)), L.get("overrides"), L.get("groups"), ui["effect"], L.get("hw"), ui)
+        start_effect(pal, int(L.get("brightness", 100)), L.get("mode", "gradiente"), L.get("devices"), float(ui.get("speed", 3)),
+                     L.get("overrides"), L.get("groups"), ui.get("effect", "static"), L.get("hw"), ui)
+    _night["todo"] = False
     return rep
 
 
-# ---------------------------------------------------------------- automação: jogos e horários
+# ---------------------------------------------------------------- manter as luzes: aparelhos que somem, voltam ou são tomados
 AUTO_FILE = HERE / "automations.json"
-# executável -> preset sugerido (o usuário pode trocar ou adicionar outros pela interface)
-KNOWN_GAMES = {
-    "VALORANT-Win64-Shipping.exe": "Valorant", "Cyberpunk2077.exe": "Cyberpunk 2077", "portal2.exe": "Portal",
-    "GTA5.exe": "GTA VI", "GTA5_Enhanced.exe": "GTA VI",
-    "cs2.exe": "Fogo", "FortniteClient-Win64-Shipping.exe": "Vaporwave", "Minecraft.Windows.exe": "Matrix",
-    "League of Legends.exe": "Aurora", "RocketLeague.exe": "Oceano", "Overwatch.exe": "Pôr do Sol",
-    "eldenring.exe": "Fogo", "hollow_knight.exe": "Branco Frio", "DOOMEternalx64vk.exe": "Fogo",
-    "DOOMTheDarkAges.exe": "Fogo", "HaloInfinite.exe": "Matrix", "MCC-Win64-Shipping.exe": "Matrix",
-    "destiny2.exe": "Aurora", "GenshinImpact.exe": "Aurora", "Hades.exe": "Fogo", "Hades2.exe": "Fogo",
-    "Among Us.exe": "Vaporwave",
-}
-_auto = {"game": None, "fired": {}, "status": "", "thread": None}
-
-
-def load_auto():
-    a = _read_json(AUTO_FILE)
-    a.setdefault("enabled", True)
-    a["games"] = [g for g in a.get("games", []) if isinstance(g, dict)] if isinstance(a.get("games"), list) else []
-    a["schedule"] = [s for s in a.get("schedule", []) if isinstance(s, dict)] if isinstance(a.get("schedule"), list) else []
-    a.setdefault("hotkeys", False)
-    a["sleep_off"] = bool(a.get("sleep_off", True))
-    a["hotkey_map"] = clean_hotkeys(a.get("hotkey_map"))
-    a.pop("extras", None)   # sobra da versão com "temperatura do PC" (removida)
-    return a
-
-
-def save_auto(a):
-    a = a if isinstance(a, dict) else {}
-    rows = lambda k: [x for x in a.get(k) or [] if isinstance(x, dict)] if isinstance(a.get(k), list) else []  # noqa: E731
-    clean = {"enabled": bool(a.get("enabled", True)),
-             "hotkeys": bool(a.get("hotkeys", False)),
-             "sleep_off": bool(a.get("sleep_off", True)),
-             "hotkey_map": clean_hotkeys(a.get("hotkey_map")),
-             "games": [{"process": str(g["process"]).strip(), "preset": g.get("preset", ""),
-                        "enabled": g.get("enabled", True), **({"name": str(g["name"])[:80]} if g.get("name") else {}),
-                        **({"steam": str(g["steam"])} if str(g.get("steam", "")).isdigit() and len(str(g["steam"])) <= 12 else {})}
-                       for g in rows("games") if g.get("process")],
-             "schedule": [{"time": str(s["time"])[:5], "action": s.get("action", "preset"), "value": s.get("value"),
-                           "enabled": s.get("enabled", True), **({"tag": s["tag"]} if s.get("tag") else {})}
-                          for s in rows("schedule") if re.fullmatch(r"\d{2}:\d{2}", str(s.get("time", ""))[:5])]}
-    _save(AUTO_FILE, json.dumps(clean, indent=2, ensure_ascii=False))
-    return clean
-
-
-def running_processes():
-    """Nomes dos executáveis abertos (em minúsculas)."""
-    try:
-        return set(vendors.process_table())
-    except Exception:
-        pass
-    out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True,
-                         encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
-    return {line.split('","')[0].strip('"').lower() for line in out.splitlines() if line.startswith('"')}
-
-
-_cover_cache = {}
-
-
-def game_cover_colors(appid):
-    """Cores da capa de um jogo da Steam (a mesma conta da imagem), guardadas na memória. Sem capa: None."""
-    import games
-    if appid in _cover_cache:
-        return _cover_cache[appid]
-    colors = None
-    f = games.cover_file(appid)
-    try:
-        if f and f.stat().st_size <= IMAGE_MAX_BYTES:
-            colors = image_colors(f.read_bytes())
-    except (OSError, ValueError):
-        colors = None
-    _cover_cache[appid] = colors
-    return colors
-
-
-def rule_colors(rule):
-    """Cores de uma regra de jogo: o preset escolhido, ou a capa do jogo (preset "@capa")."""
-    if rule.get("preset") == "@capa":
-        return game_cover_colors(str(rule.get("steam") or ""))
-    return find_preset(rule.get("preset", ""))[1]
-
-
-def game_rule(auto, running):
-    """Primeira regra de jogo ativa cujo executável está aberto (ou None)."""
-    if not auto.get("enabled", True):
-        return None
-    for g in auto.get("games", []):
-        if g.get("enabled", True) and str(g.get("process", "")).lower() in running:
-            return g
-    return None
-
-
-def due_schedules(auto, now_hm, today, fired):
-    """Horários que devem disparar agora; 'fired' guarda {índice: data} para disparar uma vez por dia."""
-    if not auto.get("enabled", True):
-        return []
-    due = []
-    for i, s in enumerate(auto.get("schedule", [])):
-        if s.get("enabled", True) and s.get("time") == now_hm and fired.get(i) != today:
-            fired[i] = today
-            due.append(s)
-    return due
-
-
-def run_schedule(s):
-    act, val = s.get("action"), s.get("value")
-    if act == "off":
-        stop_effect()
-        turn_off()
-    elif act == "restore":
-        apply_saved()
-    elif act == "brightness":
-        apply_saved(brightness=int(val or 30))
-    elif act == "preset":
-        _, hexes = find_preset(str(val or ""))
-        if hexes:
-            apply_saved(persist=True, palette=hexes, overrides={}, hw={})
-
-
 # off: a pessoa apagou | away: apagado sozinho porque o PC está bloqueado, suspenso ou com a tela desligada
+# preview: quando ela testou uma cor que ainda não aplicou (0 = as luzes mostram um visual aplicado)
 _lights = {"off": False, "preview": 0.0, "keep": 0.0, "idle": False, "away": False}
 
 
@@ -1934,11 +2169,10 @@ def vendor_keepalive(now=None, force=False):
     """O G HUB (e afins) às vezes volta ao perfil dele por cima do EasyRGB: depois de "apagar quando ocioso",
     ao trocar de perfil de jogo ou de app em foco. Um visual parado não seria repintado sozinho, então:
     enquanto a pessoa usa o PC, repinta os aparelhos do fabricante a cada 10 s, e na hora em que ela volta.
-    Ociosa, deixa o "apagar quando ocioso" do G HUB funcionar. Nunca mexe durante uma pré-visualização,
-    com as luzes apagadas pela pessoa ou no modo jogo."""
+    Ociosa, deixa o "apagar quando ocioso" do G HUB funcionar. Uma cor testada e ainda não aplicada é a que fica."""
     now = time.time() if now is None else now
-    if now - _lights["preview"] < 120:
-        return False
+    if now - _lights["preview"] < 10:
+        return False   # mexendo agora: a tela já está pintando
     idle = idle_seconds() > 120
     back = _lights["idle"] and not idle
     if idle != _lights["idle"]:
@@ -1951,15 +2185,17 @@ def vendor_keepalive(now=None, force=False):
             diag("keepalive-off", reason="luzes apagadas pela pessoa: apaga de novo")
         _lights["keep"] = now
         return vendor_off()
-    L = dict(load_state() or {}, **game_look())   # jogando: a paleta do jogo
-    pal = parse_colors((L or {}).get("palette") or [])
+    saved, look = load_state() or {}, game_look()   # jogando: o visual do jogo por cima
+    if _lights["preview"]:
+        saved, look = shown_look(), {}
+    pal = parse_colors({**saved, **look}.get("palette") or [])
     if not pal:
         return False
     try:
         devs = all_devices(client(autostart=False))
     except Exception:
         return False
-    L = remap_state(L, layout_of(devs))
+    L = {**remap_state(saved, layout_of(devs)), **remap_state(look, layout_of(devs))}
     ui = L.get("ui") or {}
     chosen = L.get("devices")
     ids = [i for i, d in enumerate(devs) if contested(d) and (chosen is None or i in chosen)]
@@ -2011,11 +2247,6 @@ def retake(devs):
                 _log_once(f"retomar {getattr(dev, 'name', '?')}: {e!r}")
 
 
-def game_look():
-    """Mudanças do modo jogo sobre o visual salvo ({} fora do jogo)."""
-    return dict((_auto.get("game") or {}).get("look") or {})
-
-
 def vendor_off():
     """Apaga só os aparelhos pintados pelo programa do fabricante (o resto já está apagado pelo OpenRGB)."""
     try:
@@ -2033,15 +2264,28 @@ def vendor_off():
         return False
 
 
+def screen_effect():
+    """(está rodando?, qual) para a tela do app: o do visual salvo. Num jogo com efeito próprio, um Aplicar não pode gravar o
+    do jogo; o que a pessoa está testando vai à parte ("preview")."""
+    if _lights["preview"] or "ui" in game_look():
+        ui = (load_state() or {}).get("ui") or {}
+        return has_animation(ui), ui.get("effect") or "static"
+    return _effect["on"], _effect.get("kind") if _effect["on"] else "static"
+
+
 def restore_look():
-    """Volta a pintar o que a pessoa está vendo agora: apagado, o visual do jogo ou o visual salvo."""
+    """Volta a pintar o que a pessoa está vendo agora: apagado, a cor em teste, o visual do jogo ou o salvo."""
     if _lights["away"]:
         _blackout(client(autostart=False))
         return True
     if _lights["off"]:
         return vendor_off()
-    if time.time() - _lights["preview"] < 120:
-        return False   # pré-visualizando: a tela repinta sozinha
+    if testing := _lights["preview"]:
+        try:
+            apply_saved(shown_look())
+        finally:
+            _lights["preview"] = testing   # continua por aplicar
+        return True
     apply_saved(**game_look())
     return True
 
@@ -2064,7 +2308,8 @@ def layout_tick():
     if _layout_mem.get("seen") != lay:
         diag("devices", before=_layout_mem.get("seen"), now=lay, painted_with=_layout_mem.get("applied"))
     stable, _layout_mem["seen"] = _layout_mem.get("seen") == lay, lay
-    if stable and vendors.uptime() > vendors.LogitechBridge.BOOT and not saved_layout():
+    if stable and vendors.uptime() > vendors.LogitechBridge.BOOT \
+            and not (saved_layout() and (load_pc() or {"layout": 1}).get("layout")):
         remember_layout(lay)
     applied = _layout_mem.get("applied")
     if applied is None or applied == lay or not load_state():
@@ -2072,11 +2317,11 @@ def layout_tick():
     print(time.strftime("%H:%M:%S"), "[aparelhos] a lista mudou: repintando", flush=True)
     diag("devices-repaint", reason="a lista mudou depois da última pintura", off=_lights["off"],
          game=(_auto.get("game") or {}).get("process"))
-    _layout_mem["applied"] = lay
     try:
         restore_look()
     except Exception as e:
         _log_once(f"repintar {e!r}")
+    _layout_mem["applied"] = lay   # só depois: os números do que está nas luzes são os da lista antiga
     return True
 
 
@@ -2131,7 +2376,7 @@ def heartbeat(now=None):
     _fx_stats.clear()
     diag("heartbeat", effect_on=_effect.get("on"), effect_kind=_effect.get("kind"),
          effect_alive=bool(th and th.is_alive()), off=_lights["off"], idle=_lights["idle"],
-         preview=time.time() - _lights["preview"] < 120, game=(_auto.get("game") or {}).get("process"),
+         preview=bool(_lights["preview"]), game=(_auto.get("game") or {}).get("process"),
          ghub=procs.get("lghub_agent.exe"), openrgb=bool(procs.get("openrgb.exe")),
          bridges={b.key: {"ok": b.ok, "connects": getattr(b, "connects", 0)} for b in vendors.BRIDGES
                   if b.key in _vend["keys"]},
@@ -2270,56 +2515,6 @@ def start_power_watch(on_event=power_event):
     return box
 
 
-def auto_tick():
-    """Um passo do motor de automação (chamado a cada poucos segundos)."""
-    heartbeat()
-    layout_tick()
-    vendor_tick()
-    auto = load_auto()
-    if not _auto["game"] and not (auto.get("enabled", True) and (auto.get("games") or auto.get("schedule"))):
-        return   # sem regras: não gasta nada
-    if not openrgb_running():
-        return
-    rule = game_rule(auto, running_processes()) if auto.get("games") else None
-    cur = _auto["game"]
-    if rule and (not cur or cur["process"] != rule["process"]):
-        hexes = rule_colors(rule)
-        if hexes:
-            look = {"palette": hexes, "overrides": {}, "hw": {}}
-            apply_saved(**look)   # não salva: ao fechar o jogo volta ao normal
-            _auto["game"] = dict(rule, look=look)
-            diag("game-on", process=rule.get("process"), preset=rule.get("preset"))
-            _auto["status"] = f"{rule['process']} aberto: usando " + ("a capa do jogo" if rule.get("preset") == "@capa" else rule["preset"])
-    elif not rule and cur:
-        _auto["game"] = None
-        _auto["status"] = ""
-        diag("game-off", process=cur.get("process"))
-        apply_saved()
-    now = time.localtime()
-    for s in due_schedules(auto, time.strftime("%H:%M", now), time.strftime("%Y-%m-%d", now), _auto["fired"]):
-        if not _auto["game"]:  # jogando, o jogo tem prioridade
-            run_schedule(s)
-
-
-def start_auto_engine(interval=4):
-    def loop():
-        while True:
-            try:
-                auto_tick()
-            except Exception as e:
-                _auto["status"] = f"erro na automação: {e}"
-            time.sleep(interval)
-    if not _auto["thread"]:
-        _auto["thread"] = threading.Thread(target=loop, daemon=True)
-        _auto["thread"].start()
-
-
-def find_installed_games(force=False):
-    """Jogos instalados (Steam, Epic, GOG, Ubisoft, EA, Xbox, Riot, Battle.net), com o executável principal."""
-    import games
-    return games.find_games(KNOWN_GAMES, force=force)
-
-
 # ---------------------------------------------------------------- iniciar com o Windows
 TASK_NAME = "EasyRGB"
 
@@ -2328,77 +2523,12 @@ _autostart_cache = {"t": 0.0, "v": False}
 
 
 # ---------------------------------------------------------------- atualização automática
-_update = {"t": 0.0, "v": None}
-
-
-def _ver(s):
-    return tuple(int(x) for x in re.findall(r"\d+", str(s))[:3]) or (0,)
-
-
 def check_update(force=False):
-    """Vê no GitHub se saiu versão nova (no máximo a cada 6 h). Não manda nenhum dado do PC."""
-    if not force and _update["v"] is not None and time.time() - _update["t"] < 6 * 3600:
-        return _update["v"]
-    import urllib.request
-    info = {"current": VERSION, "available": False}
-    try:
-        req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/releases/latest",
-                                     headers={"User-Agent": "EasyRGB-updater", "Accept": "application/vnd.github+json"})
-        with urllib.request.urlopen(req, timeout=8) as r:
-            j = json.loads(r.read())
-        raw_tag = str(j.get("tag_name", ""))
-        tag = raw_tag.lstrip("vV")
-        asset = next((a["browser_download_url"] for a in j.get("assets", []) if a.get("name", "").endswith(".zip")), None)
-        # .exe: troca pelo zip da versão nova; pelo código: "git pull" (pasta clonada) ou o zip do código da versão
-        info.update(latest=tag, tag=raw_tag, available=_ver(tag) > _ver(VERSION), url=asset, page=j.get("html_url"),
-                    can_install=bool(asset) if FROZEN else bool(raw_tag), mode="exe" if FROZEN else "source")
-    except Exception as e:
-        info["error"] = str(e)
-    _update.update(t=time.time(), v=info)
-    return info
+    return updater.check(sys.modules[__name__], force)
 
 
 def install_update():
-    """Baixa o zip da versão nova, espera o EasyRGB fechar, troca os arquivos e abre de novo.
-    Os dados do PC (pasta app/) e o OpenRGB não são tocados."""
-    info = check_update(force=True)
-    if not info.get("available"):
-        raise RuntimeError("Você já está na versão mais nova.")
-    if not info.get("can_install"):
-        raise RuntimeError("Não achei os arquivos da versão nova no GitHub. Tente de novo mais tarde.")
-    if not FROZEN:
-        return _install_update_source(info)
-    import tempfile
-    import urllib.request
-    import zipfile
-    work = Path(tempfile.mkdtemp(prefix="easyrgb-update-"))   # nome único: outro programa não prepara a pasta antes
-    zpath = work / "EasyRGB-windows.zip"
-    if not str(info.get("url") or "").startswith(f"https://github.com/{REPO}/releases/download/"):
-        raise RuntimeError("Endereço de atualização inesperado. Baixe a versão nova pelo GitHub.")
-    req = urllib.request.Request(info["url"], headers={"User-Agent": "EasyRGB-updater"})
-    with urllib.request.urlopen(req, timeout=120) as r, open(zpath, "wb") as f:
-        f.write(r.read())
-    with zipfile.ZipFile(zpath) as z:
-        base = (work / "new").resolve()
-        for m in z.namelist():   # nenhum arquivo do zip pode cair fora da pasta da atualização
-            if not (base / m).resolve().is_relative_to(base):
-                raise RuntimeError("O arquivo da atualização parece adulterado. Baixe pelo GitHub.")
-        z.extractall(base)
-    src = work / "new" / "EasyRGB"
-    if not (src / "EasyRGB.exe").exists():
-        raise RuntimeError("O download da atualização veio incompleto. Tente de novo.")
-    dst = Path(sys.executable).parent
-    script = work / "atualizar.ps1"
-    script.write_text(f"""$ErrorActionPreference = 'SilentlyContinue'
-Wait-Process -Id {os.getpid()} -Timeout 60
-Start-Sleep 1
-Get-ChildItem -LiteralPath '{_ps(src)}' | Where-Object {{ $_.Name -notin @('app','OpenRGB','download') }} | ForEach-Object {{
-  Copy-Item -LiteralPath $_.FullName -Destination '{_ps(dst)}' -Recurse -Force }}
-Start-Process -FilePath '{_ps(dst / "EasyRGB.exe")}' -ArgumentList '--no-browser' -WorkingDirectory '{_ps(dst)}'
-Remove-Item -LiteralPath '{_ps(work)}' -Recurse -Force
-""", encoding="utf-8-sig")
-    _run_after_exit(script)
-    return {"ok": True, "version": info["latest"]}
+    return updater.install(sys.modules[__name__])
 
 
 def quit_app_now(code=0):
@@ -2424,29 +2554,21 @@ def quit_for_installer():
     quit_app_now(0)
 
 
-def openrgb_running():
+def openrgb_open():
+    """O programa OpenRGB existe, mesmo sem responder. Só para abrir e fechar: abre um processo a cada consulta."""
     r = subprocess.run(["tasklist", "/fi", "imagename eq OpenRGB.exe", "/nh"], capture_output=True, text=True,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                       errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return "OpenRGB.exe" in (r.stdout or "")
 
 
-def stop_openrgb():
-    """Fecha o OpenRGB que o EasyRGB abriu. Ele roda como administrador, então um taskkill comum é negado: aí pede
-    permissão uma vez (o Windows mostra o aviso). Sem isso o instalador não consegue trocar os arquivos dele."""
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    subprocess.run(["taskkill", "/im", "OpenRGB.exe", "/f"], capture_output=True, creationflags=flags)
-    if not openrgb_running():
-        return True
-    script = _temp_script("easyrgb_openrgb_", "Get-Process OpenRGB -ErrorAction SilentlyContinue | Stop-Process -Force\n")
-    subprocess.run(["powershell", "-NoProfile", "-Command",
-                    f"Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden "
-                    f"-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"{_ps(script)}\"'"],
-                   check=False, creationflags=flags)
-    try:
-        script.unlink()
-    except OSError:
-        pass
-    return not openrgb_running()
+def stop_openrgb(ask=True):
+    """Fecha o OpenRGB que o EasyRGB abriu. Ele roda como administrador: quem o fecha é a tarefa dele. Se não der,
+    pede permissão (ask) ou deixa aberto."""
+    for cmd in (["schtasks", "/end", "/tn", OPENRGB_TASK], ["taskkill", "/im", "OpenRGB.exe", "/f"]):
+        subprocess.run(cmd, capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if ask and openrgb_open():
+        as_admin("Get-Process OpenRGB -ErrorAction SilentlyContinue | Stop-Process -Force")
+    return not openrgb_open()
 
 
 def ask_running_app_to_quit():
@@ -2465,94 +2587,6 @@ def ask_running_app_to_quit():
         except Exception:
             return True
     return False
-
-
-def _launch_outside(cmdline):
-    """Abre um processo FORA do EasyRGB, pelo serviço de gerenciamento do Windows (WMI), escondido.
-    Quando o EasyRGB foi aberto pela tarefa "Restaurar ao ligar o PC", o Windows encerra tudo o que ele abriu
-    assim que ele fecha. Um atualizador aberto do jeito normal morria no meio da troca de arquivos."""
-    ps = ("$si = New-CimInstance -ClassName Win32_ProcessStartup -ClientOnly -Property @{ShowWindow=[uint16]0}; "
-          f"$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments "
-          f"@{{CommandLine='{_ps(cmdline)}'; ProcessStartupInformation=$si}}; exit $r.ReturnValue")
-    try:
-        r = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, timeout=60,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        return r.returncode == 0
-    except Exception:
-        return False
-
-
-def _run_after_exit(script):
-    """Roda um script do PowerShell que espera o EasyRGB fechar, e fecha o EasyRGB."""
-    cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", str(script)]
-    if not _launch_outside(subprocess.list2cmdline(cmd)):
-        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-        try:   # plano B: sai do "grupo" do EasyRGB, se o Windows deixar
-            subprocess.Popen(cmd, creationflags=flags | 0x01000000, close_fds=True)   # CREATE_BREAKAWAY_FROM_JOB
-        except OSError:
-            subprocess.Popen(cmd, creationflags=flags | getattr(subprocess, "DETACHED_PROCESS", 0), close_fds=True)
-    threading.Timer(1.0, quit_app_now).start()   # fecha para liberar os arquivos
-
-
-def _install_update_source(info):
-    """Atualiza quem roda pelo código (pasta baixada do GitHub ou clonada com git).
-    Só os arquivos do programa mudam: os dados do PC (app/*.json, presets, log), o OpenRGB e as bibliotecas
-    não fazem parte do código, então ficam como estão."""
-    import shutil
-    import tempfile
-    import urllib.request
-    import zipfile
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    git = shutil.which("git")
-    if (ROOT / ".git").exists() and git:
-        def g(*a):
-            return subprocess.run([git, "-C", str(ROOT), *a], capture_output=True, text=True, timeout=180,
-                                  creationflags=flags)
-        if g("status", "--porcelain", "--untracked-files=no").stdout.strip():
-            raise RuntimeError("Esta pasta tem mudanças no código feitas à mão. Salve-as e atualize com 'git pull'.")
-        r = g("pull", "--ff-only", "origin", g("rev-parse", "--abbrev-ref", "HEAD").stdout.strip() or "main")
-        if r.returncode:
-            raise RuntimeError("Não consegui atualizar pelo git: " + (r.stderr or r.stdout).strip()[-300:])
-    else:
-        tag = str(info.get("tag") or "")
-        if not re.fullmatch(r"v?\d+(\.\d+){1,3}", tag):
-            raise RuntimeError("Versão nova com nome inesperado. Baixe pelo GitHub.")
-        url = f"https://github.com/{REPO}/archive/refs/tags/{tag}.zip"
-        work = Path(tempfile.mkdtemp(prefix="easyrgb-update-"))
-        zpath = work / "codigo.zip"
-        req = urllib.request.Request(url, headers={"User-Agent": "EasyRGB-updater"})
-        with urllib.request.urlopen(req, timeout=120) as r, open(zpath, "wb") as f:
-            f.write(r.read())
-        base = (work / "new").resolve()
-        with zipfile.ZipFile(zpath) as z:
-            for m in z.namelist():
-                if not (base / m).resolve().is_relative_to(base):
-                    raise RuntimeError("O arquivo da atualização parece adulterado. Baixe pelo GitHub.")
-            z.extractall(base)
-        tops = [d for d in base.iterdir() if d.is_dir()]
-        src = tops[0] if len(tops) == 1 else base
-        if not (src / "app" / "rgb_controller.py").exists():
-            raise RuntimeError("O download da atualização veio incompleto. Tente de novo.")
-        for item in src.iterdir():   # o zip do código só traz arquivos do programa, nunca os dados do PC
-            dst = ROOT / item.name
-            if item.is_dir():
-                shutil.copytree(item, dst, dirs_exist_ok=True)
-            else:
-                shutil.copy2(item, dst)
-        shutil_rm(work)
-    # abre de novo com o código novo (o Python e as bibliotecas certas são conferidos na abertura)
-    script = _temp_script("easyrgb_reabrir_", f"""$ErrorActionPreference = 'SilentlyContinue'
-Wait-Process -Id {os.getpid()} -Timeout 60
-Start-Sleep 1
-Start-Process -FilePath '{_ps(launcher())}' -ArgumentList '"{_ps(SRC / "rgb_controller.py")}" --no-browser' -WorkingDirectory '{_ps(SRC)}'
-""")
-    _run_after_exit(script)
-    return {"ok": True, "version": info["latest"]}
-
-
-def shutil_rm(path):
-    import shutil
-    shutil.rmtree(path, ignore_errors=True)
 
 
 def vendor_sdks():
@@ -2630,12 +2664,13 @@ def push_history(now=None):
         _save(_history_file(), json.dumps(items[:HISTORY_MAX], ensure_ascii=False))
 
 
-_OPEN_OK = re.compile(r"https://github\.com/lucianookdp/EasyRGB(?:[/?#][^\s]*)?\Z")
+_OPEN_OK = re.compile(r"(?:https://github\.com/lucianookdp/EasyRGB(?:[/?#][^\s]*)?|https://openrgb\.org/devices\.html|ms-settings:network-status)\Z")
 
 
 def open_external(url):
     """Abre um link do próprio EasyRGB no navegador PADRÃO da pessoa (a janela do app roda no Edge ou no Chrome, que
-    podem não ser o navegador dela). Só aceita páginas do projeto no GitHub."""
+    podem não ser o navegador dela). Só aceita páginas do projeto no GitHub, a lista de aparelhos do OpenRGB e a tela de
+    rede do Windows."""
     if not isinstance(url, str) or len(url) > 300 or not _OPEN_OK.match(url):
         raise ValueError("Esse link não pode ser aberto por aqui")
     webbrowser.open(url)
@@ -2670,6 +2705,15 @@ def history_summary():
 
 
 
+def release_notes(lang=None):
+    """As novidades desta versão, que vêm junto do app. Sem tradução (ou com uma de outra versão), em inglês."""
+    def text(name):
+        f = next((d / name for d in (RES, ROOT / "packaging") if (d / name).exists()), None)
+        return f.read_text(encoding="utf-8") if f else ""
+    own = text(f"release-notes.{lang}.md") if lang else ""
+    return own if f"EasyRGB {VERSION} " in own else text("release-notes.md").split("\n## Install", 1)[0]   # instalar: só no GitHub
+
+
 def ui_lang():
     """Idioma escolhido no menu ("" = automático, o do Windows). Tradução que sumiu volta para automático."""
     code = _read_json(HERE / "settings.json").get("lang")
@@ -2677,10 +2721,32 @@ def ui_lang():
         and (code in ("en", "pt") or lang_file(code)) else ""
 
 
+def save_setting(**kw):
+    _save(HERE / "settings.json", json.dumps({**_read_json(HERE / "settings.json"), **kw}, ensure_ascii=False))
+
+
+def has_news():
+    """A pessoa ainda não abriu as novidades desta versão: a tela mostra uma etiqueta ao lado do número, e só isso."""
+    return _read_json(HERE / "settings.json").get("seen") != VERSION
+
+
+def news_seen():
+    try:
+        save_setting(seen=VERSION)
+    except Exception as e:   # sem gravar, a etiqueta só aparece de novo
+        _log_once(f"novidades {e!r}")
+
+
+def first_run():
+    """Quem acabou de instalar não tem nada de novo para ver."""
+    if not STATE_FILE.exists():
+        news_seen()
+
+
 def set_ui_lang(code):
     if code and (not isinstance(code, str) or code not in ui_langs()):
         raise ValueError("Idioma não encontrado")
-    _save(HERE / "settings.json", json.dumps(dict(_read_json(HERE / "settings.json"), lang=code or "")))
+    save_setting(lang=code or "")
     if _tray.get("rebuild"):
         _tray["rebuild"]()
 
@@ -2718,13 +2784,20 @@ BACKUP_FILES = {"pc": "pc.json", "look": "last_state.json", "automations": "auto
                 "my_presets": "my_presets.json", "ai": "claude_color.json", "settings": "settings.json"}
 
 
+def broken_files():
+    """Arquivos da pessoa que o app não consegue ler (a tela avisa antes de qualquer gravação)."""
+    return [name for name in BACKUP_FILES.values() if _broken(HERE / name)]
+
+
 def make_backup():
     """Tudo o que a pessoa configurou, num JSON só (para guardar ou levar para outro PC)."""
     out = {"easyrgb_backup": 1, "version": VERSION, "created": time.strftime("%Y-%m-%d %H:%M:%S")}
     for key, name in BACKUP_FILES.items():
-        v = _read_json(HERE / name)   # arquivo estragado fica de fora
+        v = _read_json(HERE / name)
         if v:
             out[key] = v
+    if missing := broken_files():
+        out["missing"] = missing   # estragados: ficam de fora, e a pessoa é avisada
     return out
 
 
@@ -2758,13 +2831,13 @@ def diagnostics(update=True):
     """Relatório para um agente de IA achar problemas (não aparece na interface). Sem senhas nem tokens."""
     import platform
     rep = {"easyrgb": VERSION, "frozen": FROZEN, "python": sys.version.split()[0], "windows": platform.platform(),
-           "folder": str(ROOT), "time": time.strftime("%Y-%m-%d %H:%M:%S")}
+           "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     checks = {
         "openrgb_running": openrgb_running,
         "openrgb_installed": lambda: OPENRGB_EXE.exists(),
         "pawnio_service": lambda: subprocess.run(["sc", "query", "PawnIO"], capture_output=True,
                                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).returncode == 0,
-        "configured_ok": lambda: (ROOT / "configurado.ok").exists(),
+        "openrgb_task": lambda: _task_xml(OPENRGB_TASK) is not None,
         "autostart_task": autostart_task_command,
         "autostart_ok": lambda: autostart_installed(fresh=True),
         "devices": lambda: [{k: d.get(k) for k in ("id", "name", "type", "backend", "vendor", "persist")}
@@ -2821,6 +2894,22 @@ def support_report():
     return redact(json.dumps(out, indent=1, ensure_ascii=False, default=str))
 
 
+def remove_from_windows():
+    """Tira do Windows o que o configurador pôs: o OpenRGB protegido, as tarefas e a regra do firewall. Religa o ASRock
+    Polychrome. É um pedido de administrador só, e nenhum se não há nada para tirar. O driver PawnIO fica: outros
+    programas usam."""
+    phone.remove(sys.modules[__name__])
+    if not (OPENRGB_EXE.exists() or autostart_task_command() is not None or any(phone._rules())):
+        return
+    as_admin(f"""$ErrorActionPreference = 'SilentlyContinue'
+Unregister-ScheduledTask -TaskName '{TASK_NAME}' -Confirm:$false
+Unregister-ScheduledTask -TaskName '{OPENRGB_TASK}' -Confirm:$false
+if (Get-ScheduledTask -TaskName AsrPolychromeRGB) {{ Enable-ScheduledTask -TaskName AsrPolychromeRGB | Out-Null }}
+{phone.firewall_script(False)}Get-Process OpenRGB | Stop-Process -Force
+Start-Sleep 1
+Remove-Item -LiteralPath '{_ps(PROTECTED)}' -Recurse -Force""")
+
+
 def undo_everything(delete_data=False):
     """'Desfazer tudo': devolve o PC ao estado de antes do EasyRGB (menos desinstalar os arquivos).
     Religa o ASRock Polychrome, tira o 'Restaurar ao ligar o PC', solta o teclado para o programa da marca,
@@ -2831,19 +2920,8 @@ def undo_everything(delete_data=False):
             b.stop()   # o G HUB e afins voltam ao perfil deles
         except Exception:
             pass
-    import tempfile
-    script = _temp_script("easyrgb_desfazer_", f"""$ErrorActionPreference = 'SilentlyContinue'
-Unregister-ScheduledTask -TaskName '{TASK_NAME}' -Confirm:$false
-if (Get-ScheduledTask -TaskName AsrPolychromeRGB) {{ Enable-ScheduledTask -TaskName AsrPolychromeRGB | Out-Null }}
-Get-Process OpenRGB | Stop-Process -Force
-netsh advfirewall firewall delete rule name='{phone.RULE}' | Out-Null
-""")
-    subprocess.run(["powershell", "-NoProfile", "-Command",
-                    f"Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden "
-                    f"-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"{_ps(script)}\"'"],
-                   check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    remove_from_windows()
     done = {"autostart_removed": not autostart_installed(fresh=True)}
-    phone.remove(sys.modules[__name__], rule=False)   # a regra já saiu no script acima (um pedido só)
     try:
         import mcp_server
         done["ai_apps"] = mcp_server.disconnect_all()   # tira o EasyRGB de todas as IAs (Claude, Cursor, Copilot...)
@@ -2852,9 +2930,9 @@ netsh advfirewall firewall delete rule name='{phone.RULE}' | Out-Null
     if delete_data:
         (HERE / "antes-de-desfazer.json").write_text(json.dumps(make_backup(), ensure_ascii=False, indent=1),
                                                     encoding="utf-8")   # última cópia, por segurança
-        for name in BACKUP_FILES.values():
+        for f in [*(HERE / name for name in BACKUP_FILES.values()), *HERE.glob("*.estragado-*")]:
             try:
-                (HERE / name).unlink()
+                f.unlink()
             except OSError:
                 pass
         try:
@@ -2871,7 +2949,7 @@ def _ps(s):
 
 
 def _temp_script(prefix, text):
-    """Script temporário com nome único (outro programa não consegue trocar o arquivo antes de rodar como admin)."""
+    """Script temporário com nome único, para o atualizador. O que roda como administrador passa pelo as_admin."""
     import tempfile
     fd, name = tempfile.mkstemp(prefix=prefix, suffix=".ps1")
     with os.fdopen(fd, "w", encoding="utf-8-sig") as f:
@@ -2879,21 +2957,25 @@ def _temp_script(prefix, text):
     return Path(name)
 
 
-def first_run_setup():
-    """Primeira vez do EasyRGB.exe: roda o instalador (OpenRGB oficial + driver PawnIO) como administrador e espera."""
-    setup = ROOT / "1-Configurar (admin).ps1"
-    if not setup.exists():
-        return False
+def as_admin(script):
+    """Roda um texto de PowerShell como administrador e espera acabar. Ele vai na linha de comando, não num arquivo, que
+    outro programa poderia trocar enquanto o Windows espera a pessoa responder ao pedido."""
+    args = subprocess.list2cmdline(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script])
     subprocess.run(["powershell", "-NoProfile", "-Command",
-                    f"Start-Process powershell -Verb RunAs -Wait -ArgumentList "
-                    f"'-NoProfile','-ExecutionPolicy','Bypass','-File','\"{_ps(setup)}\"'"],
+                    f"Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '{_ps(args)}'"],
                    check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    return (ROOT / "configurado.ok").exists()
+
+
+def setup(autostart=None):
+    """Roda o configurador do Windows (OpenRGB, driver e tarefas) e espera. Ele mesmo pede administrador, uma vez."""
+    cmd = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "1-Configurar (admin).ps1")]
+    if autostart is not None:
+        cmd += ["-Autostart", "on" if autostart else "off", "-Quiet"]
+    subprocess.run(cmd, check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def launcher():
-    """Programa que a tarefa de inicialização chama. O pyw.exe do Windows acha o Python instalado na hora,
-    então trocar ou atualizar o Python não quebra o "Restaurar ao ligar o PC"."""
+    """Programa que abre o EasyRGB (o atualizador usa). O pyw.exe do Windows acha o Python instalado na hora."""
     if FROZEN:
         return Path(sys.executable)
     pyw = Path(os.environ.get("WINDIR", r"C:\Windows")) / "pyw.exe"
@@ -2903,17 +2985,21 @@ def launcher():
     return own if own.exists() else Path(sys.executable)
 
 
-def autostart_task_command():
-    """Programa que a tarefa chama hoje (None se não existe)."""
-    r = subprocess.run(["schtasks", "/query", "/tn", TASK_NAME, "/xml"], capture_output=True,
+def _task_xml(name):
+    """Definição de uma tarefa do Windows (None se não existe)."""
+    r = subprocess.run(["schtasks", "/query", "/tn", name, "/xml"], capture_output=True,
                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if r.returncode != 0:
         return None
     raw = r.stdout
-    xml = raw.decode("utf-16", errors="ignore") if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else \
-        raw.decode("utf-8", errors="ignore")
-    m = re.search(r"<Command>(.*?)</Command>", xml)
-    return m.group(1).strip().strip('"') if m else ""
+    return raw.decode("utf-16" if raw[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8", errors="ignore")
+
+
+def autostart_task_command():
+    """Programa que a tarefa chama hoje (None se não existe)."""
+    xml = _task_xml(TASK_NAME)
+    m = re.search(r"<Command>(.*?)</Command>", xml or "")
+    return m.group(1).strip().strip('"') if m else xml and ""
 
 
 def autostart_installed(fresh=False):
@@ -2926,37 +3012,17 @@ def autostart_installed(fresh=False):
 
 
 def set_autostart(on):
-    """Cria/remove uma tarefa no logon (como admin, para o OpenRGB acessar o chip sem pedir UAC a cada boot).
-    Pede administrador uma vez."""
-    exe = launcher()
-    import tempfile
-    user = os.environ.get("USERDOMAIN", "") + "\\" + os.environ.get("USERNAME", "")
-    if on:
-        arg = "--background" if FROZEN else f'"{SRC / "rgb_controller.py"}" --background'   # o .exe chama ele mesmo
-        ps = (f"$a = New-ScheduledTaskAction -Execute '{_ps(exe)}' -Argument '{_ps(arg)}' "
-              f"-WorkingDirectory '{_ps(HERE)}'\n"
-              f"$t = New-ScheduledTaskTrigger -AtLogOn -User '{_ps(user)}'\n"
-              f"$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries "
-              f"-ExecutionTimeLimit ([TimeSpan]::Zero)\n"
-              f"$p = New-ScheduledTaskPrincipal -UserId '{_ps(user)}' -LogonType Interactive -RunLevel Highest\n"
-              f"Register-ScheduledTask -TaskName '{TASK_NAME}' -Action $a -Trigger $t -Settings $s -Principal $p -Force\n")
-    else:
-        ps = f"Unregister-ScheduledTask -TaskName '{TASK_NAME}' -Confirm:$false\n"
-    script = _temp_script("easyrgb_autostart_", ps)
-    subprocess.run(["powershell", "-NoProfile", "-Command",
-                    f"Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden "
-                    f"-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"{_ps(script)}\"'"],
-                   check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    try:
-        script.unlink()
-    except OSError:
-        pass
+    """Liga ou desliga a tarefa que abre o EasyRGB (sem administrador) quando a pessoa entra no Windows."""
+    if on or autostart_task_command() is not None:
+        setup(on)
     return autostart_installed(fresh=True)
 
 
 def needs_running():
     """Só precisa ficar aberto se tiver algo que muda as cores com o tempo."""
     a = load_auto()
+    if a["sleep_off"]:   # quem apaga e acende junto com a tela é o app aberto
+        return True
     if a.get("enabled", True) and (any(g.get("enabled", True) for g in a.get("games", []))
                                    or any(s.get("enabled", True) for s in a.get("schedule", []))):
         return True
@@ -2969,32 +3035,72 @@ def needs_running():
     return has_animation((load_state() or {}).get("ui"))
 
 
-def restore_on_boot():
-    """Modo --background (ao ligar o PC): abre o OpenRGB, devolve o último visual e, se nada precisar ficar
-    rodando (modo jogo, horários ou efeito animado), fecha o OpenRGB e o EasyRGB: não fica nada na memória.
-    As cores continuam nos chips até o PC desligar."""
-    was_open = openrgb_running()
-    diag("boot", openrgb_was_open=was_open)
-    for _ in range(3):
-        if start_openrgb():
-            break
-        time.sleep(5)
-    for _ in range(30):
+_opening = {"on": False}   # abrindo o OpenRGB sozinho: a tela espera em vez de pedir para conectar
+
+
+def _restore(tries):
+    """Conecta e devolve o último visual. Devolve a conexão (None: o OpenRGB não respondeu)."""
+    night_tick(load_auto())
+    for _ in range(tries):
         try:
             c = client(refresh=True)
             diag("boot-devices", devices=[getattr(d, "name", None) for d in c.devices])
             if load_state():
                 apply_saved()
-            break
+            return c
         except Exception as e:
             diag("boot-wait", error=repr(e))
             time.sleep(2)
+    return None
+
+
+def bring_back():
+    """Aberto pela pessoa ou reaberto por uma atualização: conecta e devolve o visual, com o efeito, sem esperar um clique.
+    Com o OpenRGB fechado e sem a tarefa, o Windows pediria administrador: aí fica para o botão Conectar."""
+    running = openrgb_running()
+    if not running and not (OPENRGB_EXE.exists() and _task_xml(OPENRGB_TASK)):
+        return
+    _opening["on"] = not running
+    try:
+        if start_openrgb():
+            _restore(1)
+    except Exception as e:
+        log_error("conectar", e)
+    finally:
+        _opening["on"] = False
+        _bump()
+
+
+def startup_job(argv):
+    """O que fazer com as luzes quando o app abre."""
+    if "--background" in argv:
+        return restore_on_boot
+    # "--no-browser" sozinho: aberto por uma IA, que já vai mandar o visual dela
+    return bring_back if "--updated" in argv or "--no-browser" not in argv else None
+
+
+def restore_on_boot():
+    """Modo --background (ao ligar o PC): abre o OpenRGB, devolve o último visual e, se nada precisar ficar
+    rodando (needs_running), fecha o OpenRGB e o EasyRGB: não fica nada na memória.
+    As cores continuam nos chips até o PC desligar."""
+    was_open = openrgb_open()
+    diag("boot", openrgb_was_open=was_open)
+    for _ in range(3):
+        if start_openrgb():
+            break
+        time.sleep(5)
+    c = _restore(30)
     if not needs_running():
+        try:   # a RAM e o teclado podem aparecer só uns 15 s depois da placa-mãe
+            painted = len(c.devices) if c else 0
+            if c and load_state() and wait_for_devices(c, _saved_count()) > painted:
+                apply_saved()
+        except Exception as e:
+            diag("boot-wait", error=repr(e))
         diag("boot-exit", reason="nada precisa ficar rodando")
         time.sleep(1)
         if not was_open:
-            subprocess.run(["taskkill", "/im", "OpenRGB.exe", "/f"], capture_output=True,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            stop_openrgb(ask=False)
         os._exit(0)
 
 
@@ -3055,6 +3161,16 @@ def _pt():
         return True
 
 
+def screen_state():
+    """O que o Windows diz da tela: 2, 3 ou 4 = programa, jogo ou apresentação em tela cheia. None: não deu para saber."""
+    try:
+        import ctypes
+        v = ctypes.c_int()
+        return v.value if ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(v)) == 0 else None
+    except Exception:
+        return None
+
+
 def _bump(msg=""):
     _rev["n"] += 1
     _rev["msg"] = msg
@@ -3062,7 +3178,7 @@ def _bump(msg=""):
     if tray:
         try:
             tray.update_menu()
-            if msg:
+            if msg and screen_state() not in (2, 3, 4):   # nada de aviso por cima de um jogo
                 tray.notify(msg, APP_NAME)
         except Exception:
             pass
@@ -3083,10 +3199,7 @@ def quick(action, value=None):
             cur = ui.get("preset")
             i = names.index(cur) if cur in names else -1
             name = names[(i + (1 if action == "next" else -1)) % len(names)]
-        if name not in names:   # apagado enquanto o menu da bandeja estava aberto
-            raise ValueError("Esse preset não existe mais")
-        ui["preset"] = name
-        apply_saved(L, persist=True, palette=load_palettes()[name], overrides={}, hw={}, ui=ui)
+        apply_saved(L, persist=True, preset=str(name))
         push_history()
         _bump(("Preset: " if pt else "Preset: ") + name)
     elif action == "recent":   # um dos últimos visuais aplicados (menu da bandeja)
@@ -3098,16 +3211,20 @@ def quick(action, value=None):
         _bump(("Visual recente" if pt else "Recent look"))
     elif action == "toggle":
         if _lights["off"]:
-            apply_saved(L)
+            if _lights["preview"]:   # apagou no meio de um teste: a cor testada volta, ainda por aplicar
+                _lights["off"] = False
+                restore_look()
+            else:
+                apply_saved(L, **game_look())
             _bump("Luzes acesas" if pt else "Lights on")
         else:
             stop_effect()
             turn_off()
             _bump("Luzes apagadas" if pt else "Lights off")
     elif action in ("brighter", "dimmer", "brightness"):
-        b = _num(value, 100, 5, 100) if action == "brightness" else _num(L.get("brightness"), 100, 0, 100) + (10 if action == "brighter" else -10)
+        b = _num(value, 100, 5, 100) if action == "brightness" else level(_num({**L, **game_look()}.get("brightness"), 100, 0, 100)) + (10 if action == "brighter" else -10)
         b = max(5, min(100, b))
-        apply_saved(L, persist=True, brightness=b)
+        apply_saved(L, persist=True, brightness=set_level(b))
         _bump(("Brilho " if pt else "Brightness ") + f"{b}%")
     elif action in ("effect", "next_effect"):
         cur = ui.get("effect", "static")
@@ -3367,25 +3484,31 @@ class Handler(BaseHTTPRequestHandler):
             nonce = os.urandom(16).hex()
             html = html.replace(b"<script>", f'<script nonce="{nonce}">'.encode(), 1)
             return self._send(200, html, "text/html", [("Content-Security-Policy",
-                f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline' https://fonts.googleapis.com; "
-                "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
+                f"default-src 'none'; script-src 'nonce-{nonce}'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; "
                 "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")])
         if self.path in ("/icon.png", "/favicon.ico"):
             return self._send(200, (RES / "icon.png").read_bytes(), "image/png")
         if self.path == "/api/state":
+            fx_on, fx_kind = screen_effect()
             st = {"app": APP_NAME, "version": VERSION, "palettes": load_palettes(), "user_presets": list(user_presets()),
-                  "conflicts": running_conflicts(),
-                  "effect": _effect["on"],
-                  "effect_kind": _effect.get("kind") if _effect["on"] else "static",
-                  "connected": openrgb_running(), "devices": [], "last": None, "claude": load_claude(),
-                  "folder": str(ROOT), "lang": ui_lang(), "langs": ui_langs(), "off": _lights["off"],
+                  "conflicts": running_conflicts(), "broken": broken_files(),
+                  "effect": fx_on, "effect_kind": fx_kind,
+                  "connected": openrgb_running(), "connecting": _opening["on"], "devices": [], "last": None, "claude": load_claude(),
+                  "folder": str(ROOT), "lang": ui_lang(), "langs": ui_langs(), "off": _lights["off"], "news": has_news(),
                   "pc": load_pc()}
+            st["looks"] = preset_looks(layout_now() if st["connected"] else None)
             st["last"] = _read_json(STATE_FILE) or None
+            st["preview"] = (shown_look() or None) if _lights["preview"] else None   # testado e ainda não aplicado
+            st["night"] = _night["until"] if _night["clock"] is not None else None
+            if st["last"]:
+                st["last"]["brightness"] = level(st["last"].get("brightness", 100))   # o controle mostra o que está valendo
             if st["connected"]:
                 try:
                     st["devices"] = device_info()
-                    if isinstance(st["last"], dict):   # a tela vê os números de agora
-                        st["last"] = remap_state(st["last"], layout_of(all_devices(client(autostart=False))))
+                    if st["pc"]:
+                        st["pc"]["nicknames"] = nicknames(all_devices(client(autostart=False)))
+                    now = layout_of(all_devices(client(autostart=False)))   # a tela vê os números de agora
+                    st.update({k: remap_state(st[k], now) for k in ("last", "preview") if isinstance(st[k], dict)})
                 except Exception as e:
                     reset_client()
                     st["error"] = str(e)
@@ -3394,9 +3517,9 @@ class Handler(BaseHTTPRequestHandler):
                                   "connects": getattr(b, "connects", 0), "fails": getattr(b, "fails", 0)}
                                  for b in vendors.BRIDGES]
             return self._send(200, st)
-        if self.path == "/api/notes":   # "What's new": o texto do lançamento, que vem junto do app (em inglês)
-            f = next((f for f in (RES / "release-notes.md", ROOT / "packaging" / "release-notes.md") if f.exists()), None)
-            return self._send(200, {"text": f.read_text(encoding="utf-8") if f else ""})
+        if m := re.fullmatch(r"/api/notes(?:/([a-z]{2,3}))?", self.path):   # "What's new", no idioma da tela
+            news_seen()
+            return self._send(200, {"text": release_notes(m[1])})
         if self.path == "/api/phone":
             return self._send(200, phone.status(sys.modules[__name__]))
         if self.path == "/api/report":   # relatório para copiar num pedido de ajuda (só a janela do app; o celular não chega aqui)
@@ -3415,7 +3538,7 @@ class Handler(BaseHTTPRequestHandler):
                                         pc_configured=(load_pc() or {}).get("configured"),
                                         state_rev=_rev["n"], off=_lights["off"]))
         if self.path == "/api/update":
-            return self._send(200, check_update())
+            return self._send(200, updater.status(sys.modules[__name__]))
         if self.path == "/api/ai-apps":   # IAs conhecidas: achadas no PC? conectadas? + config para "Outra IA"
             import mcp_server
             return self._send(200, {"apps": mcp_server.list_clients(), "manual": mcp_server.manual_config()})
@@ -3445,6 +3568,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, data, kind, headers=[("Cache-Control", "max-age=3600")])
         if self.path == "/api/games":
             return self._send(200, {"games": find_installed_games(force=True)})
+        if self.path == "/api/programs":
+            return self._send(200, {"programs": automation.open_programs()})
         if self.path == "/api/share":
             L = load_state()
             if not L:
@@ -3472,35 +3597,46 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"ok": False, "error": "Corpo do pedido precisa ser um objeto JSON"})
         try:
             if self.path == "/api/connect":
-                return self._send(200, {"ok": start_openrgb()})
+                ok = start_openrgb()
+                if ok and not _last and not _lights["off"]:   # primeira conexão desde que o app abriu
+                    _restore(1)
+                    _bump()
+                return self._send(200, {"ok": ok})
             if self.path in ("/api/apply", "/api/preview", "/api/effect", "/api/off"):
                 diag("request", path=self.path, effect=body.get("kind"), on=body.get("on"),
                      persist=body.get("persist"), pfx=(body.get("ui") or {}).get("pfx") if isinstance(body.get("ui"), dict) else None)
             if self.path in ("/api/apply", "/api/preview"):
-                _lights["off"] = False
-                if self.path == "/api/preview":
-                    _lights["preview"] = time.time()
+                testing = self.path == "/api/preview"
+                if testing and body.get("applied") and load_state():   # descartou: volta o visual salvo ou, num jogo, o dele
+                    _lights.update(off=False, preview=0.0)
+                    restore_look()
+                    return self._send(200, {"ok": True, "report": []})
+                _lights.update(off=False, preview=time.time() if testing else 0.0)
+                if not testing:
+                    chose_colors()
                 stop_effect()
-                rep = apply(parse_colors(body.get("colors", [])), _num(body.get("brightness"), 100, 0, 100),
+                rep = apply(parse_colors(body.get("colors", [])), set_level(_num(body.get("brightness"), 100, 0, 100)),
                             body.get("mode", "gradiente"), body.get("devices"), bool(body.get("save")),
                             overrides=body.get("overrides"), groups=body.get("groups"),
-                            persist=self.path == "/api/apply", ui=body.get("ui"), hw=body.get("hw"))
-                if self.path == "/api/apply":
+                            persist=not testing, ui=body.get("ui"), hw=body.get("hw"))
+                if not testing:
                     push_history()
                 return self._send(200, {"ok": True, "report": rep})
             if self.path == "/api/effect":
-                _lights["off"] = False
-                if not body.get("persist"):
-                    _lights["preview"] = time.time()
+                # applied: o Aplicar da tela já gravou o visual e agora só liga o efeito
+                testing = not (body.get("persist") or body.get("applied"))
+                _lights.update(off=False, preview=time.time() if testing else 0.0)
                 if body.get("on"):
+                    bri = set_level(_num(body.get("brightness"), 100, 0, 100))
                     stop_effect()
-                    if body.get("persist"):  # "Aplicar" com efeito animado: salva o estado também
-                        apply(parse_colors(body.get("colors", [])), _num(body.get("brightness"), 100, 0, 100),
+                    if body.get("persist"):  # uma IA acendeu as luzes: salva o estado também
+                        chose_colors()
+                        apply(parse_colors(body.get("colors", [])), bri,
                               body.get("mode", "gradiente"), body.get("devices"), False,
                               overrides=body.get("overrides"), groups=body.get("groups"),
                               ui=body.get("ui"), hw=body.get("hw"))
                         push_history()
-                    start_effect(parse_colors(body.get("colors", [])), _num(body.get("brightness"), 100, 0, 100),
+                    start_effect(parse_colors(body.get("colors", [])), bri,
                                  body.get("mode", "gradiente"), body.get("devices"),
                                  _num(body.get("speed"), 3, 1, 10, float),
                                  body.get("overrides"), body.get("groups"), body.get("kind", "fluir"), body.get("hw"),
@@ -3573,13 +3709,29 @@ class Handler(BaseHTTPRequestHandler):
                 import mcp_server
                 files = mcp_server.connect_client(body.get("app") or "claude-desktop")
                 return self._send(200, {"ok": True, "files": [str(f) for f in files], "apps": mcp_server.list_clients()})
+            if self.path == "/api/device":   # IA: um aparelho só: {"device": "teclado", "color": "#FF0000", "brightness": 60}
+                rep, names = change_device(body)
+                return self._send(200, {"ok": True, "report": rep, "devices": names})
+            if self.path == "/api/strip":   # quantas luzes tem a fita desta saída: {"device": 0, "zone": 5, "leds": 24}
+                resize_zone(body.get("device"), body.get("zone"), body.get("leds"))
+                return self._send(200, {"ok": True})
+            if self.path == "/api/zone":   # nome dado pela pessoa, e tirar da lista: {"device": 0, "zone": 5, "name": "Fita", "hidden": false}
+                set_zone(body.get("device"), body.get("zone"), body.get("name"), body.get("hidden"))
+                return self._send(200, {"ok": True})
             if self.path == "/api/preset":
                 name = str(body.get("name") or "").strip()
                 if body.get("delete"):
                     delete_user_preset(name)
+                elif "rename" in body:
+                    rename_user_preset(name, body["rename"])
                 else:
-                    save_user_preset(name, body.get("colors", []))
-                return self._send(200, {"ok": True, "palettes": load_palettes(), "user": list(user_presets())})
+                    # sem as cores: o visual de agora, inteiro (uma IA pediu para guardar)
+                    look = body.get("look") if "colors" in body else load_state()
+                    look = look if isinstance(look, dict) else {}
+                    save_user_preset(name, body.get("colors", look.get("palette")), look)
+                _bump()   # salvo por uma IA: aparece na tela aberta
+                return self._send(200, {"ok": True, "palettes": load_palettes(), "user": list(user_presets()),
+                                        "looks": preset_looks(layout_now()), "broken": broken_files()})
         except Exception as e:
             return self._fail(e)
         self._send(404, {"error": "não encontrado"})
@@ -3663,16 +3815,39 @@ def _install_error_logging():
     threading.excepthook = lambda a: log_error(f"tarefa {getattr(a.thread, 'name', '?')}", a.exc_value)
 
 
+def _is_easyrgb():
+    """Quem atende na porta da tela é mesmo outro EasyRGB?"""
+    import urllib.request
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{UI_PORT}/api/claude", timeout=5) as r:
+            return "state_rev" in json.load(r)
+    except Exception:
+        return False
+
+
+def _alert(text):
+    """Aviso numa janela do Windows, para quando nem dá para abrir a tela."""
+    import ctypes
+    ctypes.windll.user32.MessageBoxW(None, text, APP_NAME, 0x40030)   # ícone de aviso, por cima das outras janelas
+
+
 def serve():
     _install_error_logging()
     url = f"http://127.0.0.1:{UI_PORT}/"
     background = "--background" in sys.argv   # iniciado com o Windows: sem janela e sem navegador
     try:
         srv = Server(("127.0.0.1", UI_PORT), Handler)
-    except OSError:  # já tem um EasyRGB aberto: só abre a página dele
+    except OSError as e:
+        if _is_easyrgb():   # já aberto: só mostra a tela dele
+            if not background:
+                open_ui(url)
+            return
+        log_error("porta", e)
         if not background:
-            print(f"O {APP_NAME} já está aberto, abrindo no navegador...")
-            open_ui(url)
+            _alert(f"Outro programa está usando a porta {UI_PORT}, e o EasyRGB precisa dela. Feche esse programa ou reinicie o "
+                   "PC, e abra o EasyRGB de novo." if _pt() else
+                   f"Another program is using port {UI_PORT}, which EasyRGB needs. Close that program or restart the PC, then "
+                   "open EasyRGB again.")
         return
     print(f"{APP_NAME} v{VERSION} rodando em {url}  (Ctrl+C para sair)")
     try:
@@ -3681,19 +3856,18 @@ def serve():
         procs = {}
     diag("app-start", version=VERSION, exe=FROZEN, background=background, openrgb=openrgb_running(),
          ghub=bool(procs.get("lghub_agent.exe")), saved_layout=saved_layout())
-    if background:
-        threading.Thread(target=restore_on_boot, daemon=True).start()
-    elif "--no-browser" not in sys.argv:
+    first_run()
+    if job := startup_job(sys.argv):
+        threading.Thread(target=job, daemon=True).start()
+    if not background and "--no-browser" not in sys.argv:
         threading.Timer(0.6, lambda: open_ui(url)).start()
+    if OPENRGB_EXE.exists():
+        shutil.rmtree(ROOT / "OpenRGB", ignore_errors=True)   # a cópia que veio no pacote já está na pasta protegida
     start_auto_engine()
     threading.Thread(target=check_update, daemon=True).start()   # vê se tem versão nova, sem atrasar nada
     threading.Thread(target=vendor_sdks, daemon=True).start()     # kit da Corsair, só se o iCUE existir
     start_tray(url)
     sync_hotkeys()
-    try:
-        phone.start(sys.modules[__name__])
-    except Exception as e:   # porta ocupada: o app abre normalmente, só sem o celular
-        log_error("celular", e)
     try:
         start_power_watch()
     except Exception as e:   # sem os avisos do Windows o app abre normalmente, só não apaga ao dormir
@@ -3753,8 +3927,8 @@ def cli(argv):
                 res[name] = f"ERRO: {e!r}"
         for f in ("index.html", "phone.html", "palettes.json", "icon.png", "tray.png"):
             res[f] = "ok" if (RES / f).exists() else "FALTA"
-        notes = (RES / "release-notes.md", ROOT / "packaging" / "release-notes.md")
-        res["release-notes.md"] = "ok" if any(n.exists() for n in notes) else "FALTA"
+        en = release_notes()
+        res["release-notes.md"] = "ok" if en and all(release_notes(c) != en for c in ("pt", "es", "fr", "zh")) else "FALTA"
         print(json.dumps(res, indent=2, ensure_ascii=False))
         sys.exit(0 if all(v == "ok" for k, v in res.items() if k not in ("frozen", "python")) else 1)
     if cmd == "idioma":   # cria/confere uma tradução feita por IA: idioma <código> [--verificar]
@@ -3768,26 +3942,28 @@ def cli(argv):
         return
     if cmd == "diagnostico":   # para agentes de IA: relatório completo de problemas (não fica na interface)
         rep = diagnostics()
+        text = lambda d: redact(json.dumps(d, indent=2, ensure_ascii=False, default=str))   # noqa: E731  (pode ser colado num pedido de ajuda)
         out = HERE / "diagnostico.json"
-        out.write_text(json.dumps(rep, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
-        print(json.dumps({k: v for k, v in rep.items() if k != "log_tail"}, indent=2, ensure_ascii=False, default=str))
+        out.write_text(text(rep), encoding="utf-8")
+        print(text({k: v for k, v in rep.items() if k != "log_tail"}))
         print(f"\nFull report (with the last log lines): {out}")
         return
     if cmd == "backup":   # backup [arquivo.json]
         f = Path(argv[1]) if len(argv) > 1 else HERE / f"backup-{time.strftime('%Y%m%d-%H%M')}.json"
-        f.write_text(json.dumps(make_backup(), ensure_ascii=False, indent=1), encoding="utf-8")
-        print("OK:", f)
+        b = make_backup()
+        f.write_text(json.dumps(b, ensure_ascii=False, indent=1), encoding="utf-8")
+        print("OK:", f, *(["\nLeft out (damaged file):", ", ".join(b["missing"])] if b.get("missing") else []))
         return
     if cmd == "restaurar":   # restaurar arquivo.json
         print("OK:", restore_backup(json.loads(Path(argv[1]).read_text(encoding="utf-8")), apply_now=False))
         return
     if cmd == "sair":   # usado pelo instalador e pelo desinstalador
         ask_running_app_to_quit()
-        if "--openrgb" in argv[1:] and openrgb_running():
-            stop_openrgb()
+        if "--openrgb" in argv[1:] and openrgb_open():
+            stop_openrgb(ask=False)
         return
-    if cmd == "celular" and argv[1:] == ["remover"]:   # usado pelo desinstalador: tira a regra do firewall
-        phone.remove(sys.modules[__name__])
+    if cmd in ("desinstalar", "celular"):   # usado pelo desinstalador ("celular remover": o das versões até a 1.4)
+        remove_from_windows()
         return
     if cmd == "bibliotecas":   # usado pelo instalador: instala as bibliotecas para este Python
         ok = ensure_libs()
@@ -3875,9 +4051,9 @@ if __name__ == "__main__":
         sys.stdout = sys.stderr = _log
         print(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} {APP_NAME} v{VERSION}")
     ensure_libs()   # Python novo no PC: instala as bibliotecas para ele (só na primeira vez)
-    if FROZEN and not sys.argv[1:] and not (ROOT / "configurado.ok").exists():
-        first_run_setup()   # EasyRGB.exe aberto pela primeira vez: instala OpenRGB e driver (pede admin uma vez)
-    args = [a for a in sys.argv[1:] if a not in ("--no-browser", "--background")]
+    if FROZEN and not sys.argv[1:] and not OPENRGB_EXE.exists():
+        setup()   # EasyRGB.exe aberto pela primeira vez: instala OpenRGB e driver (pede admin uma vez)
+    args = [a for a in sys.argv[1:] if a not in ("--no-browser", "--background", "--updated")]
     if args:
         cli(args)
     else:

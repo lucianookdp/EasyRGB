@@ -15,19 +15,19 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="EasyRGB: paleta, presets, computador e periféricos, cada um com seu efeito" width="920">
+  <img src="docs/screenshot.png" alt="EasyRGB: a prévia das suas luzes, a paleta, os efeitos e os presets" width="920">
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Clicar nos presets do EasyRGB muda a paleta e todos os aparelhos acompanham" width="720">
+  <img src="docs/demo.gif" alt="Clicar em presets e efeitos no EasyRGB muda as luzes na hora" width="720">
 </p>
 
-> O app e a página do celular já vêm em português. Ele segue o idioma do Windows, ou você escolhe no menu **⋯**.
+> O app e a página do celular já vêm em português. Ele segue o idioma do Windows, ou você escolhe na aba **Ajustes**.
 
 ## Instalar
 
 1. **[Baixe o EasyRGB-Setup.exe](../../releases/latest/download/EasyRGB-Setup.exe)** e execute.
-2. Aceite uma vez o aviso de administrador do Windows (ele instala o driver de RGB).
+2. Aceite uma vez o aviso de administrador do Windows (ele instala o OpenRGB e o driver de RGB).
 3. O EasyRGB abre numa janela própria e mostra as peças RGB que encontrou. Escolha suas cores.
 
 Não precisa de Python nem de downloads extras: o OpenRGB e o driver vêm dentro do instalador. Ele instala só para o seu
@@ -44,22 +44,22 @@ Prefere sem instalador? Baixe o **EasyRGB-windows.zip** em [Releases](../../rele
 
 | | |
 |---|---|
-| **Computador e periféricos** | **Computador** (placa-mãe, memória, fitas, coolers) e um cartão por **periférico** (ex.: *Teclado – Logitech G PRO*), cada um com seu efeito, brilho e velocidade. |
-| **Efeitos** | **Onda de cores** com a sua paleta, Respirar, Ciclo de cores, Arco-íris, Fluxo e Música. A música segue o grave do que o PC toca, em quatro estilos, e nunca usa o microfone. Teclados também têm **Reação às teclas**, **Estrelas** e **Cor da tela**, usando a posição real de cada tecla. Mais os efeitos que vêm em cada chip. |
-| **Prévia ao vivo** | O PC muda enquanto você escolhe a cor. Depois é só **Aplicar** ou **Descartar**. |
-| **Cores por zona e por tecla** | Dê uma cor própria a qualquer zona ou grupo de teclas (WASD, setas, F1-F12...). Pentes de memória separados, espelhados ou contínuos. |
+| **Computador e periféricos** | **Computador** (placa-mãe, memória, fitas, coolers) e um cartão por **periférico** (ex.: *Teclado – Logitech G PRO*). Cada peça pode ter o seu efeito, e cada periférico também o seu brilho e a sua velocidade. |
+| **Efeitos** | **Onda de cores** com a sua paleta, Respirar, Ciclo de cores, Arco-íris, Fluir e Música. A música segue o grave do que o PC toca, em quatro estilos, e nunca usa o microfone. Teclados também têm **Reação às teclas**, **Estrelas** e **Cor da tela**, usando a posição real de cada tecla. Mais os efeitos que vêm em cada chip. |
+| **Prévia ao vivo** | O PC muda enquanto você escolhe a cor. Depois é só **Aplicar** ou **Descartar**. Ctrl+Z desfaz a última mudança. |
+| **Cores por zona e por tecla** | Dê uma cor própria a qualquer zona ou grupo de teclas (WASD, setas, F1-F12...). Pentes de memória separados, espelhados ou contínuos. Nas saídas ARGB, digite quantas luzes a sua fita tem. |
 | **Convive com os apps das marcas** | Deixe o Logitech G HUB aberto: o EasyRGB pinta o teclado direto por USB e retoma as luzes quando o G HUB as zera. **Beta:** Razer Synapse, Corsair iCUE e SteelSeries GG. |
-| **Modo jogo** | **Achar meus jogos** lê Steam, Epic, GOG, Ubisoft, Xbox, EA, Riot e Battle.net. Cada jogo pode trocar para um preset próprio ou para as cores da capa dele na Steam. |
-| **Cores de uma imagem** | Escolha ou arraste um papel de parede, capa de jogo ou foto para a paleta e receba de 3 a 6 cores vivas, sólidas ou naturais, com prévia antes de aplicar. Um clique também pega o seu papel de parede atual (Wallpaper Engine ou Windows). |
+| **Modo jogo** | **Adicionar jogo** mostra os programas abertos e os jogos instalados da Steam, Epic, GOG, Ubisoft, Xbox, EA, Riot e Battle.net. Cada jogo fica com um preset ou com as cores da capa dele na Steam, e com o seu próprio efeito. Ao fechar o jogo, o seu visual volta. |
+| **Pegar cores de…** | Uma imagem que você escolhe, arrasta ou cola, o seu papel de parede atual (Wallpaper Engine ou Windows) ou qualquer ponto da tela. De uma imagem saem de 3 a 6 cores vivas, sólidas ou naturais, com prévia antes de aplicar. |
 | **Luzes apagadas quando o PC dorme** | As luzes apagam quando você bloqueia a tela, o PC suspende ou o monitor desliga, e voltam depois. Vem ligado em Automação e funciona com o EasyRGB aberto. |
 | **Controle pelo celular** | Leia um QR code e seu Android ou iPhone controla luzes, paleta, presets, efeitos, brilho e velocidade, e pega cores de uma foto. Sem app para instalar. Vem desligado e só funciona na rede de casa. |
 | **Horários e atalhos** | O modo noite escurece à noite e restaura de manhã. Atalhos globais que você mesmo escolhe. |
-| **Presets e compartilhamento** | 13 presets prontos (GTA VI, Cyberpunk 2077, Valorant, Synthwave...) e os seus. Compartilhe visuais com códigos `EASYRGB1-...` e na [galeria da comunidade](GALLERY.md). |
-| **Paleta e mapa do teclado** | Combinações de cores, sortear, conta-gotas e arrastar para reordenar. O cartão do teclado desenha cada tecla na sua cor, e um clique numa tecla dá uma cor só para ela. |
-| **Visuais recentes** | Volte a qualquer um dos seus últimos visuais pelo menu **⋯** ou pelo ícone da bandeja. |
+| **Presets e compartilhamento** | 13 presets prontos (GTA VI, Cyberpunk 2077, Valorant, Vaporwave...) e os seus, que guardam também o efeito, a velocidade e o brilho. Compartilhe visuais com códigos `EASYRGB1-...` e na [galeria da comunidade](GALLERY.md). |
+| **Paleta e mapa do teclado** | Combinações de cores, sortear e arrastar para reordenar. O cartão do teclado desenha cada tecla na sua cor, e um clique numa tecla dá uma cor só para ela. |
+| **Visuais recentes** | Volte a qualquer um dos seus últimos visuais em **Recentes**, ao lado dos presets, ou pelo ícone da bandeja. |
 | **Backup e desfazer** | Exporte suas configurações para um arquivo e importe em outro PC. **Desfazer tudo...** (com duas confirmações) deixa o PC como era antes. |
 | **Leve, pode ficar ligado** | Cerca de 50 MB em segundo plano e quase 0% de CPU com cores fixas. Fica na bandeja, perto do relógio, então não precisa fechar: fechar a janela mantém o app rodando, e só use Sair do EasyRGB no menu da bandeja se quiser parar. Efeitos animados, modo jogo e horários funcionam só enquanto ele roda. As partes pesadas (música, cores de imagem) só rodam enquanto você as usa. |
-| **Seu idioma** | Inglês, português, espanhol, francês e chinês simplificado já vêm no app. Qualquer outro idioma pode ser traduzido por uma IA (*Como usar → Traduzir com IA*). Instalador em 30 idiomas. |
+| **Seu idioma** | Inglês, português, espanhol, francês e chinês simplificado já vêm no app. Qualquer outro idioma pode ser traduzido por uma IA (*Ajustes → Traduzir com IA*). Instalador em 30 idiomas. |
 
 ### Controle pelo celular
 
@@ -73,9 +73,9 @@ Só funciona com o celular no mesmo Wi-Fi do PC, e o Windows precisa tratar essa
 
 Você nunca precisa de IA para usar o EasyRGB, mas ela agiliza algumas coisas.
 
-**Mude suas luzes conversando.** No EasyRGB abra *Como usar → Conectar a uma IA* e clique em **Conectar** ao lado da sua IA. Um clique funciona para **Claude Desktop, Claude Code, Cursor, GitHub Copilot (VS Code), Windsurf, Gemini CLI, Codex e LM Studio**. Depois é só pedir: *"deixa tudo roxo"*, *"onda no teclado com as cores do GTA VI"*, *"brilho em 30%"*, *"apaga as luzes"*. Usa outro app com MCP? *Outra IA (configuração para copiar)* mostra as configurações para copiar (comando `EasyRGB.exe`, argumento `--mcp`).
+**Mude suas luzes conversando.** No EasyRGB abra *Ajustes → Conectar a uma IA* e clique em **Conectar** ao lado da sua IA. Um clique funciona para **Claude Desktop, Claude Code, Cursor, GitHub Copilot (VS Code), Windsurf, Gemini CLI, Codex e LM Studio**. Depois é só pedir: *"deixa tudo roxo"*, *"onda no teclado com as cores do GTA VI"*, *"brilho em 30%"*, *"apaga as luzes"*. Usa outro app com MCP? *Outra IA (configuração para copiar)* mostra as configurações para copiar (comando `EasyRGB.exe`, argumento `--mcp`).
 
-**Peça cores a uma IA.** O botão **Pedir cores à IA** copia um pedido pronto que diz à IA onde o EasyRGB está e como conectar. Cole numa IA que rode no seu PC, descreva um clima e ela aplica o visual. Um chat no navegador não alcança as suas luzes, então use **Uso um chat no navegador**: ele te devolve cores para colar na paleta.
+**Peça cores a uma IA.** Clique em **Pegar cores de… → Uma IA neste PC**. Ele copia um pedido pronto que diz à IA onde o EasyRGB está e como conectar. Cole numa IA que rode no seu PC, descreva um clima e ela aplica o visual. Um chat no navegador não alcança as suas luzes: escolha **Um chat no navegador**, e ele te devolve cores para colar na paleta.
 
 <details>
 <summary><b>Deixe uma IA configurar tudo a partir do código</b></summary>
@@ -89,7 +89,7 @@ O EasyRGB também é um **modelo quase pronto**: um agente de IA lê o [`AGENTS.
 <details>
 <summary><b>Rodar do código, comandos e testes</b></summary>
 
-**Requisitos:** Windows 10/11, hardware [suportado pelo OpenRGB](https://openrgb.org/devices.html) e [Python 3](https://www.python.org/downloads/). Execute o `EasyRGB.bat`: na primeira vez ele instala o OpenRGB 1.1 oficial, as bibliotecas Python (por versão do Python) e o driver PawnIO, e desativa (sem apagar) a tarefa de inicialização do ASRock Polychrome. Para desfazer, use o `Voltar para ASRock (admin).ps1`.
+**Requisitos:** Windows 10/11, hardware [suportado pelo OpenRGB](https://openrgb.org/devices.html) e [Python 3.11 ou mais novo](https://www.python.org/downloads/). Execute o `EasyRGB.bat`: na primeira vez ele instala o OpenRGB 1.1 oficial, as bibliotecas Python (por versão do Python) e o driver PawnIO. Se o ASRock Polychrome abre com o Windows, ele pergunta antes de desligar isso (nada é apagado). Para desfazer, use o `Voltar para ASRock (admin).ps1`.
 
 ```bash
 cd app
@@ -99,7 +99,7 @@ python rgb_controller.py backup / restaurar  # salva ou restaura todas as config
 python rgb_controller.py autoteste           # confere bibliotecas, áudio, captura de tela e recursos
 python mcp_server.py                         # servidor MCP por stdio
 cd ..
-python -m unittest discover -s tests -v      # 339 testes, sem precisar de hardware
+python -m unittest discover -s tests -v      # sem precisar de hardware
 python tools/build_exe.py                    # gera EasyRGB.exe, zip e EasyRGB-Setup.exe
 ```
 
@@ -114,7 +114,7 @@ Se você tem algum deles, um teste de 2 minutos ajuda todo mundo:
 1. Instale o EasyRGB e escolha uma cor e um efeito para cada aparelho.
 2. Abra um [relatório de teste de hardware](../../issues/new?template=hardware-test.yml) e conte o que funcionou.
 
-Algo quebrou? No EasyRGB abra o menu **⋯** e clique em **Reportar um problema**. Ele copia um resumo do seu PC e dos aparelhos (sem nome de usuário e sem pastas) e abre o formulário acima. Cole lá. O EasyRGB não envia nada sozinho.
+Algo quebrou? No EasyRGB abra a aba **Ajustes** e clique em **Reportar**. Ele copia um resumo do seu PC e dos aparelhos (sem nome de usuário e sem pastas) e abre o formulário acima. Cole lá. O EasyRGB não envia nada sozinho.
 
 Quer ajudar de outras formas? Veja o [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -1,0 +1,2 @@
+# Só erros de verdade: nome repetido, variável que não existe, importação sobrando. O estilo do código fica livre.
+lint.select = ["E9", "F"]

@@ -1,6 +1,7 @@
 """Backup/importar, diagnóstico (só para agentes) e 'Desfazer tudo' — sem tocar no PC de verdade."""
 import json
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -51,6 +52,15 @@ class TestBackup(Base):
         self.assertEqual(before["look"]["colors"], ["#00ff00"])
         rc.apply_saved.assert_called_once()
 
+    def test_damaged_file_is_named(self):
+        """Um arquivo que o app não consegue ler fica de fora: quem guarda o backup precisa saber."""
+        (self.tmp / "my_presets.json").write_text("{", encoding="utf-8")
+        b = rc.make_backup()
+        self.assertEqual((b["missing"], "presets" in b), (["my_presets.json"], False))
+        self.assertNotIn("missing", rc.restore_backup(b, apply_now=False))
+        (self.tmp / "my_presets.json").unlink()
+        self.assertNotIn("missing", rc.make_backup())
+
     def test_automations_go_through_save_auto(self):
         rc.restore_backup({"easyrgb_backup": 1, "automations": {"games": []}}, apply_now=False)
         rc.save_auto.assert_called_once_with({"games": []})
@@ -68,7 +78,7 @@ class TestDiagnostics(Base):
         with mock.patch.object(rc, "openrgb_running", side_effect=RuntimeError("boom")), \
              mock.patch.object(rc, "device_info", return_value=[]), \
              mock.patch.object(rc, "check_update", return_value={"update": False}), \
-             mock.patch.object(rc.subprocess, "run", return_value=mock.Mock(returncode=0)):
+             mock.patch.object(rc.subprocess, "run", return_value=mock.Mock(returncode=0, stdout="")):   # o platform também usa
             rep = rc.diagnostics()
         self.assertIn("ERRO", rep["openrgb_running"])          # uma checagem que falha não derruba as outras
         self.assertEqual(rep["devices"], [])
@@ -94,6 +104,23 @@ class TestDiagnostics(Base):
             self.assertIn(tool, agents)
 
 
+class TestOutsideTheApp(unittest.TestCase):
+    def test_mcp_server_starts_alone(self):   # diretórios de MCP (Glama) podem rodar só este arquivo, longe da pasta do app
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copy(ROOT / "app" / "mcp_server.py", tmp)
+            ask = "".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": m, "params": {}}) + "\n"
+                          for i, m in enumerate(("initialize", "tools/list")))
+            out = subprocess.run([sys.executable, "-B", "mcp_server.py"], input=ask, cwd=tmp, capture_output=True,
+                                 text=True, encoding="utf-8", timeout=30,
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.assertEqual(out.stderr, "")
+        self.assertEqual(len(json.loads(out.stdout.splitlines()[1])["result"]["tools"]), 6)
+
+    def test_docs_do_not_mention_the_old_menu(self):   # o menu ⋯ virou a aba Ajustes na 1.5
+        for f in [*ROOT.glob("*.md"), *(ROOT / ".github").rglob("*.yml")]:
+            self.assertNotIn("⋯", f.read_text(encoding="utf-8"), f.name)
+
+
 class TestUndo(Base):
     def test_undo_keeps_data_by_default(self):
         self.write("pc.json", {"agent": "x"})
@@ -102,18 +129,19 @@ class TestUndo(Base):
         with mock.patch.object(rc, "stop_effect"), mock.patch.object(rc.subprocess, "run") as run, \
              mock.patch.object(rc, "autostart_installed", return_value=False), \
              mock.patch("mcp_server.claude_desktop_configs", return_value=[cfg]), \
-             mock.patch("tempfile.gettempdir", return_value=str(self.tmp)):
+             mock.patch.object(rc, "autostart_task_command", return_value="EasyRGB.exe"):
             done = rc.undo_everything()
         self.assertTrue(done["autostart_removed"])
         self.assertEqual(json.loads(cfg.read_text())["mcpServers"], {"other": {}})   # só tira o EasyRGB
         self.assertTrue((self.tmp / "pc.json").exists())
-        script = next(self.tmp.glob("easyrgb_desfazer_*.ps1")).read_text(encoding="utf-8-sig")   # nome único
-        self.assertIn("Unregister-ScheduledTask", script)
-        self.assertIn("Enable-ScheduledTask -TaskName AsrPolychromeRGB", script)
-        self.assertIn("-Verb RunAs", run.call_args[0][0][-1])
+        asked = [c[0][0][-1] for c in run.call_args_list if "-Verb RunAs" in str(c)]
+        self.assertEqual(len(asked), 1)   # um pedido de administrador só
+        for part in ("Unregister-ScheduledTask", "Enable-ScheduledTask -TaskName AsrPolychromeRGB", f"''{rc.PROTECTED}''"):
+            self.assertIn(part, asked[0])
 
     def test_undo_delete_data_keeps_last_copy(self):
         self.write("pc.json", {"agent": "x"})
+        self.write("my_presets.estragado-1.json", {})   # cópia de um arquivo que estava com erro: também é dado da pessoa
         with mock.patch.object(rc, "stop_effect"), mock.patch.object(rc.subprocess, "run"), \
              mock.patch.object(rc, "autostart_installed", return_value=False), \
              mock.patch("mcp_server.claude_desktop_configs", return_value=[]), \
@@ -121,6 +149,7 @@ class TestUndo(Base):
             done = rc.undo_everything(delete_data=True)
         self.assertTrue(done["data_deleted"])
         self.assertFalse((self.tmp / "pc.json").exists())
+        self.assertFalse((self.tmp / "my_presets.estragado-1.json").exists())
         self.assertEqual(json.loads((self.tmp / "antes-de-desfazer.json").read_text())["pc"], {"agent": "x"})
 
 

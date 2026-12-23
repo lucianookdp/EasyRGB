@@ -5,6 +5,7 @@ Notes for the maintainer.
 ## Release
 
 1. Set the version in `app/rgb_controller.py` (`VERSION`) and `app/mcp_server.py`, and rewrite `release-notes.md`
+   and its translations (`release-notes.<language>.md`, shown in the app)
    (tests check both).
 2. `git push origin main` and wait for **Test and build** to pass. If it fails, fix it before going on.
 3. `git tag vX.Y.Z` and `git push origin vX.Y.Z`. The workflow builds, then publishes the release with
@@ -31,10 +32,11 @@ Unsigned installers are accepted, but Microsoft's validation may flag them for m
 - **SignPath Foundation** (free for open-source): apply at signpath.org with the public repo. They sign builds
   made by GitHub Actions, so the release workflow gets a signing step that uploads the exe and Setup and waits for
   the signed files. Requirements: OSI license (GPL-3.0-or-later ok), reproducible CI build, a code-signing policy in the README.
-- **Azure Trusted Signing** (paid, about US$10/month): needs identity validation (individual or company with
-  3+ years of history). Signs with `signtool` + the Trusted Signing dlib inside the workflow.
+- **Azure Artifact Signing** (formerly Trusted Signing, paid): individuals only in the USA and Canada, companies also in
+  the EU and the UK, so it doesn't fit a maintainer in Brazil.
 - **Classic OV/EV certificate** (US$200-400/year, hardware token): works, but is the most expensive and hardest
   to use in CI.
 
 Sign both `EasyRGB.exe` (before Inno Setup packs it) and `EasyRGB-Setup.exe` (Inno's `SignTool=` directive).
-SmartScreen reputation still grows with downloads, but signed files build it much faster.
+No certificate removes the SmartScreen warning at once: reputation grows with downloads, and signing every release with
+the same identity lets it carry over to the next one.

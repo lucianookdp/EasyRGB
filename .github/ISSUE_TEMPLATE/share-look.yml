@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        In EasyRGB click **Share** to copy your code, then paste it below. / No EasyRGB clique em **Compartilhar** e cole o código abaixo.
+        In EasyRGB click **Share → Copy the code**, then paste it below. / No EasyRGB clique em **Compartilhar → Copiar o código** e cole abaixo.
   - type: input
     id: name
     attributes:

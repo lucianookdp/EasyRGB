@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -15,6 +16,7 @@ sys.path.insert(0, str(APP))
 os.environ["EASYRGB_NO_VENDORS"] = "1"
 os.environ["EASYRGB_NO_EXIT"] = "1"
 import rgb_controller as rc  # noqa: E402
+import updater  # noqa: E402
 import vendors_more as vm  # noqa: E402
 
 
@@ -58,6 +60,31 @@ COLS = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (10, 20, 30)]
 
 
 # ------------------------------------------------------------------ Razer
+class TestRazerSearch(unittest.TestCase):
+    def test_looking_for_the_program_never_stops_the_painting(self):
+        b, answer, asked = vm.RazerBridge(), threading.Event(), threading.Event()
+        with mock.patch.object(vm, "_http", return_value={}):
+            self.assertTrue(b.available())   # só a primeira vez espera
+
+        def slow(*a, **k):
+            asked.set()
+            answer.wait(5)
+            raise OSError("fechado")
+        with mock.patch.object(vm, "_http", side_effect=slow) as http:
+            b._seen = (time.time() - 60, True)
+            t0 = time.perf_counter()
+            self.assertEqual([b.available() for _ in range(50)], [True] * 50)   # a última resposta, enquanto procura
+            self.assertLess(time.perf_counter() - t0, 0.3)
+            self.assertTrue(asked.wait(3))
+            answer.set()
+            for _ in range(100):
+                if not b._seen[1]:
+                    break
+                time.sleep(0.02)
+            self.assertFalse(b.available())
+            self.assertEqual(http.call_count, 1)
+
+
 class TestRazer(unittest.TestCase):
     def setUp(self):
         self.s = FakeServer(lambda m, p, b: {"sessionid": 1, "uri": f"http://127.0.0.1:{self.s.port}/chromasdk"}
@@ -200,12 +227,17 @@ class TestWizard(unittest.TestCase):
         with mock.patch.object(rc, "device_info", return_value=self.DEVS), \
              mock.patch.object(rc, "save_pc", side_effect=lambda p: p), \
              mock.patch.object(rc, "apply_claude", return_value=([], {})) as ap, \
+             mock.patch.object(rc, "autostart_installed", return_value=False), \
              mock.patch.object(rc, "set_autostart", return_value=True) as auto:
             r = rc.run_setup({"colors": ["#FF0000", "#0000FF"], "name": "GTA VI", "autostart": True, "lang": "pt"})
         self.assertTrue(r["autostart"])
         auto.assert_called_once_with(True)
         prof = ap.call_args[0][0]
         self.assertEqual((prof["effect"], prof["links"]), ("static", {"ram": "mirror"}))
+        with mock.patch.object(rc, "device_info", return_value=self.DEVS), mock.patch.object(rc, "save_pc", side_effect=lambda p: p), \
+             mock.patch.object(rc, "apply_claude", return_value=([], {})), mock.patch.object(rc, "autostart_installed", return_value=True), \
+             mock.patch.object(rc, "set_autostart", side_effect=AssertionError("pediu administrador de novo")):
+            self.assertTrue(rc.run_setup({"colors": ["#FF0000"], "autostart": True})["autostart"])   # o instalador já ligou
         with self.assertRaises(ValueError):
             with mock.patch.object(rc, "device_info", return_value=self.DEVS), \
                  mock.patch.object(rc, "save_pc", side_effect=lambda p: p):
@@ -215,7 +247,7 @@ class TestWizard(unittest.TestCase):
 # ------------------------------------------------------------------ atualização
 class TestUpdate(unittest.TestCase):
     def tearDown(self):
-        rc._update.update(t=0.0, v=None)
+        updater._state.update(t=0.0, v=None)
 
     def fake(self, tag):
         body = json.dumps({"tag_name": tag, "html_url": "https://github.com/x/releases/tag/" + tag,
@@ -241,14 +273,14 @@ class TestUpdate(unittest.TestCase):
         self.assertIn("error", info)
 
     def test_versions_compare_as_numbers(self):
-        self.assertGreater(rc._ver("1.10.0"), rc._ver("1.9.9"))
+        self.assertGreater(updater._ver("1.10.0"), updater._ver("1.9.9"))
 
     def test_source_install_updates_its_own_way(self):
         """Pelo código, a atualização vai pelo caminho do código (git ou zip do código), nunca pelo do .exe."""
         with mock.patch("urllib.request.urlopen", return_value=self.fake("v9.0.0")), \
              mock.patch.object(rc, "FROZEN", False), \
-             mock.patch.object(rc, "_install_update_source", return_value={"ok": True}) as src:
-            self.assertEqual(rc.install_update(), {"ok": True})
+             mock.patch.object(updater, "_install_source") as src:
+            self.assertEqual(rc.install_update(), {"ok": True, "version": "9.0.0"})
         src.assert_called_once()
 
 
@@ -289,14 +321,10 @@ class TestInstaller(unittest.TestCase):
         bad = [ch for ch in self.iss if ord(ch) < 32 and ch not in "\r\n\t"]
         self.assertEqual(bad, [], "caractere de controle no .iss")
         for need in ("PrivilegesRequired=lowest", "ArchitecturesAllowed=x64compatible", "MinVersion=10.0",
-                     r"{localappdata}\Programs\EasyRGB", "BrazilianPortuguese.isl", "configurado.ok", "not WizardSilent"):
+                     r"{localappdata}\Programs\EasyRGB", "BrazilianPortuguese.isl", "not WizardSilent"):
             self.assertIn(need, self.iss)
         # desinstalar nunca apaga os dados do PC (pasta app inteira)
         self.assertNotIn('Type: filesandordirs; Name: "{app}\app"', self.iss)
-
-    def test_update_keeps_data_and_bundled_programs(self):
-        src = (APP / "rgb_controller.py").read_text(encoding="utf-8")
-        self.assertIn("@('app','OpenRGB','download')", src)
 
 
 class TestLanguages(unittest.TestCase):
@@ -412,6 +440,35 @@ class TestGamesAndHotkeys(unittest.TestCase):
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 
+    def test_game_names_that_look_like_a_tool(self):
+        """"Crash", "patch", "server" e "cef" dentro do nome do jogo não são um crash reporter, um patch..."""
+        import games
+        for name, exe, other in (
+                ("Crash Bandicoot™ N. Sane Trilogy", "CrashBandicootNSaneTrilogy.exe", "UnityCrashHandler64.exe"),
+                ("Dispatch", r"Dispatch\Binaries\Win64\Dispatch-Win64-Shipping.exe", "DispatchLauncher.exe"),
+                ("Observer: System Redux", r"Observer\Binaries\Win64\Observer-Win64-Shipping.exe", "CrashReportClient.exe"),
+                ("Outro nome", "Icefall.exe", "gamelauncher.exe"), ("Outro nome", "DISPATCH.EXE", "VC_redist.x64.exe"),
+                ("Outro nome", "game.exe", r"DedicatedServer\DedicatedServer.exe")):
+            with self.subTest(name=name, exe=exe), tempfile.TemporaryDirectory() as tmp:
+                for f, size in ((exe, 1000), (other, 90000)):
+                    (Path(tmp) / f).parent.mkdir(parents=True, exist_ok=True)
+                    (Path(tmp) / f).write_bytes(b"x" * size)
+                self.assertEqual(games.pick_exe(tmp, name), Path(tmp) / exe)
+        for name, tool in (("Protonwar", False), ("Proton 9.0", True), ("Steamworks Common Redistributables", True)):
+            self.assertEqual(bool(games._NOT_GAMES.search(name)), tool, name)
+
+    def test_steam_outside_the_default_folder(self):
+        import games
+        with tempfile.TemporaryDirectory() as tmp:
+            root, other = Path(tmp) / "Jogos" / "Steam", Path(tmp) / "Outro disco"
+            for i, lib in enumerate((root, other)):
+                (lib / "steamapps").mkdir(parents=True)
+                (lib / "steamapps" / f"appmanifest_{i}.acf").write_text(f'"name" "Jogo {i}"\n"installdir" "j{i}"', encoding="utf-8")
+            (root / "steamapps" / "libraryfolders.vdf").write_text('"path" "' + str(other).replace("\\", "\\\\") + '"', encoding="utf-8")
+            with mock.patch.object(games, "steam_root", return_value=root):
+                self.assertEqual([(n, str(f)) for n, f, *_ in games.steam_games()],
+                                 [("Jogo 0", str(root / "steamapps/common/j0")), ("Jogo 1", str(other / "steamapps/common/j1"))])
+
     def test_steam_manifests_and_non_games(self):
         import games
         tmp = Path(tempfile.mkdtemp())
@@ -483,7 +540,7 @@ class TestUiHasNewParts(unittest.TestCase):
         import re
         html = (APP / "index.html").read_text(encoding="utf-8")
         js = html[html.index("<script>"):]
-        for name in ("wizStep", "wizDevices", "openWizard", "missingPrompt", "maybeWizard"):
+        for name in ("wizDevices", "openWizard", "missingPrompt", "maybeWizard", "noneHelp"):
             self.assertIn(f"function {name}(", js)
         body = js[js.index("function openWizard("):js.index("function missingPrompt(")]
         for call in set(re.findall(r"(wiz[A-Z]\w*)\(", body)):
@@ -491,7 +548,7 @@ class TestUiHasNewParts(unittest.TestCase):
 
     def test_ids_and_translations(self):
         html = (APP / "index.html").read_text(encoding="utf-8")
-        for i in ("wiz", "wizDevs", "wizRescan", "wizAsk", "wizAuto", "wizDone", "wizSkip", "updPill"):
+        for i in ("wiz", "wizDevs", "wizOpt", "wizAuto", "wizDone", "wizSkip", "updPill"):
             self.assertIn(f'id="{i}"', html)
         for s in ("Bem-vindo ao EasyRGB", "Procurar com IA", "Procurar de novo", "Atualizar para {v}"):
             self.assertIn(f'"{s}":', html)

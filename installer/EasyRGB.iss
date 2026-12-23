@@ -1,6 +1,7 @@
 ; EasyRGB - instalador (Inno Setup 6). Gerado por tools/build_exe.py; o GitHub Actions gera em cada versão.
 ; Instala só para o usuário atual (não precisa de administrador para os arquivos, e o app consegue se atualizar
-; sozinho). O administrador é pedido uma vez, no fim, para instalar o driver PawnIO que o OpenRGB usa.
+; sozinho). O administrador é pedido uma vez, no fim, para o "1-Configurar (admin).ps1": ele põe o OpenRGB, o único que
+; roda como administrador, em Arquivos de Programas, e instala o driver PawnIO.
 
 #ifndef AppVersion
   #define AppVersion "1.0.0"
@@ -75,6 +76,8 @@ Name: "ukrainian"; MessagesFile: "compiler:Languages\Ukrainian.isl"
 ; sem prefixo = inglês para todos os idiomas; "pt." = português
 DesktopIcon=Create a desktop shortcut
 pt.DesktopIcon=Criar atalho na Área de Trabalho
+Autostart=Restore my colors when the PC starts
+pt.Autostart=Restaurar minhas cores ao ligar o PC
 Driver=Installing OpenRGB support and the PawnIO driver (Windows asks for administrator permission once)...
 pt.Driver=Instalando o suporte ao OpenRGB e o driver PawnIO (o Windows pede permissão de administrador uma vez)...
 Open=Open EasyRGB
@@ -82,9 +85,13 @@ pt.Open=Abrir o EasyRGB
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"
+; só na primeira instalação: numa atualização fica como a pessoa deixou no app
+Name: "autostart"; Description: "{cm:Autostart}"; Check: NotInstalled
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; Excludes: "\OpenRGB\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; daqui o configurador copia para a pasta protegida
+Source: "{#SourceDir}\OpenRGB\*"; DestDir: "{app}\OpenRGB"; Flags: ignoreversion recursesubdirs createallsubdirs; Check: NotConfigured
 ; dados de cada PC ficam em {app}\app e não são apagados numa atualização
 
 [Dirs]
@@ -95,9 +102,8 @@ Name: "{autoprograms}\EasyRGB"; Filename: "{app}\EasyRGB.exe"; WorkingDir: "{app
 Name: "{autodesktop}\EasyRGB"; Filename: "{app}\EasyRGB.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-; OpenRGB já vem no pacote; isto instala o driver e desliga o ASRock Polychrome (reversível). Pede admin uma vez.
 ; Instalação silenciosa (winget, /VERYSILENT): pula; o EasyRGB.exe faz isso ao abrir pela primeira vez.
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\1-Configurar (admin).ps1"""; \
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\1-Configurar (admin).ps1"" {code:AutostartParam}"; \
   WorkingDir: "{app}"; StatusMsg: "{cm:Driver}"; Flags: runhidden waituntilterminated; Check: NotConfigured and not WizardSilent
 Filename: "{app}\EasyRGB.exe"; Description: "{cm:Open}"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
 
@@ -107,14 +113,11 @@ Filename: "{app}\EasyRGB.exe"; Description: "{cm:Open}"; WorkingDir: "{app}"; Fl
 Type: filesandordirs; Name: "{app}\_internal"
 
 [UninstallRun]
-; primeiro pede ao app que feche sozinho (o taskkill não alcança um app que roda como administrador)
-Filename: "{app}\EasyRGB.exe"; Parameters: "sair --openrgb"; Flags: runhidden waituntilterminated; RunOnceId: "QuitApp"
+; primeiro pede ao app que feche sozinho (devolve as luzes aos programas dos fabricantes)
+Filename: "{app}\EasyRGB.exe"; Parameters: "sair"; Flags: runhidden waituntilterminated; RunOnceId: "QuitApp"
 Filename: "{sys}\taskkill.exe"; Parameters: "/im EasyRGB.exe /f"; Flags: runhidden; RunOnceId: "KillApp"
-; tira o "Restaurar ao ligar o PC" (a tarefa foi criada como admin: o Windows pede permissão)
-Filename: "{app}\EasyRGB.exe"; Parameters: "iniciar-com-windows nao"; Flags: runhidden waituntilterminated; RunOnceId: "DelTask"
-
-; tira a regra de firewall do "Controlar pelo celular" (pede administrador só se ela existir)
-Filename: "{app}\EasyRGB.exe"; Parameters: "celular remover"; Flags: runhidden waituntilterminated; RunOnceId: "DelPhone"
+; tira do Windows o OpenRGB, as tarefas e a regra do firewall (pede administrador uma vez)
+Filename: "{app}\EasyRGB.exe"; Parameters: "desinstalar"; Flags: runhidden waituntilterminated; RunOnceId: "Remove"
 
 [UninstallDelete]
 ; os dados do PC (pasta app: perfil, visual, presets) ficam, caso a pessoa instale de novo
@@ -122,7 +125,8 @@ Type: files; Name: "{app}\configurado.ok"
 Type: files; Name: "{app}\app\easyrgb.log"
 
 [Code]
-// antes de copiar os arquivos (instalar ou atualizar): fecha o EasyRGB que estiver aberto, inclusive o de administrador
+// antes de copiar os arquivos (instalar ou atualizar): fecha o EasyRGB que estiver aberto (e o OpenRGB: até a 1.4 ele
+// rodava da pasta que vai ser trocada)
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var Code: Integer;
 begin
@@ -133,5 +137,17 @@ end;
 
 function NotConfigured(): Boolean;
 begin
-  Result := not FileExists(ExpandConstant('{app}\configurado.ok'));
+  Result := not FileExists(ExpandConstant('{commonpf64}\EasyRGB\OpenRGB 1.1\OpenRGB.exe'));
+end;
+
+function NotInstalled(): Boolean;
+begin
+  Result := not FileExists(ExpandConstant('{app}\EasyRGB.exe'));
+end;
+
+function AutostartParam(Param: String): String;
+begin
+  Result := '';
+  if WizardIsTaskSelected('autostart') then
+    Result := '-Autostart on';
 end;

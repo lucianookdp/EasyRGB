@@ -9,6 +9,7 @@ It talks to the local EasyRGB app (http://127.0.0.1:6750) and starts it if it is
 Run:  python app/mcp_server.py      or      EasyRGB.exe --mcp
 """
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -24,6 +25,7 @@ SRC = Path(__file__).resolve().parent
 INSTRUCTIONS = (
     "EasyRGB controls this PC's RGB lighting (motherboard, RAM, LED strips, keyboard and other peripherals). "
     "When the user describes a look or mood, call easyrgb_apply_look with vivid, saturated colors (2 to 5 hex colors). "
+    "To change a single device (only the keyboard, only the RAM), call easyrgb_set_device. "
     "Call easyrgb_status first if you need the device list, the current look or preset names. "
     "Answer the user in their own language."
 )
@@ -34,10 +36,10 @@ EFFECT_HELP = ("static=no animation, onda=color wave, respirar=breathe, ciclo=co
                "teclas=key-press ripple (keyboard)")
 
 TOOLS = [
-    {"name": "easyrgb_status",
+    {"name": "easyrgb_status", "title": "Current look and devices",
      "description": "Current RGB look (palette, effects, brightness), the PC's RGB devices and the available presets.",
      "inputSchema": {"type": "object", "properties": {}}},
-    {"name": "easyrgb_apply_look",
+    {"name": "easyrgb_apply_look", "title": "Apply a look",
      "description": "Apply a lighting look to the PC. Give either `colors` or `preset`; anything left out keeps its "
                     "current value. Saved as the user's look and shown in the EasyRGB app history. "
                     "Animated effects run while EasyRGB is open. Effects: " + EFFECT_HELP + ".",
@@ -53,15 +55,44 @@ TOOLS = [
                                 "description": "Per-peripheral effect, e.g. {\"teclado\": \"onda\"} (keyboard wave)"},
          "speed": {"type": "integer", "minimum": 1, "maximum": 10},
          "direction": {"type": "string", "enum": ["direita", "esquerda", "baixo", "cima", "centro", "dentro"],
-                       "description": "Color wave direction: right, left, down, up, center-out, outside-in"}}}},
-    {"name": "easyrgb_brightness",
-     "description": "Change the brightness of all lights (5-100%) without changing the colors.",
+                       "description": "Direction of color wave and rainbow: right, left, down, up, center-out, outside-in"}}}},
+    {"name": "easyrgb_brightness", "title": "Brightness of all lights",
+     "description": "Change the brightness of all lights (5-100%) without changing the colors. For a single device, use "
+                    "easyrgb_set_device; to turn the lights off, use easyrgb_lights.",
      "inputSchema": {"type": "object", "properties": {"percent": {"type": "integer", "minimum": 5, "maximum": 100}},
                      "required": ["percent"]}},
-    {"name": "easyrgb_lights",
-     "description": "Turn all RGB lights off, or back on with the saved look.",
-     "inputSchema": {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]}},
+    {"name": "easyrgb_lights", "title": "Lights on or off",
+     "description": "Turn every RGB light on this PC off, or back on. The saved look is kept while they are off, so turning "
+                    "them on brings back the same colors, effect and brightness. Fails if no look was ever applied. "
+                    "To dim the lights, use easyrgb_brightness.",
+     "inputSchema": {"type": "object", "properties": {
+         "on": {"type": "boolean", "description": "true = on with the saved look, false = all lights off"}}, "required": ["on"]}},
+    {"name": "easyrgb_set_device", "title": "Change one device",
+     "description": "Change a single device, or one zone of it, and leave the rest of the look as it is. Send at least one of "
+                    "`color`, `effect` or `brightness`. Saved as part of the user's look. To change every light, use "
+                    "easyrgb_apply_look. Effects: " + EFFECT_HELP + ".",
+     "inputSchema": {"type": "object", "properties": {
+         "device": {"type": "string", "description": "Name, id or type from easyrgb_status, e.g. 'keyboard' or 'ram' (every stick)"},
+         "zone": {"type": "string", "description": "Only for `color`: a zone name from easyrgb_status, e.g. the header an LED strip "
+                                                   "is plugged into. Left out: the whole device"},
+         "color": {"type": "string", "description": "One hex color like #FF2E88, or 'palette' to follow the look again"},
+         "effect": {"type": "string", "enum": EFFECTS, "description": "Effect for this device only"},
+         "brightness": {"type": "integer", "minimum": 5, "maximum": 100, "description": "Percent of the look's brightness"}},
+         "required": ["device"]}},
+    {"name": "easyrgb_save_preset", "title": "Save a preset",
+     "description": "Save one of the user's presets, so they can pick it later in the app. Without `colors`, saves the whole "
+                    "current look: colors, effect, speed, brightness and zone colors. With `colors`, only those colors. A preset "
+                    "the user already has is replaced only with `replace`. Presets can't be deleted from here: the user does "
+                    "that in the app.",
+     "inputSchema": {"type": "object", "properties": {
+         "name": {"type": "string", "description": "Preset name, up to 40 characters"},
+         "colors": {"type": "array", "items": {"type": "string"}, "description": "2-5 hex colors like #FF2E88"},
+         "replace": {"type": "boolean", "description": "true only after the user agreed to replace the preset with this name"}},
+         "required": ["name"]}},
 ]
+for _t in TOOLS:   # hints for the AI app: only one just reads, and only a replaced preset can't be brought back
+    _t["annotations"] = {"readOnlyHint": _t["name"] == "easyrgb_status", "destructiveHint": _t["name"] == "easyrgb_save_preset",
+                         "idempotentHint": True, "openWorldHint": False}
 
 
 # ---------------------------------------------------------------- EasyRGB app
@@ -113,7 +144,9 @@ def tool_status(_args):
     last = st.get("last") or {}
     ui = last.get("ui") or {}
     devs = [{"id": d["id"], "name": (st.get("pc") or {}).get("nicknames", {}).get(str(d["id"])) or d["name"],
-             "type": d["type"], "leds": sum(z["leds"] for z in d["zones"])} for d in st.get("devices", [])]
+             "type": d["type"], "leds": sum(z["leds"] for z in d["zones"]),
+             **({"zones": [z.get("label") or z["name"] for z in d["zones"] if not z.get("hidden")]} if len(d["zones"]) > 1 else {})}
+            for d in st.get("devices", [])]
     return {"connected": st.get("connected"), "devices": devs,
             "look": {"colors": last.get("palette"), "brightness": last.get("brightness"), "mode": last.get("mode"),
                      "effect": ui.get("effect", "static"), "peripheral_effects": ui.get("pfx") or {}},
@@ -122,37 +155,14 @@ def tool_status(_args):
 
 
 def tool_apply(args):
-    st = _call("/api/state")
-    last = st.get("last") or {}
-    ui = last.get("ui") or {}
-    colors = args.get("colors")
-    if not colors and args.get("preset"):
-        want = args["preset"].strip().lower()
-        pal = st.get("palettes") or {}
-        name = next((n for n in pal if n.lower() == want), None) or next((n for n in pal if want in n.lower()), None)
-        if not name:
-            raise RuntimeError(f"Preset not found: {args['preset']}. Available: {', '.join(pal)}")
-        colors = pal[name]
-        args.setdefault("name", name)
-    colors = colors or last.get("palette")
-    if not colors:
-        raise RuntimeError("Give `colors` or `preset`.")
-    pfx_names = {}
-    if "peripheral_effects" not in args and ui.get("pfx"):   # keep per-device effects the user set
-        devs = {str(d["id"]): d["name"] for d in st.get("devices", [])}
-        pfx_names = {devs[k]: v for k, v in ui["pfx"].items() if k in devs}
-    profile = {"name": args.get("name") or "AI look", "colors": colors,
-               "brightness": int(args.get("brightness", last.get("brightness", 100))),
-               "mode": args.get("mode", last.get("mode", "gradiente")),
-               "effect": args.get("effect", ui.get("effect", "static")),
-               "speed": int(args.get("speed", ui.get("speed", 3))),
-               "direction": args.get("direction", ui.get("dir", "direita")),
-               "peripheral_effects": args.get("peripheral_effects", pfx_names),
-               "links": ui.get("links") or {}}
-    res = _call("/api/claude", profile)
-    bad = [r["device"] for r in res.get("report", []) if not r.get("ok")]
-    return {"applied": profile["name"], "colors": colors, "effect": profile["effect"],
-            "peripheral_effects": profile["peripheral_effects"], "failed_devices": bad}
+    """Sends only what was asked ("keep"): the app merges it into the saved look, so nothing else changes."""
+    asked = TOOLS[1]["inputSchema"]["properties"]
+    look = {k: v for k, v in args.items() if k in asked and v is not None}
+    res = _call("/api/claude", {**look, "keep": True})
+    prof = res.get("profile") or {}
+    return {"applied": prof.get("name"), "colors": prof.get("colors"), "effect": prof.get("effect"),
+            "peripheral_effects": prof.get("peripheral_effects") or {},
+            "failed_devices": [r["device"] for r in res.get("report", []) if not r.get("ok")]}
 
 
 def tool_brightness(args):
@@ -175,8 +185,22 @@ def tool_lights(args):
     return {"lights": "off"}
 
 
+def tool_set_device(args):
+    res = _call("/api/device", args)
+    return {"changed": res.get("devices"), "failed_devices": [r["device"] for r in res.get("report", []) if not r.get("ok")]}
+
+
+def tool_save_preset(args):
+    st, name = _call("/api/state"), str(args.get("name") or "").strip()[:40]
+    if name in (st.get("user_presets") or []) and not args.get("replace"):
+        raise RuntimeError(f"The user already has a preset called {name}. Ask before replacing it, or pick another name.")
+    only = {"colors": args["colors"]} if args.get("colors") else {}
+    return {"saved": name, "colors": _call("/api/preset", {"name": name, **only})["palettes"][name]}
+
+
 HANDLERS = {"easyrgb_status": tool_status, "easyrgb_apply_look": tool_apply,
-            "easyrgb_brightness": tool_brightness, "easyrgb_lights": tool_lights}
+            "easyrgb_brightness": tool_brightness, "easyrgb_lights": tool_lights,
+            "easyrgb_set_device": tool_set_device, "easyrgb_save_preset": tool_save_preset}
 
 
 # ---------------------------------------------------------------- MCP (JSON-RPC over stdio)
@@ -192,7 +216,7 @@ def handle(msg):
         ver = (msg.get("params") or {}).get("protocolVersion") or PROTOCOL
         return {"jsonrpc": "2.0", "id": mid, "result": {
             "protocolVersion": ver, "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "easyrgb", "title": "EasyRGB", "version": "1.4.0"},
+            "serverInfo": {"name": "easyrgb", "title": "EasyRGB", "version": "1.5.0"},
             "instructions": INSTRUCTIONS}}
     if method == "ping":
         return {"jsonrpc": "2.0", "id": mid, "result": {}}
@@ -322,12 +346,21 @@ def _toml_without(text):
     return out + "\n" if out else ""
 
 
+def _read_config(f):
+    return f.read_text(encoding="utf-8-sig") if f.exists() else ""   # -sig: Notepad and PowerShell may add a mark (BOM)
+
+
+def _copy_of(f):
+    """The AI app's config as it was before EasyRGB, next to it."""
+    return f.with_name(f.name + ".antes-do-easyrgb")
+
+
 def client_connected(c):
     for f in c["files"]:
         if not f.exists():
             continue
         try:
-            text = f.read_text(encoding="utf-8")
+            text = _read_config(f)
             if c["kind"] == "toml" and _toml_has(text):
                 return True
             if c["kind"] == "json" and "easyrgb" in (json.loads(text or "{}").get(c["section"]) or {}):
@@ -343,25 +376,33 @@ def list_clients():
 
 
 def connect_client(key):
-    """Adds EasyRGB to that AI app's MCP servers, keeping everything else in the file. Returns the files written."""
+    """Adds EasyRGB to that AI app's MCP servers, keeping everything else in the file (and a copy of how it was).
+    Returns the files written."""
+    from storage import save   # here, not at the top: the server must also start from this file alone
     c = next((c for c in ai_clients() if c["key"] == key), None)
     if not c:
         raise ValueError(f"Unknown AI app: {key}")
     cmd, done = server_command(), []
     for f in c["files"]:
-        text = f.read_text(encoding="utf-8") if f.exists() else ""
+        text = _read_config(f)
         if c["kind"] == "toml":
-            rest = _toml_without(text) if _toml_has(text) else text
+            had = _toml_has(text)
+            rest = _toml_without(text) if had else text
             new = (rest.rstrip() + "\n\n" + _toml_block(cmd)) if rest.strip() else _toml_block(cmd)
         else:
             try:
                 data = json.loads(text or "{}")
             except ValueError:
                 continue   # arquivo com erro de digitação: não sobrescreve o que a pessoa escreveu
-            data.setdefault(c["section"], {})["easyrgb"] = {**c["extra"], **cmd}
+            if not isinstance(data, dict) or not isinstance(data.setdefault(c["section"], {}), dict):
+                continue
+            had = "easyrgb" in data[c["section"]]
+            data[c["section"]]["easyrgb"] = {**c["extra"], **cmd}
             new = json.dumps(data, indent=2, ensure_ascii=False)
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(new, encoding="utf-8")
+        if f.exists() and not had:
+            shutil.copy2(f, _copy_of(f))
+        save(f, new, keep_broken=False)
         done.append(f)
     if not done:
         raise ValueError("The AI app's config file has an error; fix it or use Other AI.")
@@ -370,23 +411,25 @@ def connect_client(key):
 
 def disconnect_all():
     """Takes EasyRGB out of every AI app (used by 'Undo everything')."""
+    from storage import save
     out = []
     for c in ai_clients():
         for f in c["files"]:
             if not f.exists():
                 continue
             try:
-                text = f.read_text(encoding="utf-8")
+                text = _read_config(f)
                 if c["kind"] == "toml":
-                    if _toml_has(text):
-                        f.write_text(_toml_without(text), encoding="utf-8")
-                        out.append(c["key"])
-                    continue
-                data = json.loads(text or "{}")
-                if (data.get(c["section"]) or {}).pop("easyrgb", None) is not None:
-                    f.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+                    new = _toml_without(text) if _toml_has(text) else None
+                else:
+                    data = json.loads(text or "{}")
+                    had = (data.get(c["section"]) or {}).pop("easyrgb", None) is not None
+                    new = json.dumps(data, indent=2, ensure_ascii=False) if had else None
+                if new is not None:
+                    save(f, new, keep_broken=False)
                     out.append(c["key"])
-            except (OSError, ValueError):
+                _copy_of(f).unlink(missing_ok=True)
+            except (OSError, ValueError, AttributeError, RuntimeError):
                 pass
     return out
 

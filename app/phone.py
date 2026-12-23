@@ -12,7 +12,7 @@ import os
 import re
 import secrets
 import socket
-import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler
@@ -22,8 +22,11 @@ RULE = "EasyRGB (celular)"
 MAX_BODY = 2_000_000
 FAILS_PER_IP, FAILS_TOTAL, FAIL_WINDOW = 10, 60, 300
 
-rc = None        # o módulo rgb_controller (vem no start/status, para não importar em círculo)
+DOMAIN, PRIVATE, PUBLIC = 1, 2, 4   # perfis do Firewall do Windows (NET_FW_PROFILE_TYPE2)
+
+rc = None        # o módulo rgb_controller (vem no sync/status, para não importar em círculo)
 _srv = None
+_why = ""        # ligado, mas com a porta fechada: "publica" (rede), "firewall" ou "porta" (já em uso)
 _lock = threading.Lock()      # ligar/desligar o servidor e a chave
 _write = threading.Lock()     # um comando do celular por vez
 _guard = threading.Lock()     # _fails e _clients são usados por várias conexões ao mesmo tempo
@@ -53,45 +56,42 @@ def enabled(module):
     return config()["on"]
 
 
-def start(module):
-    """Liga o servidor do celular se a opção estiver ligada."""
-    global rc, _srv
+def sync(module):
+    """Abre ou fecha a porta conforme a opção, a rede de agora e o firewall. O app chama de poucos em poucos segundos:
+    o notebook que sai de casa para um café fecha a porta sozinho. Sem a regra pronta ela não abre, senão o Windows
+    pergunta à pessoa e cria uma regra que vale em rede pública."""
+    global rc, _srv, _why
     rc = module
     with _lock:
         cfg = config()
-        if not cfg["on"] or _srv:
-            return bool(_srv)
-        if not cfg["token"]:
-            _save(dict(cfg, token=secrets.token_urlsafe(24)))
-        _srv = rc.Server(("0.0.0.0", PORT), PhoneHandler)
-        threading.Thread(target=_srv.serve_forever, daemon=True, name="celular").start()
-        return True
-
-
-def stop():
-    global _srv
-    with _lock:
-        if _srv:
+        _why = "" if not cfg["on"] else "publica" if _profile() == PUBLIC else "" if firewall_ok() else "firewall"
+        if _srv and (not cfg["on"] or _why):
             _srv.shutdown()
             _srv.server_close()
             _srv = None
-        _clients.clear()
+            _clients.clear()
+        if _srv or not cfg["on"] or _why:
+            return
+        if not cfg["token"]:
+            _save(dict(cfg, token=secrets.token_urlsafe(24)))
+        try:
+            _srv = rc.Server(("0.0.0.0", PORT), PhoneHandler)
+        except OSError:
+            _why = "porta"
+            return
+        threading.Thread(target=_srv.serve_forever, daemon=True, name="celular").start()
 
 
 def set_on(module, on):
     global rc
     rc = module
-    _save(dict(config(), on=bool(on)))
-    if not on:
-        stop()
-        return
-    try:
-        start(rc)
-    except OSError:
-        _save(dict(config(), on=False))
-        raise ValueError("Não consegui abrir a porta do celular. Outro programa está usando.") from None
-    if not firewall_ok():
+    if _rules()[1] or (on and not firewall_ok()):
         firewall(True)
+    _save(dict(config(), on=bool(on)))
+    sync(rc)
+    if on and _why == "porta":
+        _save(dict(config(), on=False))
+        raise ValueError("Não consegui abrir a porta do celular. Outro programa está usando.")
 
 
 def disconnect_all(module):
@@ -102,45 +102,70 @@ def disconnect_all(module):
     _clients.clear()
 
 
-def remove(module, rule=True):
-    """'Desfazer tudo' e desinstalação: desliga, apaga a chave e tira a regra do firewall."""
+def remove(module):
+    """'Desfazer tudo' e desinstalação: desliga e apaga a chave. A regra do firewall sai no rc.remove_from_windows."""
     global rc
     rc = module
-    stop()
     try:
         _file().unlink()
     except OSError:
         pass
-    if rule and firewall_ok():
-        firewall(False)
+    sync(rc)
 
 
-# ---------------------------------------------------------------- firewall do Windows
+# ---------------------------------------------------------------- rede e firewall do Windows
+def _profile():
+    """Perfil que o firewall está usando agora. Várias redes ao mesmo tempo (casa e VPN) vêm somadas."""
+    try:
+        import comtypes
+        from comtypes.automation import IDispatch
+        comtypes.CoInitialize()
+        policy = comtypes.CoCreateInstance(comtypes.GUID.from_progid("HNetCfg.FwPolicy2"), IDispatch)
+        return policy.Invoke(1, _invkind=2)   # CurrentProfileTypes
+    except Exception:
+        return PRIVATE   # sem resposta: a regra do firewall, que só vale em rede privada, continua protegendo
+
+
+def _firewall_rules():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters"
+                                                       r"\FirewallPolicy\FirewallRules") as k:
+            return [str(winreg.EnumValue(k, i)[1]) for i in range(winreg.QueryInfoKey(k)[1])]
+    except (ImportError, OSError):
+        return []
+
+
+def _rules():
+    """(tem a regra do celular?, [regras que o Windows criou para o EasyRGB.exe quando a pessoa respondeu ao aviso dele]).
+    Essas valem para o programa inteiro: "Permitir" libera até em rede pública e "Cancelar" bloqueia tudo."""
+    exe = f"|app={sys.executable}|".lower() if rc.FROZEN else None   # no código-fonte o programa é o Python, não o EasyRGB
+    rules = [r for r in _firewall_rules() if "|Active=TRUE|" in r]
+    return (any(f"|Name={RULE}|" in r and "|Action=Allow|" in r for r in rules),
+            [r for r in rules if exe and exe in r.lower()])
+
+
 def firewall_ok():
-    if os.name != "nt":
-        return True
-    r = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", f"name={RULE}"], capture_output=True,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    return r.returncode == 0
+    own, program = _rules()
+    return os.name != "nt" or (own and not any("|Action=Block|" in r for r in program))
 
 
-def firewall(add):
-    """Cria (ou tira) a regra: só a porta do celular, só rede privada, só a rede local. Pede administrador."""
-    if os.name != "nt":
-        return
+def firewall_script(add):
+    """Só a regra restrita: a porta do celular, em rede privada, para a rede local. Tira as do programa inteiro."""
     ps = f"netsh advfirewall firewall delete rule name='{RULE}' | Out-Null\n"
+    if rc.FROZEN:
+        ps += (f"Get-NetFirewallApplicationFilter -Program '{rc._ps(sys.executable)}' -ErrorAction SilentlyContinue"
+               " | Remove-NetFirewallRule\n")
     if add:
         ps += (f"netsh advfirewall firewall add rule name='{RULE}' dir=in action=allow protocol=TCP "
                f"localport={PORT} profile=private remoteip=localsubnet | Out-Null\n")
-    script = rc._temp_script("easyrgb_firewall_", ps)
-    subprocess.run(["powershell", "-NoProfile", "-Command",
-                    f"Start-Process powershell -Verb RunAs -Wait -WindowStyle Hidden "
-                    f"-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','\"{rc._ps(script)}\"'"],
-                   check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    try:
-        script.unlink()
-    except OSError:
-        pass
+    return ps
+
+
+def firewall(add):
+    """Cria (ou tira) a regra. Pede administrador."""
+    if os.name == "nt":
+        rc.as_admin(firewall_script(add))
 
 
 # ---------------------------------------------------------------- o que a tela do PC mostra
@@ -163,13 +188,11 @@ def lan_ip():
 
 
 def status(module):
-    global rc
-    rc = module
+    sync(module)   # a pessoa pode ter acabado de marcar a rede como Privada
     cfg = config()
-    out = {"on": cfg["on"] and bool(_srv), "url": "", "qr": "", "clients": [], "firewall": True}
-    if not out["on"]:
+    out = {"on": cfg["on"], "why": _why, "url": "", "qr": "", "clients": []}
+    if not _srv:
         return out
-    out["firewall"] = firewall_ok()
     ip = lan_ip()
     if ip:
         out["url"] = f"http://{ip}:{PORT}/m/{cfg['token']}/"
@@ -208,11 +231,8 @@ def current(live=True):
     """live: o que os aparelhos mostram agora (vale também o modo jogo e a pré-visualização feita no PC).
     live=False: o visual salvo da pessoa. É dele que saem as mudanças do celular que ficam gravadas."""
     L = dict(rc.load_state() or {})
-    last = dict(rc._last) if live else {}
-    if last:
-        L.update(palette=[rc.to_hex(c) for c in last["palette"]], brightness=last["brightness"], mode=last["mode"],
-                 devices=last["devices"], overrides=last["overrides"] or {}, groups=last["groups"] or [],
-                 hw=last["hw"] or {}, ui=last["ui"] or L.get("ui") or {})
+    if live and (shown := rc.shown_look()):
+        L.update(shown, ui=shown["ui"] or L.get("ui") or {})
     L.setdefault("palette", ["#FF2E88", "#9B3DFF", "#00D9C8"])
     L.setdefault("brightness", 100)
     L.setdefault("mode", "gradiente")
@@ -223,7 +243,7 @@ def current(live=True):
 def device_list():
     if time.time() - _devices["at"] > 10:
         try:
-            names = (rc.load_pc() or {}).get("nicknames") or {}
+            names = rc.nicknames(rc.all_devices(rc.client(autostart=False)))
             _devices["v"] = [{"id": d["id"], "name": str(names.get(str(d["id"])) or d["name"]), "type": d["type"]}
                              for d in rc.device_info()]
         except Exception:
@@ -238,7 +258,7 @@ def state():
     ui = L["ui"]
     connected = rc.openrgb_running()
     return {"off": bool(rc._lights["off"]), "connected": connected, "colors": L["palette"], "mode": L["mode"],
-            "brightness": L["brightness"], "effect": ui.get("effect") or "static", "music": ui.get("music") if ui.get("music") in rc.MUSIC_STYLES else "fluxo", "speed": ui.get("speed", 3),
+            "brightness": rc.level(L["brightness"]), "effect": ui.get("effect") or "static", "music": ui.get("music") if ui.get("music") in rc.MUSIC_STYLES else "fluxo", "speed": ui.get("speed", 3),
             "pfx": ui.get("pfx") or {}, "pbri": ui.get("pbri") or {}, "pspd": ui.get("pspd") or {},
             "devices": device_list() if connected else [], "presets": rc.load_palettes(),
             "user": list(rc.user_presets()), "back": len(rc.history_list()) > 1}
@@ -251,9 +271,9 @@ def _awake():
     rc._lights["off"] = False
 
 
-def _paint(L):
+def _paint(L, **changes):
     _awake()
-    rc.apply_saved(L, persist=True)
+    rc.apply_saved(L, persist=True, **changes)
     rc.push_history()   # cada mudança do celular entra na lista de recentes, e o "Desfazer" volta por ela
     rc._bump()   # a tela do PC recarrega sozinha (sem notificação)
 
@@ -263,12 +283,11 @@ def cmd_look(body):
     L = current(live=False)
     ui = L["ui"]
     colors = None
-    if "preset" in body:
-        colors = rc.load_palettes().get(str(body["preset"]))
-        if not colors:
+    if "preset" in body:   # vem sozinho: o celular manda cada toque num pedido
+        if str(body["preset"]) not in rc.load_palettes():
             raise ValueError("Esse preset não existe mais")
-        ui["preset"] = str(body["preset"])
-    elif "colors" in body:
+        return _paint(L, preset=str(body["preset"]))
+    if "colors" in body:
         colors = rc.parse_colors(body["colors"] if isinstance(body["colors"], list) else [])[:12]
         if not colors:
             raise ValueError("Paleta vazia: escolha pelo menos uma cor.")
@@ -293,7 +312,7 @@ def cmd_look(body):
             ui["pfx"] = pfx   # "" = igual ao computador
     else:
         if "brightness" in body:
-            L["brightness"] = rc._num(body["brightness"], 100, 5, 100)
+            L["brightness"] = rc.set_level(rc._num(body["brightness"], 100, 5, 100))
         if "speed" in body:
             ui["speed"] = rc._num(body["speed"], 3, 1, 10)
         if effect == "static" or effect in rc.EFFECTS:
@@ -302,7 +321,10 @@ def cmd_look(body):
         ui["music"] = body["music"]
     if body.get("mode") in ("gradiente", "alternado", "zona"):
         L["mode"] = body["mode"]
-    _paint(L)
+    # num jogo com visual próprio, o que a pessoa pediu agora vale, mesmo que seja igual ao salvo
+    asked = {"brightness": "brightness" in body and "device" not in body, "mode": "mode" in body,
+             "ui": bool({"effect", "speed", "music", "device"} & set(body))}
+    _paint(L, **{k: L[k] for k, yes in asked.items() if yes})
 
 
 def cmd_power(body):
@@ -315,8 +337,9 @@ def cmd_power(body):
 
 
 def cmd_preset(body):
-    """Guarda a paleta atual como um preset da pessoa."""
-    rc.save_user_preset(body.get("name"), current()["palette"])
+    """Guarda o visual de agora como um preset da pessoa."""
+    look = current()
+    rc.save_user_preset(body.get("name"), look["palette"], look)
     rc._bump()
 
 

@@ -89,16 +89,63 @@ class StripFlashClass(unittest.TestCase):
 
 
 class RestoreOnStartBar(unittest.TestCase):
-    """The 'Restore on PC start' switch is a top card, exists once, and is on by default."""
+    """'Restore on PC start': the switch exists once, the first tab offers it while it is off, and only a click turns it
+    on (it opens the Windows admin prompt)."""
 
-    def setUp(self):
-        self.html = (Path(__file__).resolve().parent.parent / "app" / "index.html").read_text(encoding="utf-8")
+    def test_offered_on_the_first_tab(self):
+        self.assertEqual(SRC.count('id="autostart"'), 1)
+        first_tab = SRC[SRC.index('id="pg-cores"'):SRC.index('id="pg-aparelhos"')]
+        self.assertIn('id="restoreBar"', first_tab)
 
-    def test_single_switch_at_the_top(self):
-        self.assertEqual(self.html.count('id="autostart"'), 1)
-        self.assertLess(self.html.index('id="restoreBar"'), self.html.index('id="autoSum"'))
+    def test_never_asks_for_admin_by_itself(self):
+        import re
+        self.assertNotIn("ar_auto_default", SRC)
+        calls = re.findall(r"[^\n]*setAutostart\((?!want)[^\n]*", SRC)
+        self.assertEqual(len(calls), 2, calls)
+        for c in calls:
+            self.assertRegex(c, r'^\$\("#(?:autostart|restoreOn)"\)\.on(?:change|click)=')
 
-    def test_on_by_default_once(self):
-        self.assertIn('ar_auto_default', self.html)
-        self.assertIn('!navigator.webdriver', self.html)   # a browser test must never open the admin prompt
-        self.assertIn('$("#wizAuto").checked=true', self.html)
+
+@unittest.skipUnless(NODE, "Node não está instalado")
+class StripPreview(unittest.TestCase):
+    """The light strip on the Colors tab shows what the PC shows: same math as effect_colors on the server."""
+    PAL = [(255, 46, 136), (255, 181, 71), (0, 217, 200)]
+
+    def test_same_colors_as_the_server(self):
+        import sys
+        sys.path.insert(0, str(APP))
+        import rgb_controller as rc
+        math = SRC[SRC.index("const clamp="):SRC.index("function parse(")]
+        strip = SRC[SRC.index("/*STRIP-START*/"):SRC.index("/*STRIP-END*/")]
+        n, pos = 24, [((i + 0.5) / 24, 0.5) for i in range(24)]
+        cases = [(k, t, s, d) for k in ("static", "respirar", "ciclo", "fluir", "arcoiris", "onda") for t in (0.4, 1.7, 12.3)
+                 for s in (1, 3, 10) for d in (("direita", "esquerda", "centro", "dentro") if k in ("onda", "arcoiris") else ("direita",))]
+        js = (f"{math}\n{strip}\nconst P={json.dumps([rc.to_hex(c) for c in self.PAL])};"
+              f"console.log(JSON.stringify({json.dumps(cases)}.map(([k,t,s,d])=>stripColors(k,P,{n},t,s,{{dir:d}}))));")
+        out = subprocess.run([NODE, "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=30,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        base = rc.gradient(self.PAL, n)
+        for case, got in zip(cases, json.loads(out.stdout)):
+            kind, t, speed, way = case
+            want = rc.effect_colors(kind, self.PAL, base, pos, False, t, speed, {"dir": way})
+            for a, b in zip(want, got):
+                for x, y in zip(a, b):
+                    self.assertAlmostEqual(x, y, delta=1.01, msg=case)
+
+    def test_distribution_and_music(self):
+        math = SRC[SRC.index("const clamp="):SRC.index("function parse(")]
+        strip = SRC[SRC.index("/*STRIP-START*/"):SRC.index("/*STRIP-END*/")]
+        js = (f"{math}\n{strip}\nconst P=['#FF0000','#0000FF'];console.log(JSON.stringify([stripColors('static',P,4,0,3,{{mode:'alternado'}}),"
+              "stripColors('static',P,4,0,3,{mode:'zona'}),...['fluxo','troca','piscar','onda'].map(m=>stripColors('musica',P,8,3.3,3,{music:m}))]));")
+        out = subprocess.run([NODE, "-e", js], capture_output=True, text=True, encoding="utf-8", timeout=30,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.assertEqual(out.returncode, 0, out.stderr)
+        alt, zone, *music = json.loads(out.stdout)
+        red, blue = [255, 0, 0], [0, 0, 255]
+        self.assertEqual(alt, [red, blue, red, blue])
+        self.assertEqual(zone, [red, red, blue, blue])
+        for cols in music:
+            self.assertEqual(len(cols), 8)
+            for c in cols:
+                self.assertTrue(all(0 <= v <= 255 for v in c), c)

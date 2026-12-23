@@ -8,12 +8,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_robustness import Isolated, rc  # noqa: E402
 
 
-class History(Isolated):
+class HistoryBase(Isolated):
     def put(self, colors, bri=100, ui=None, now=None):
         rc._save(rc.STATE_FILE, json.dumps({"palette": colors, "brightness": bri, "mode": "gradiente", "devices": None,
                                             "overrides": {}, "groups": [], "hw": {}, "ui": ui or {}, "layout": ["a"]}))
         rc.push_history(now)
 
+
+class History(HistoryBase):
     def test_newest_first_and_capped(self):
         for i in range(30):
             self.put([f"#{i:02X}0000"], now=1000 + i * 100)
@@ -67,7 +69,7 @@ class History(Isolated):
                 rc.quick("recent", bad)
 
 
-class Undo(History):
+class Undo(HistoryBase):
     def test_undo_walks_back_one_step_at_a_time(self):
         applied = []
         for i, c in enumerate(("#111111", "#222222", "#333333")):

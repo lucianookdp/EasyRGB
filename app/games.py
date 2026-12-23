@@ -13,14 +13,16 @@ import re
 import time
 from pathlib import Path
 
-# executáveis que não são o jogo
-_SKIP = re.compile(r"unins|setup|install|redist|vcredist|vc_redist|dxsetup|directx|dotnet|crash|report|launcher|"
-                   r"helper|updat|patch|easyanticheat|eac|battleye|beservice|cef|webhelper|server|editor|benchmark|"
-                   r"config|settings|prereq|ue4prereq|ueprereq|cleanup|repair|register|uploader|overlay|tool|"
-                   r"activation|touchup|cleanup|unitycrash|eosbootstrap|start_protected", re.I)
+# executáveis que não são o jogo. A palavra precisa começar ali (UnityCrashHandler, vc_redist): no meio de outra,
+# como "patch" em Dispatch e "server" em Observer, não conta. No fim, só as que não se confundem com um nome.
+_SKIP = re.compile(r"(?:(?<![A-Za-z])|(?=[A-Z]))(?i:unins|setup|install|redist|vcredist|dxsetup|directx|dotnet|crash|report|"
+                   r"launcher|helper|updat|patch|easyanticheat|eac(?![a-z])|battleye|beservice|cef|webhelper|server|editor|"
+                   r"benchmark|config|settings|prereq|ue\d?prereq|cleanup|repair|register|uploader|overlay|tool|"
+                   r"activation|touchup|unitycrash|eosbootstrap|start_protected)|"
+                   r"(?i:launcher|setup|installer|updater|helper|handler|reporter)\d*$")
 # o que a Steam instala mas não é jogo
-_NOT_GAMES = re.compile(r"redistributable|steamworks|steamvr|proton|steam linux runtime|wallpaper engine|"
-                        r"soundtrack|dedicated server|sdk|benchmark|demo$|driver booster|lossless scaling|blender|"
+_NOT_GAMES = re.compile(r"redistributable|steamworks|steamvr|\bproton\b|steam linux runtime|wallpaper engine|"
+                        r"soundtrack|dedicated server|\bsdk\b|benchmark|demo$|driver booster|lossless scaling|blender|"
                         r"rpg maker|fl studio|soundpad|voicemod|aseprite|krita|vtube|obs studio|3dmark|furmark|"
                         r"cpu-z|gpu-z|msi afterburner|playtest", re.I)
 _cache = {"t": 0.0, "v": None}
@@ -28,6 +30,14 @@ _cache = {"t": 0.0, "v": None}
 
 def _norm(s):
     return re.sub(r"[^a-z0-9]", "", str(s).lower())
+
+
+def _junk(name, game):
+    """Instalador, launcher, anti-cheat...: tudo menos o que tem o nome do próprio jogo (Crash Bandicoot)."""
+    n = _norm(name)
+    if len(n) > 3 and game.startswith(n):
+        return False
+    return bool(_SKIP.search(name.lower() if name.isupper() else name))
 
 
 def pick_exe(folder, name="", depth=4):
@@ -40,12 +50,13 @@ def pick_exe(folder, name="", depth=4):
     for dirpath, dirnames, filenames in os.walk(folder):
         if len(Path(dirpath).parts) - base >= depth:
             dirnames[:] = []
-        dirnames[:] = [d for d in dirnames if not _SKIP.search(d) and not d.startswith(".")]
+        dirnames[:] = [d for d in dirnames if not _junk(d, want) and not d.startswith(".")]
         for f in filenames:
-            if not f.lower().endswith(".exe") or _SKIP.search(f[:-4]):
+            base_name = f[:-4].replace("Win64-Shipping", "")
+            if not f.lower().endswith(".exe") or _junk(base_name, want):
                 continue
             p = Path(dirpath) / f
-            stem = _norm(f[:-4].replace("Win64-Shipping", "").replace("-Win64-Shipping", ""))
+            stem = _norm(base_name)
             score = 0.0
             if "shipping" in f.lower():
                 score += 4
@@ -63,7 +74,8 @@ def pick_exe(folder, name="", depth=4):
     return best
 
 
-_COVERS = ("header.jpg", "library_600x900.jpg", "library_hero.jpg")   # as imagens da Steam, da mais colorida para a menos
+# as imagens da Steam, da mais colorida para a menos
+_COVERS = ("header.jpg", "library_header.jpg", "library_600x900.jpg", "library_capsule.jpg", "library_hero.jpg")
 
 
 def steam_root():
@@ -85,10 +97,10 @@ def cover_file(appid, root=None):
     if not isinstance(appid, str) or not appid.isdigit() or len(appid) > 12:
         return None
     folder = (Path(root) if root else steam_root()) / "appcache" / "librarycache" / appid
-    for name in _COVERS:
-        f = folder / name
-        if f.is_file():
-            return f
+    for name in _COVERS:   # soltas na pasta ou, nos jogos mais novos, em subpastas de nome sorteado: vale a mais recente
+        found = [f for f in (folder / name, *folder.glob("*/" + name)) if f.is_file()]
+        if found:
+            return max(found, key=lambda f: f.stat().st_mtime)
     return None
 
 
@@ -100,7 +112,7 @@ def _vdf_paths(vdf):
 
 
 def steam_games():
-    roots = [Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Steam"]
+    roots = [steam_root()]
     roots += _vdf_paths(roots[0] / "steamapps" / "libraryfolders.vdf")
     for lib in dict.fromkeys(roots):
         apps = lib / "steamapps"
@@ -213,7 +225,7 @@ def find_games(known=None, force=False):
         k = known.get(proc.lower())
         found.setdefault(proc.lower(), {"name": str(name).strip(), "process": k[0] if k else proc,
                                          "path": str(exe), "source": source, "preset": k[1] if k else "",
-                                         **({"steam": steam} if steam and steam.isdigit() else {})})
+                                         **({"steam": steam} if cover_file(steam) else {})})   # sem capa: não há cores dela
 
     for item in _safe(steam_games):
         add(item[0], item[1], item[2], steam=item[3] if len(item) > 3 else None)

@@ -128,7 +128,8 @@ class Server(unittest.TestCase):
         self.assertEqual(L["brightness"], 100)
         self.assertNotIn("effect", L["ui"])
         self.assertIsNone(L.get("devices"))
-        self.assertEqual(kw, {"persist": True})   # nunca grava na memória da placa
+        self.assertTrue(kw["persist"])
+        self.assertNotIn("save", kw)   # nunca grava na memória da placa
 
     def test_one_peripheral_changes_alone(self):
         devs = [{"id": 2, "name": "K", "type": "KEYBOARD"}]
@@ -146,6 +147,84 @@ class Server(unittest.TestCase):
 
     def test_key_stays_out_of_the_backup(self):
         self.assertNotIn(TOKEN, json.dumps(rc.make_backup()))
+
+
+class Door(unittest.TestCase):
+    """A porta do celular só abre em rede privada, e só depois de o firewall estar com a regra restrita."""
+
+    EXE = r"C:\Users\Ana\AppData\Local\Programs\EasyRGB\EasyRGB.exe"
+    OWN = "v2.33|Action=Allow|Active=TRUE|Dir=In|Protocol=6|Profile=Private|LPort=6751|RA4=LocalSubnet|Name=EasyRGB (celular)|"
+    WIDE = f"v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|Profile=Public|App={EXE.lower()}|Name=easyrgb.exe|Desc=easyrgb.exe|"
+    OTHER = "v2.10|Action=Allow|Active=TRUE|Dir=In|Protocol=6|App=C:\\outro\\outro.exe|Name=outro|"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.log, self.rules, self.profile, self.admin = [], [self.OTHER], phone.PRIVATE, True
+
+        def opened(addr, handler):
+            self.log.append("abriu")
+            srv = mock.MagicMock()
+            srv.server_close.side_effect = lambda: self.log.append("fechou")
+            return srv
+
+        def ask_admin(add):
+            self.log.append("administrador")
+            if self.admin:
+                self.rules = [self.OTHER] + [self.OWN] * add
+        for p in (mock.patch.object(rc, "HERE", Path(tmp.name)), mock.patch.object(rc, "Server", side_effect=opened),
+                  mock.patch.object(rc, "FROZEN", True), mock.patch.object(sys, "executable", self.EXE),
+                  mock.patch.object(phone, "_firewall_rules", side_effect=lambda: list(self.rules)),
+                  mock.patch.object(phone, "_profile", side_effect=lambda: self.profile),
+                  mock.patch.object(phone, "firewall", side_effect=ask_admin), mock.patch.object(phone, "_srv", None),
+                  mock.patch.object(phone, "lan_ip", return_value="192.168.0.5"), mock.patch.object(phone, "rc", rc)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_the_rule_comes_before_the_open_port(self):
+        phone.set_on(rc, True)
+        self.assertEqual(self.log, ["administrador", "abriu"])
+        st = phone.status(rc)
+        self.assertEqual((st["on"], st["why"], st["url"].rpartition("/m/")[0]), (True, "", "http://192.168.0.5:6751"))
+        phone.set_on(rc, False)
+        self.assertEqual(self.log, ["administrador", "abriu", "fechou"])   # desligar não pede nada
+        phone.set_on(rc, True)
+        self.assertEqual(self.log[3:], ["abriu"])                          # a regra já existe
+
+    def test_without_the_rule_it_stays_closed(self):
+        self.admin = False
+        phone.set_on(rc, True)
+        self.assertNotIn("abriu", self.log)
+        self.assertEqual((phone.status(rc)["why"], phone.status(rc)["url"]), ("firewall", ""))
+
+    def test_public_network_closes_it_and_home_opens_it_again(self):
+        phone.set_on(rc, True)
+        self.profile = phone.PUBLIC
+        phone.sync(rc)
+        self.assertEqual(self.log[-1], "fechou")
+        self.assertEqual((phone.status(rc)["on"], phone.status(rc)["why"], phone.status(rc)["qr"]), (True, "publica", ""))
+        self.profile = phone.PRIVATE | phone.PUBLIC   # casa e uma VPN ao mesmo tempo
+        phone.sync(rc)
+        phone.sync(rc)
+        self.assertEqual(self.log[-2:], ["fechou", "abriu"])   # abre uma vez só
+
+    def test_rule_made_by_the_windows_warning_is_removed(self):
+        """Responder "Permitir" ao aviso do Windows libera o programa até em rede pública; "Cancelar" bloqueia tudo."""
+        for rule in (self.WIDE, self.WIDE.replace("Allow", "Block")):
+            with self.subTest(rule=rule[:20]):
+                self.log.clear()
+                self.rules = [self.OTHER, self.OWN, rule]
+                phone.set_on(rc, True)
+                self.assertEqual((self.log[0], self.rules), ("administrador", [self.OTHER, self.OWN]))
+                self.rules.append(rule)
+                phone.set_on(rc, False)
+                self.assertEqual((self.log[2:], self.rules), (["administrador", "fechou"], [self.OTHER, self.OWN]))
+
+    def test_port_taken_by_another_program(self):
+        self.rules = [self.OWN]
+        with mock.patch.object(rc, "Server", side_effect=OSError("em uso")), self.assertRaisesRegex(ValueError, "Outro programa"):
+            phone.set_on(rc, True)
+        self.assertFalse(phone.config()["on"])
 
 
 class Texts(unittest.TestCase):

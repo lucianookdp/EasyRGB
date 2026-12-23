@@ -84,6 +84,31 @@ class TestAIApps(unittest.TestCase):
         self.assertEqual(cur.read_text(encoding="utf-8"), "{ oops")
         self.assertTrue(next(c for c in m.list_clients() if c["key"] == "cursor")["found"])
 
+    def test_config_is_never_cut_and_leaves_a_copy(self):
+        """O ~/.claude.json guarda tudo do Claude Code: uma queda no meio da gravação não pode cortar o arquivo."""
+        code = self.tmp / "home" / ".claude.json"
+        code.parent.mkdir(parents=True)
+        before = json.dumps({"numStartups": 9}) + "   \n"
+        code.write_text(before)
+        copy = code.with_name(".claude.json.antes-do-easyrgb")
+        with mock.patch.object(os, "replace", side_effect=KeyboardInterrupt), self.assertRaises(KeyboardInterrupt):
+            m.connect_client("claude-code")   # a energia caiu na hora de trocar
+        self.assertEqual(code.read_text(), before)
+        m.connect_client("claude-code")
+        m.connect_client("claude-code")
+        self.assertEqual(copy.read_text(), before)   # de antes do EasyRGB, não da conexão anterior
+        m.disconnect_all()
+        self.assertEqual(json.loads(code.read_text()), {"numStartups": 9, "mcpServers": {}})
+        self.assertEqual([f.name for f in code.parent.iterdir()], [".claude.json"])   # sem sobras
+
+    def test_config_with_a_bom_connects(self):
+        cur = self.tmp / "home" / ".cursor" / "mcp.json"
+        cur.parent.mkdir(parents=True)
+        cur.write_text('\ufeff{"mcpServers": {"other": {"command": "x"}}}', encoding="utf-8")
+        m.connect_client("cursor")
+        self.assertEqual(set(json.loads(cur.read_text(encoding="utf-8"))["mcpServers"]), {"other", "easyrgb"})
+        self.assertTrue(next(c for c in m.list_clients() if c["key"] == "cursor")["connected"])
+
     def test_unknown_app(self):
         with self.assertRaises(ValueError):
             m.connect_client("chatgpt")

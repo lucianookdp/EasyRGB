@@ -1,8 +1,8 @@
 # EasyRGB Gallery
 
-Looks shared by the community. Copy a code, open EasyRGB, click **Import** and paste it. Or just ask your AI agent: *"import this look: EASYRGB1-..."*.
+Looks shared by the community. Copy a code, open EasyRGB, click **Share → Use a code** and paste it. Or just ask your AI agent: *"import this look: EASYRGB1-..."*.
 
-**Share yours:** in the app click **Share** to copy your code, then [open a "Share a look" issue](../../issues/new?template=share-look.yml). Good looks get added here.
+**Share yours:** in the app click **Share → Copy the code**, then [open a "Share a look" issue](../../issues/new?template=share-look.yml). Good looks get added here.
 
 > Codes only carry colors, layout, brightness and effect, so they work on any PC.
 
@@ -15,4 +15,4 @@ Looks shared by the community. Copy a code, open EasyRGB, click **Import** and p
 
 ---
 
-<sub>**Português:** visuais compartilhados pela comunidade. Copie um código, abra o EasyRGB, clique em **Importar** e cole. Para mandar o seu, clique em **Compartilhar** no app e abra uma issue "Share a look".</sub>
+<sub>**Português:** visuais compartilhados pela comunidade. Copie um código, abra o EasyRGB, clique em **Compartilhar → Usar um código** e cole. Para mandar o seu, clique em **Compartilhar → Copiar o código** e abra uma issue "Share a look".</sub>

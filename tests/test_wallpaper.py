@@ -45,7 +45,9 @@ class Wallpaper(unittest.TestCase):
 class Source(unittest.TestCase):
     def test_source_choice(self):
         from unittest import mock
-        red = Path(tempfile.mkdtemp()) / "p.png"
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        red = Path(tmp.name) / "p.png"
         from PIL import Image
         Image.new("RGB", (40, 40), (255, 0, 0)).save(red)
         with mock.patch.object(rc, "_we_config", return_value=Path("x")), mock.patch.object(rc, "we_preview", return_value=red):

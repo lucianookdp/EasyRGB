@@ -33,11 +33,10 @@ start "" notepad "%~dp0START-HERE.txt"
 exit /b
 
 :instalar
-rem Primeira vez: baixa o OpenRGB, instala o driver e desliga o ASRock. Pede admin uma vez.
-if exist "%~dp0configurado.ok" goto abrir
+rem Primeira vez: instala o OpenRGB e o driver. Pede administrador uma vez.
+if exist "%ProgramFiles%\EasyRGB\OpenRGB 1.1\OpenRGB.exe" goto abrir
 echo First run: installing... accept the administrator prompt. / Primeira vez: instalando... aceite o pedido de administrador.
-set "SETUP=%~dp01-Configurar (admin).ps1"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process powershell -Verb RunAs -Wait -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File \"' + $env:SETUP + '\"')"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp01-Configurar (admin).ps1"
 
 :abrir
 rem Abre escondido (fica no icone ao lado do relogio) e abre a pagina no navegador.

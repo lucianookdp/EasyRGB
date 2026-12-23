@@ -25,4 +25,5 @@ backup-meu-perfil/
 app/diagnostico.json
 app/backup-*.json
 app/antes-de-*.json
+app/*.estragado-*
 app/*.tmp

@@ -2,4 +2,4 @@
 
 ## Claude Code only
 
-- With the sandbox on, run `listar`, `ia` and the other EasyRGB commands with `dangerouslyDisableSandbox: true`: the sandbox cannot reach the app port or the real files.
+- The sandbox can't reach the app port or the real files. If an EasyRGB command (`listar`, `ia`...) fails because of it, ask the person before running that command outside the sandbox.

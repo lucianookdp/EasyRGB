@@ -123,9 +123,8 @@ class RazerBridge(Bridge):
         self.uri, self.beat = None, 0.0
         self._seen = (0.0, False)
 
-    def available(self):
-        if time.time() - self._seen[0] < 10:
-            return self._seen[1]
+    def installed(self):
+        """Pergunta ao Synapse e espera a resposta: com ele fechado, o Windows leva quase 1 s para dizer que não há ninguém."""
         try:
             _http("GET", self.BASE, timeout=0.4)
             ok = True
@@ -134,7 +133,15 @@ class RazerBridge(Bridge):
         self._seen = (time.time(), ok)
         return ok
 
-    installed = available
+    def available(self):
+        """A última resposta. Quem pergunta está pintando um efeito, então a nova busca (a cada 10 s) corre em outra tarefa."""
+        t, ok = self._seen
+        if not t:
+            return self.installed()
+        if time.time() - t >= 10:
+            self._seen = (time.time(), ok)
+            threading.Thread(target=self.installed, daemon=True).start()
+        return ok
 
     def start(self):
         with self.lock:
@@ -471,11 +478,8 @@ def download_corsair_sdk(target=None):
     target = Path(target or b.sdk_dir())
     if (target / b.DLL).exists():
         return target / b.DLL
-    req = urllib.request.Request("https://api.github.com/repos/CorsairOfficial/cue-sdk/releases/latest",
-                                 headers={"User-Agent": "EasyRGB", "Accept": "application/vnd.github+json"})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        rel = json.loads(r.read())
-    url = next(a["browser_download_url"] for a in rel.get("assets", []) if a["name"].lower().endswith(".zip"))
+    # versão fixa: a que este código conhece (a Corsair não publica o SHA-256 dela)
+    url = "https://github.com/CorsairOfficial/cue-sdk/releases/download/v4.0.84/iCUESDK_4.0.84.zip"
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "EasyRGB"}), timeout=120) as r:
         z = zipfile.ZipFile(io.BytesIO(r.read()))
     name = next(n for n in z.namelist() if n.replace("\\", "/").lower().endswith("x64/" + b.DLL.lower()))

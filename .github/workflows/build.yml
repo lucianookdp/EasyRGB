@@ -23,6 +23,10 @@ jobs:
           node-version: "22"
       - name: Libraries
         run: python app/rgb_controller.py bibliotecas
+      - name: Lint (repeated or missing names)
+        run: |
+          pip install ruff==0.17.8
+          ruff check
       - name: Tests
         run: python -m unittest discover -s tests -v
       - name: Inno Setup (installer)
@@ -40,7 +44,7 @@ jobs:
             dist/EasyRGB-windows.zip
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3   # v3.1.0
         with:
           files: |
             dist/EasyRGB-Setup.exe

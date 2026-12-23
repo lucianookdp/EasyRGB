@@ -1,7 +1,10 @@
 """Relatório de suporte: sem nome de usuário nem pastas, e só pela janela do app."""
+import io
+import json
 import os
 import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -35,6 +38,16 @@ class Report(Isolated):
         self.assertNotIn("tudo certo", out)         # linhas normais do log ficam de fora
         self.assertLess(len(out), 20000)
 
+    def test_diagnostics_command_hides_the_user_too(self):
+        rep = {"easyrgb": "1.4.0", "autostart_task": f"{Path.home()}\\EasyRGB\\EasyRGB.exe", "log_tail": [f"ERRO em {Path.home()}\\a.txt"]}
+        with mock.patch.object(rc, "diagnostics", return_value=rep), redirect_stdout(io.StringIO()) as out:
+            rc.cli(["diagnostico"])
+        shown, saved = out.getvalue().split("\nFull report")[0], (rc.HERE / "diagnostico.json").read_text(encoding="utf-8")
+        for text in (shown, saved):
+            self.assertIn("<home>", text)
+            self.assertNotIn(Path.home().name.lower(), text.lower())
+        self.assertEqual(json.loads(saved)["log_tail"], ["ERRO em <home>\\a.txt"])   # continua sendo um JSON
+
     def test_report_makes_no_internet_check(self):
         with mock.patch.object(rc, "check_update", side_effect=AssertionError("foi à internet")):
             rep = rc.diagnostics(update=False)
@@ -42,10 +55,11 @@ class Report(Isolated):
 
     def test_open_external_only_accepts_project_links(self):
         ok = ["https://github.com/lucianookdp/EasyRGB", "https://github.com/lucianookdp/EasyRGB/issues/new?template=hardware-test.yml",
-              "https://github.com/lucianookdp/EasyRGB/releases/latest"]
+              "https://github.com/lucianookdp/EasyRGB/releases/latest", "ms-settings:network-status",   # a rede do Windows, para o celular
+              "https://openrgb.org/devices.html"]   # a lista de aparelhos compatíveis, na ajuda de quando nada aparece
         bad = ["http://github.com/lucianookdp/EasyRGB", "https://github.com/lucianookdp/EasyRGB-evil", "https://github.com/lucianookdp/EasyRGBx/a",
                "https://evil.example/https://github.com/lucianookdp/EasyRGB", "https://github.com.evil.example/lucianookdp/EasyRGB",
-               "file:///C:/Windows/System32/calc.exe", "javascript:alert(1)", "https://github.com/lucianookdp/EasyRGB x", "", None, 5, "https://github.com/lucianookdp/EasyRGB/" + "a" * 400]
+               "file:///C:/Windows/System32/calc.exe", "https://openrgb.org/", "https://openrgb.org/devices.html?x", "javascript:alert(1)", "ms-settings:privacy", "ms-settings:network-status x", "https://github.com/lucianookdp/EasyRGB x", "", None, 5, "https://github.com/lucianookdp/EasyRGB/" + "a" * 400]
         with mock.patch.object(rc.webbrowser, "open") as op:
             for u in ok:
                 rc.open_external(u)

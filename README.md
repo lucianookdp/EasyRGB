@@ -26,21 +26,22 @@
 <p align="center"><sub>The app follows your Windows language. &nbsp;·&nbsp; <a href="README.pt-BR.md">Português</a></sub></p>
 
 <p align="center">
-  <img src="docs/screenshot.png" alt="EasyRGB: palette, presets, computer and peripherals, each with its own effect" width="920">
+  <img src="docs/screenshot.png" alt="EasyRGB: a preview of your lights, the palette, the effects and the presets" width="920">
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="Clicking presets in EasyRGB changes the palette and every device follows" width="720">
+  <img src="docs/demo.gif" alt="Clicking presets and effects in EasyRGB changes the lights right away" width="720">
 </p>
 
 ## Install
 
 1. **[Download EasyRGB-Setup.exe](../../releases/latest/download/EasyRGB-Setup.exe)** and run it.
-2. Accept the Windows administrator prompt once (it installs the RGB driver).
+2. Accept the Windows administrator prompt once (it installs OpenRGB and the RGB driver).
 3. EasyRGB opens in its own window and shows the RGB parts it found. Pick your colors.
 
 No Python, no extra downloads: OpenRGB and its driver come inside the installer. It installs for your user only,
 adds Start menu and desktop shortcuts, restores your colors when the PC starts, and **updates itself** with one click.
+Only OpenRGB runs as administrator, from a protected folder. EasyRGB itself never does.
 Remove it from *Settings → Apps → EasyRGB*.
 
 > [!TIP]
@@ -54,22 +55,22 @@ Prefer no installer? Download **EasyRGB-windows.zip** from [Releases](../../rele
 
 | | |
 |---|---|
-| **Computer & peripherals** | **Computer** (motherboard, RAM, strips, coolers) and one card per **peripheral** (e.g. *Keyboard – Logitech G PRO*), each with its own effect, brightness and speed. |
+| **Computer & peripherals** | **Computer** (motherboard, RAM, strips, coolers) and one card per **peripheral** (e.g. *Keyboard – Logitech G PRO*). Every part can have its own effect, and each peripheral its own brightness and speed. |
 | **Effects** | **Color wave** in your colors, Breathe, Color cycle, Rainbow, Flow and Music. Music follows the bass of what the PC plays, with four styles, and never uses the microphone. Keyboards also get **Key ripple**, **Starlight** and **Screen color**, using each key's real position. Plus each chip's built-in effects. |
-| **Live preview** | Your PC changes while you pick a color; then **Apply** or **Discard**. |
-| **Per-zone & per-key colors** | Give any zone or key group (WASD, arrows, F-keys...) its own color. RAM sticks separate, mirrored or continuous. |
+| **Live preview** | Your PC changes while you pick a color; then **Apply** or **Discard**. Ctrl+Z undoes the last change. |
+| **Per-zone & per-key colors** | Give any zone or key group (WASD, arrows, F-keys...) its own color. RAM sticks separate, mirrored or continuous. On ARGB outputs, type how many lights your strip has. |
 | **Works with brand apps** | Keep Logitech G HUB open: EasyRGB paints the keyboard directly over USB and takes the lights back when G HUB resets them. **Beta:** Razer Synapse, Corsair iCUE and SteelSeries GG. |
-| **Game mode** | **Find my games** reads Steam, Epic, GOG, Ubisoft, Xbox, EA, Riot and Battle.net; each game can switch to its own preset, or to the colors of its Steam cover. |
-| **Colors from an image** | Pick or drag a wallpaper, game cover or photo onto the palette and get 3 to 6 vivid colors from it, solid or natural, previewed before you apply. One click also takes your current wallpaper (Wallpaper Engine or Windows). |
+| **Game mode** | **Add game** lists the programs that are open and the games installed from Steam, Epic, GOG, Ubisoft, Xbox, EA, Riot and Battle.net. Each game gets a preset or the colors of its Steam cover, plus its own effect. Close the game and your look comes back. |
+| **Get colors from...** | An image you pick, drag or paste, your current wallpaper (Wallpaper Engine or Windows) or any spot on the screen. Images give 3 to 6 vivid colors, solid or natural, previewed before you apply. |
 | **Lights off when the PC sleeps** | The lights go dark when you lock the screen, the PC suspends or the monitor turns off, and your look comes back afterwards. On by default under Automation; it works while EasyRGB is open. |
 | **Control from your phone** | Scan a QR code and your Android phone or iPhone gets the lights, palette, presets, effects, brightness and speed, plus colors from a photo. No app to install. Off by default, home network only. |
 | **Schedules & shortcuts** | Night mode dims at night and restores in the morning. Global shortcuts you choose yourself. |
-| **Presets & sharing** | 13 built-in presets (GTA VI, Cyberpunk 2077, Valorant, Synthwave...) plus your own. Share looks with `EASYRGB1-...` codes and the [community gallery](GALLERY.md). |
-| **Palette & keyboard map** | Color combinations, shuffle, eyedropper and drag to reorder. The keyboard card draws each key in its color, and a click on a key gives it its own color. |
-| **Recent looks** | Go back to any of your last looks from the **⋯** menu or the tray icon. |
+| **Presets & sharing** | 13 built-in presets (GTA VI, Cyberpunk 2077, Valorant, Vaporwave...) plus your own, which also keep the effect, speed and brightness. Share looks with `EASYRGB1-...` codes and the [community gallery](GALLERY.md). |
+| **Palette & keyboard map** | Color combinations, shuffle and drag to reorder. The keyboard card draws each key in its color, and a click on a key gives it its own color. |
+| **Recent looks** | Go back to any of your last looks: **Recent**, next to the presets, or the tray icon. |
 | **Backup & undo** | Export your settings to a file and import them on another PC. **Undo everything** (with two confirmations) puts the PC back the way it was. |
 | **Light, leave it running** | About 50 MB in the background and near 0% CPU with static colors. It sits in the tray next to the clock, so you don't need to quit it: closing the window keeps it running, and choose Quit EasyRGB in the tray menu only if you want to stop it. Animated effects, game mode and schedules work only while it runs. Heavy parts (music, image colors) run only while you use them. |
-| **Your language** | English, Portuguese, Spanish, French and Simplified Chinese built in: the app follows Windows, or pick one in the **⋯** menu. Any other language can be translated for you by an AI (*How to use → Translate with AI*). Installer in 30 languages. |
+| **Your language** | English, Portuguese, Spanish, French and Simplified Chinese built in: the app follows Windows, or pick one in the **Settings** tab. Any other language can be translated for you by an AI (*Settings → Translate with AI*). Installer in 30 languages. |
 
 ### Control from your phone
 
@@ -83,15 +84,16 @@ It works only while the phone is on the same Wi-Fi as the PC, and Windows must t
 
 You never need AI to use EasyRGB, but it makes some things faster.
 
-**Change your lights by chatting.** In EasyRGB open *How to use → Connect an AI* and click **Connect** next to
+**Change your lights by chatting.** In EasyRGB open *Settings → Connect an AI* and click **Connect** next to
 your AI. One click works for **Claude Desktop, Claude Code, Cursor, GitHub Copilot (VS Code), Windsurf, Gemini CLI,
 Codex and LM Studio**. Then just ask: *"make everything purple"*, *"keyboard wave in GTA VI colors"*,
 *"dim to 30%"*, *"lights off"*. Using another app with MCP? *Other AI* shows the settings to copy
 (command `EasyRGB.exe`, argument `--mcp`).
 
-**Ask an AI for colors.** The **Ask AI for colors** button copies a ready-made request that tells the AI where EasyRGB is
-and how to connect. Paste it into an AI that runs on your PC, describe a mood, and it applies the look. A chat in the
-browser can't reach your lights, so it gives you colors to paste into the palette instead.
+**Ask an AI for colors.** Click **Get colors from... → An AI on this PC**. It copies a ready-made request that tells the AI
+where EasyRGB is and how to connect. Paste it into an AI that runs on your PC, describe a mood, and it applies the look.
+A chat in the browser can't reach your lights: pick **A chat in the browser** and it gives you colors to paste into the
+palette instead.
 
 <details>
 <summary><b>Let an AI agent set up everything from source</b></summary>
@@ -113,9 +115,9 @@ The prompt is also in [`START-HERE.txt`](START-HERE.txt) (English and Portuguese
 <summary><b>Run from source, commands and tests</b></summary>
 
 **Requirements:** Windows 10/11, [OpenRGB-supported](https://openrgb.org/devices.html) hardware and
-[Python 3](https://www.python.org/downloads/). Run `EasyRGB.bat`: the first time it installs official OpenRGB 1.1,
-the Python libraries (per Python version) and the PawnIO driver, and disables (without deleting) the ASRock
-Polychrome startup task. Undo with `Voltar para ASRock (admin).ps1`.
+[Python 3.11 or newer](https://www.python.org/downloads/). Run `EasyRGB.bat`: the first time it installs official OpenRGB 1.1,
+the Python libraries (per Python version) and the PawnIO driver. If ASRock Polychrome starts with Windows, it asks
+before turning that off (nothing is deleted). Undo with `Voltar para ASRock (admin).ps1`.
 
 ```bash
 cd app
@@ -129,7 +131,7 @@ python rgb_controller.py backup / restaurar  # save or restore every setting
 python rgb_controller.py autoteste           # checks libraries, audio, screen capture and resources
 python mcp_server.py                         # MCP server over stdio
 cd ..
-python -m unittest discover -s tests -v      # 339 tests, no hardware needed
+python -m unittest discover -s tests -v      # no hardware needed
 python tools/build_exe.py                    # builds EasyRGB.exe, zip and EasyRGB-Setup.exe (CI does this on every push)
 ```
 
@@ -146,7 +148,7 @@ If you own any of these, a 2-minute test helps everyone:
 1. Install EasyRGB and pick a color and an effect for each device.
 2. Open a [hardware test report](../../issues/new?template=hardware-test.yml) and tell us what worked.
 
-Something broke? In EasyRGB, open the **⋯** menu and click **Report a problem**. It copies a summary of your PC and devices (no username, no folders) and opens the form above. Paste it there. EasyRGB sends nothing by itself.
+Something broke? In EasyRGB, open the **Settings** tab and click **Report**. It copies a summary of your PC and devices (no username, no folders) and opens the form above. Paste it there. EasyRGB sends nothing by itself.
 
 Want to help in other ways? See [CONTRIBUTING.md](CONTRIBUTING.md).
 

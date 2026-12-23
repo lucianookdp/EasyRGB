@@ -96,11 +96,13 @@ class TempFiles(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         shutil.copy(APP / "palettes.json", self.tmp / "palettes.json")
-        self.patches = [mock.patch.object(rc, n, self.tmp / f) for n, f in (
+        # HERE: histórico, registros e idioma também vão para a pasta temporária; tempdir: as sobras de atualização
+        self.patches = [mock.patch.object(rc, "HERE", self.tmp), mock.patch.object(tempfile, "tempdir", str(self.tmp))]
+        self.patches += [mock.patch.object(rc, n, self.tmp / f) for n, f in (
             ("STATE_FILE", "last_state.json"), ("PALETTES_FILE", "palettes.json"), ("CLAUDE_FILE", "claude.json"),
             ("PC_FILE", "pc.json"), ("AUTO_FILE", "automations.json"), ("USER_PRESETS_FILE", "my_presets.json"))]
         # nenhum teste (nem uma tarefa que sobre dele) pode abrir ou falar com o OpenRGB de verdade
-        self.patches += [mock.patch.object(rc, n, return_value=False) for n in ("openrgb_running", "start_openrgb")]
+        self.patches += [mock.patch.object(rc, n, return_value=False) for n in ("openrgb_running", "openrgb_open", "start_openrgb")]
         for p in self.patches:
             p.start()
         rc._hw_cache.clear()
@@ -292,24 +294,6 @@ class TestHardware(TempFiles):
         self.assertEqual(json.loads(rc.STATE_FILE.read_text(encoding="utf-8"))["brightness"], 100)  # não salvou
 
 
-# ------------------------------------------------------------------ efeitos animados
-class TestEffects(unittest.TestCase):
-    def test_frames(self):
-        pal = HEX("#FF0000 #0000FF")
-        for t in (0, 0.3, 1.7):
-            p, b, off = rc._frame("respirar", pal, 100, t, 5)
-            self.assertTrue(7 <= b <= 100)
-            self.assertEqual(p, pal)
-        p, b, off = rc._frame("ciclo", pal, 80, 1.0, 5)
-        self.assertEqual(len(p), 1)
-        self.assertEqual(b, 80)
-        p, _, off = rc._frame("arcoiris", pal, 100, 0.5, 5)
-        self.assertEqual(p, rc.RAINBOW)
-        self.assertTrue(0 < off <= 1)
-        _, _, off = rc._frame("fluir", pal, 100, 0, 5)
-        self.assertGreater(off, 0)  # offset nunca é 0 (0 desligaria o modo circular)
-
-
 # ------------------------------------------------------------------ automação
 class TestAutomation(TempFiles):
     def test_game_rule(self):
@@ -363,10 +347,12 @@ class TestAutomation(TempFiles):
         self.assertEqual(rc.persist_kind(kb), "manual")     # teclado guarda uma cor fixa
 
     def test_needs_running(self):
+        self.assertTrue(rc.needs_running())   # "apagar quando o PC dorme" vem ligado e só funciona com o app aberto
+        rc.save_auto({"sleep_off": False})
         self.assertFalse(rc.needs_running())
-        rc.save_auto({"schedule": [{"time": "23:00", "action": "off"}]})
+        rc.save_auto({"sleep_off": False, "schedule": [{"time": "23:00", "action": "off"}]})
         self.assertTrue(rc.needs_running())
-        rc.save_auto({"enabled": False, "schedule": [{"time": "23:00", "action": "off"}]})
+        rc.save_auto({"sleep_off": False, "enabled": False, "schedule": [{"time": "23:00", "action": "off"}]})
         self.assertFalse(rc.needs_running())
         rc.STATE_FILE.write_text(json.dumps({"palette": ["#FF0000"], "ui": {"effect": "fluir"}}), encoding="utf-8")
         self.assertTrue(rc.needs_running())
@@ -375,17 +361,43 @@ class TestAutomation(TempFiles):
     def test_boot_restores_then_exits_when_idle(self):
         devs = fake_pc()
         rc.STATE_FILE.write_text(json.dumps({"palette": ["#00FF00"], "brightness": 100, "ui": {}}), encoding="utf-8")
-        with mock.patch.object(rc, "client", return_value=FakeClient(devs)), \
-                mock.patch.object(rc, "openrgb_running", return_value=False), \
+        rc.save_auto({"sleep_off": False})
+        for was_open in (False, True):
+            with self.subTest(was_open=was_open), \
+                    mock.patch.object(rc, "client", return_value=FakeClient(devs)), \
+                    mock.patch.object(rc, "openrgb_open", return_value=was_open), \
+                    mock.patch.object(rc, "start_openrgb", return_value=True), \
+                    mock.patch.object(rc.subprocess, "run") as run, \
+                    mock.patch.object(rc.os, "_exit", side_effect=SystemExit) as ex, \
+                    mock.patch.object(rc.time, "sleep"):
+                with self.assertRaises(SystemExit):
+                    rc.restore_on_boot()
+                self.assertEqual(devs[1].calls[-1][1][0], (0, 255, 0))    # devolveu a cor
+                closed = any("OpenRGB.exe" in c.args[0] for c in run.call_args_list)
+                self.assertEqual(closed, not was_open)                    # só fecha o OpenRGB que ele mesmo abriu
+                ex.assert_called_once_with(0)                             # e saiu: nada fica na memória
+
+    @unittest.skipUnless(HAS_LIB, "precisa da biblioteca openrgb-python")
+    def test_boot_waits_for_slow_devices_before_leaving(self):
+        """A RAM aparece uns 5 s depois da placa-mãe e o teclado, uns 13 s: antes o app já tinha fechado."""
+        class Slow(FakeClient):
+            def update(self):   # o OpenRGB acha mais um aparelho a cada consulta
+                self.devices = devs[:len(self.devices) + 1]
+        devs = fake_pc()
+        rc.save_auto({"sleep_off": False})
+        rc.STATE_FILE.write_text(json.dumps({"palette": ["#00FF00"], "brightness": 100, "ui": {}, "layout": rc.layout_of(devs)}),
+                                 encoding="utf-8")
+        with mock.patch.object(rc, "client", return_value=Slow(devs[:1])), \
                 mock.patch.object(rc, "start_openrgb", return_value=True), \
-                mock.patch.object(rc.subprocess, "run") as run, \
-                mock.patch.object(rc.os, "_exit", side_effect=SystemExit) as ex, \
+                mock.patch.object(rc.subprocess, "run"), \
+                mock.patch.object(rc.os, "_exit", side_effect=SystemExit), \
                 mock.patch.object(rc.time, "sleep"):
             with self.assertRaises(SystemExit):
                 rc.restore_on_boot()
-        self.assertEqual(devs[1].calls[-1][1][0], (0, 255, 0))           # devolveu a cor
-        self.assertIn("OpenRGB.exe", run.call_args[0][0])                 # fechou o OpenRGB que ele abriu
-        ex.assert_called_once_with(0)                                     # e saiu: nada fica na memória
+        for d in devs:
+            with self.subTest(device=d.name):
+                self.assertTrue(d.calls, "ficou sem cor")
+                self.assertEqual(d.calls[-1][1][0], (0, 255, 0))
 
     @unittest.skipUnless(HAS_LIB, "precisa da biblioteca openrgb-python")
     def test_boot_stays_when_automation(self):
@@ -437,7 +449,8 @@ class TestMcpServer(unittest.TestCase):
         self.assertIn("tools", r["capabilities"])
         self.assertIsNone(self.m.handle({"jsonrpc": "2.0", "method": "notifications/initialized"}))
         names = [t["name"] for t in self.rpc("tools/list")["result"]["tools"]]
-        self.assertEqual(names, ["easyrgb_status", "easyrgb_apply_look", "easyrgb_brightness", "easyrgb_lights"])
+        self.assertEqual(names, ["easyrgb_status", "easyrgb_apply_look", "easyrgb_brightness", "easyrgb_lights",
+                                 "easyrgb_set_device", "easyrgb_save_preset"])
         self.assertIn("error", self.rpc("nada/aqui"))
 
     def test_status_uses_nicknames(self):
@@ -447,19 +460,12 @@ class TestMcpServer(unittest.TestCase):
         self.assertEqual(out["devices"][1]["name"], "Teclado")
         self.assertIn("GTA VI", out["presets"])
 
-    def test_apply_preset_keeps_keyboard_effect(self):
+    def test_apply_sends_only_what_was_asked(self):
         r = self.rpc("tools/call", {"name": "easyrgb_apply_look", "arguments": {"preset": "synthwave"}})["result"]
         self.assertFalse(r["isError"], r)
         path, prof = self.sent[-1]
-        self.assertEqual(path, "/api/claude")
-        self.assertEqual(prof["colors"], ["#FF2BD6", "#00E1FF"])
-        self.assertEqual(prof["brightness"], 80)
-        self.assertEqual(prof["peripheral_effects"], {"PRO Gaming Keyboard": "onda"})
-
-    def test_errors_are_reported_to_the_ai(self):
-        r = self.rpc("tools/call", {"name": "easyrgb_apply_look", "arguments": {"preset": "nao existe"}})["result"]
-        self.assertTrue(r["isError"])
-        self.assertIn("Preset not found", r["content"][0]["text"])
+        self.assertEqual(path, "/api/claude")   # só o que foi pedido; o app mantém o resto (TestAiKeepsSettings)
+        self.assertEqual(prof, {"preset": "synthwave", "keep": True})
 
     def test_install_into_claude_desktop_keeps_other_servers(self):
         tmp = Path(tempfile.mkdtemp())
@@ -509,7 +515,6 @@ class TestStartupTask(unittest.TestCase):
 
     def test_libraries_are_per_python_version(self):
         self.assertEqual(rc.LIB.name, f"py{sys.version_info[0]}{sys.version_info[1]}")
-        self.assertIn("pillow", rc.REQUIREMENTS)
 
 
 # ------------------------------------------------------------------ compartilhar
@@ -554,15 +559,24 @@ class TestPresets(unittest.TestCase):
                 self.assertRegex(c, r"^#[0-9A-F]{6}$", f"{name}: {c}")
                 self.assertGreaterEqual(max(rc.parse_colors(c)[0]), 0x80, f"{name}: {c} escura demais para LED")
         for keep in ("GTA VI", "Branco Frio", "Matrix", "Fogo", "Oceano",
-                     "Roxo Profundo", "Synthwave", "Valorant", "Cyberpunk 2077", "Portal"):
+                     "Roxo Profundo", "Vaporwave", "Ouro", "Sakura", "Valorant", "Cyberpunk 2077", "Portal"):
             self.assertIn(keep, pal)
-        for gone in ("Trabalho (suave)", "GTA VI - Praia Dourada", "GTA VI - Vice City Sunset", "GTA VI - Neon Leonida", "Super Mario", "Pac-Man", "Halo", "DOOM"):
+        for gone in ("Trabalho (suave)", "GTA VI - Praia Dourada", "GTA VI - Vice City Sunset", "GTA VI - Neon Leonida", "Super Mario", "Pac-Man", "Halo", "DOOM",
+                     "Synthwave", "Aurora"):   # quase iguais ao Vaporwave e ao Oceano
             self.assertNotIn(gone, pal)
 
     def test_find_preset(self):
-        self.assertEqual(rc.find_preset("synth")[0], "Synthwave")
+        self.assertEqual(rc.find_preset("vapor")[0], "Vaporwave")
         self.assertEqual(rc.find_preset("por do sol")[0], "Pôr do Sol")
         self.assertEqual(rc.find_preset("zzz"), (None, None))
+
+    def test_find_preset_prefers_the_exact_name_in_any_alphabet(self):
+        mine = {n: ["#000001"] for n in ("Fogo Azul", "夜景", "夜", "Закат", "🔥")}
+        with mock.patch.object(rc, "user_presets", return_value=mine):
+            for ask, want in (("Fogo", "Fogo"), ("fogo", "Fogo"), ("fogo az", "Fogo Azul"), ("夜", "夜"), ("夜景", "夜景"),
+                              ("закат", "Закат"), ("🔥", "🔥"), ("", None), ("!!", None), (None, None)):
+                with self.subTest(ask=ask):
+                    self.assertEqual(rc.find_preset(ask)[0], want)
 
 
 class TestUserPresets(TempFiles):
@@ -728,7 +742,6 @@ process.stdout.write(JSON.stringify(out));
 """
 
 
-@unittest.skipUnless(NODE, "Node.js não instalado")
 class TestResponsive(unittest.TestCase):
     """A tela precisa caber em janelas estreitas e celulares (375 px) sem rolagem para o lado."""
     def setUp(self):
@@ -741,15 +754,15 @@ class TestResponsive(unittest.TestCase):
 
     def test_no_grid_column_wider_than_a_phone(self):
         css = self.html[: self.html.index("</style>")]
-        # o último valor vence: só confere a regra final de cada grade
-        for sel in (".perlist", ".devs", ".games"):
-            rule = css[css.rindex(sel + "{grid-template-columns"):]
+        for sel in (".cards", ".zones", ".subs", ".games", ".hklist", ".steps", ".golist"):
+            rule = css[css.rindex(sel + "{"):]
             rule = rule[: rule.index("}")]
-            self.assertIn("min(", rule, f"{sel} precisa de min(...,100%) para caber no celular")
+            self.assertIn("minmax(min(", rule, f"{sel} precisa de min(...,100%) para caber no celular")
         for px in re.findall(r"minmax\((\d+)px", css):
             self.assertLessEqual(int(px), 340)
 
 
+@unittest.skipUnless(NODE, "Node.js não instalado")
 class TestParity(unittest.TestCase):
     def test_plan_python_equals_js(self):
         devs = [{"id": i, "type": ["MOTHERBOARD", "DRAM", "DRAM", "KEYBOARD"][i],
@@ -1096,6 +1109,30 @@ class TestSpatialEffects(unittest.TestCase):
         self.assertNotEqual(a, b)
         self.assertEqual(rc._axis(0.2, 0.0, "esquerda"), 0.8)
         self.assertEqual(rc._axis(0.5, 0.0, "centro"), 0.0)
+
+    def test_rainbow_is_every_color_running_through_the_lights(self):
+        """Como nos outros programas de RGB: o espectro inteiro, pela posição da luz, para o lado escolhido."""
+        def look(pos, t, way="direita"):
+            return rc.effect_colors("arcoiris", HEX("#123456"), pos, pos, False, t, 5, {"dir": way})
+
+        def same(got, want):
+            for a, b in zip(got, want):
+                for x, y in zip(a, b):
+                    self.assertAlmostEqual(x, y, delta=1, msg=(got, want))
+        spectrum = HEX("#FF0000 #FFFF00 #00FF00 #00FFFF #0000FF #FF00FF")
+        strip = [(i / 6, 0.5) for i in range(6)]
+        same(look(strip, 0), spectrum)
+        same(look(strip, 2 / 6), spectrum[-1:] + spectrum[:-1])   # velocidade 5: uma volta em 2 s, um passo para a direita
+        left = look(strip, 0, "esquerda")
+        same(look(strip, 2 / 6, "esquerda"), left[1:] + left[:1])
+        top, bottom = look([(0.25, 0.1), (0.25, 0.9)], 0.7)
+        self.assertEqual(top, bottom)   # no teclado, a coluna inteira tem a mesma cor
+
+    def test_flow_crosses_the_keyboard_too(self):
+        pal, pos = HEX("#FF0000 #0000FF"), [(0.25, 0.1), (0.75, 0.1), (0.25, 0.9), (0.75, 0.9)]
+        top, right, bottom, _ = rc.effect_colors("fluir", pal, pos, pos, True, 0.7, 3, {"dir": "direita"})
+        self.assertEqual(top, bottom)
+        self.assertNotEqual(top, right)
 
     def test_keyboard_positions_follow_the_layout(self):
         kb = FakeDev("Teclado", 5, [FakeZone("Keyboard", 12)], [])

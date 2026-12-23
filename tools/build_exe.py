@@ -21,7 +21,6 @@ BUILD = ROOT / "build"
 DIST = ROOT / "dist"
 VENV = BUILD / "venv"
 PY = VENV / "Scripts" / "python.exe"
-REQS = ["pyinstaller", "openrgb-python", "pycaw", "comtypes", "pystray", "pillow", "segno", "pyaudiowpatch"]
 # arquivos que vão junto do EasyRGB.exe, na raiz da pasta baixada
 EXTRAS = ["1-Configurar (admin).ps1", "Voltar para ASRock (admin).ps1", "AGENTS.md", "CLAUDE.md", "START-HERE.txt",
           "README.md", "GALLERY.md", "LICENSE", "NOTICE"]
@@ -33,7 +32,11 @@ def run(*cmd, **kw):
     subprocess.run([str(c) for c in cmd], check=True, **kw)
 
 
-OPENRGB_URL = "https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_1.1/OpenRGB_1.1_Windows_64_8e16de2.zip"
+# (endereço, SHA-256): os mesmos do "1-Configurar (admin).ps1"
+OPENRGB = ("https://codeberg.org/OpenRGB/OpenRGB/releases/download/release_1.1/OpenRGB_1.1_Windows_64_8e16de2.zip",
+           "63291726c6fc84eb479ef2ee752e97e1187f6ce9c49fd27eee40ded588a8172a")
+PAWNIO = ("https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe",
+          "1f519a22e47187f70a1379a48ca604981c4fcf694f4e65b734aaa74a9fba3032")
 NOTICE = """EasyRGB {ver} - Copyright (C) 2026 lucianookdp
 License: GPL-3.0-or-later (see LICENSE), with required author credit (see NOTICE). It comes with no warranty.
 Source code: https://github.com/lucianookdp/EasyRGB/tree/v{ver}
@@ -55,15 +58,19 @@ Inside EasyRGB.exe and the _internal folder:
 - Python {python} - PSF-2.0 - https://www.python.org/downloads/source/
 {libs}
 """
-# bibliotecas que o PyInstaller põe no programa (as do REQS e as que elas puxam)
+# bibliotecas que o PyInstaller põe no programa (as de app/requirements.txt e o próprio PyInstaller)
 LIB_LICENSES = {"openrgb-python": "GPL-3.0", "pystray": "LGPL-3.0", "pycaw": "MIT", "comtypes": "MIT", "pillow": "MIT-CMU", "segno": "BSD-3-Clause", "pyaudiowpatch": "MIT",
                 "psutil": "BSD-3-Clause", "six": "MIT", "setuptools": "MIT",
                 "pyinstaller": "GPL-2.0-or-later with the bootloader exception"}
 
 
-def _download(url, dest):
+def _download(url, dest, sha256):
+    import hashlib
     import urllib.request
-    if dest.exists() and dest.stat().st_size > 0:
+
+    def ok():
+        return dest.exists() and hashlib.sha256(dest.read_bytes()).hexdigest() == sha256
+    if ok():
         return dest
     dest.parent.mkdir(parents=True, exist_ok=True)
     print("> baixando", url, flush=True)
@@ -73,6 +80,8 @@ def _download(url, dest):
         try:
             with urllib.request.urlopen(req, timeout=300) as r:
                 dest.write_bytes(r.read())
+            if not ok():
+                raise SystemExit(f"{dest.name}: o arquivo baixado não é o esperado (SHA-256 diferente)")
             return dest
         except OSError as e:
             if tries == 4:
@@ -84,12 +93,10 @@ def _download(url, dest):
 def bundle_openrgb(out):
     """Coloca o OpenRGB e o instalador do driver dentro do pacote: a primeira vez não depende de internet."""
     cache = BUILD / "cache"
-    z = _download(OPENRGB_URL, cache / "OpenRGB_1.1.zip")
+    z = _download(OPENRGB[0], cache / "OpenRGB_1.1.zip", OPENRGB[1])
     with zipfile.ZipFile(z) as zf:
         zf.extractall(out / "OpenRGB")
-    # link direto do último release (sem a API do GitHub, que tem limite de acessos sem login)
-    pawn = _download("https://github.com/namazso/PawnIO.Setup/releases/latest/download/PawnIO_setup.exe",
-                     cache / "PawnIO_setup.exe")
+    pawn = _download(PAWNIO[0], cache / "PawnIO_setup.exe", PAWNIO[1])
     (out / "download").mkdir(exist_ok=True)
     shutil.copy2(pawn, out / "download" / "PawnIO_setup.exe")
 
@@ -140,7 +147,8 @@ def build_installer(ver):
 def main():
     if not PY.exists():
         run(sys.executable, "-m", "venv", VENV)
-    run(PY, "-m", "pip", "install", "--disable-pip-version-check", "-q", "--upgrade", *REQS)
+    run(PY, "-m", "pip", "install", "--disable-pip-version-check", "-q", "--require-hashes",
+        "-r", APP / "requirements.txt", "-r", ROOT / "tools" / "requirements.txt")
     sep = ";"
     # versão e descrição que aparecem em Propriedades > Detalhes do EasyRGB.exe
     ver = next(l.split('"')[1] for l in (APP / "rgb_controller.py").read_text(encoding="utf-8").splitlines()
@@ -161,10 +169,11 @@ def main():
     args = [PY, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--name", "EasyRGB",
             "--icon", APP / "icon.ico", "--version-file", vfile, "--distpath", DIST, "--workpath", BUILD / "pyi", "--specpath", BUILD,
             "--paths", APP, "--hidden-import", "pystray._win32", "--hidden-import", "mcp_server",
-            "--hidden-import", "vendors", "--hidden-import", "vendors_more", "--hidden-import", "games", "--hidden-import", "phone", "--hidden-import", "segno", "--hidden-import", "pyaudiowpatch", "--collect-submodules", "comtypes", "--collect-submodules", "pycaw"]
+            "--hidden-import", "storage", "--hidden-import", "automation", "--hidden-import", "updater", "--hidden-import", "vendors", "--hidden-import", "vendors_more", "--hidden-import", "games", "--hidden-import", "phone", "--hidden-import", "segno", "--hidden-import", "pyaudiowpatch", "--collect-submodules", "comtypes", "--collect-submodules", "pycaw"]
     for r in RESOURCES:
         args += ["--add-data", f"{APP / r}{sep}."]
-    args += ["--add-data", f"{ROOT / 'packaging' / 'release-notes.md'}{sep}."]   # janela "What's new"
+    for f in sorted((ROOT / "packaging").glob("release-notes*.md")):   # janela "What's new", um arquivo por idioma
+        args += ["--add-data", f"{f}{sep}."]
     if (APP / "lang").exists():   # traduções extras que vierem no repositório
         args += ["--add-data", f"{APP / 'lang'}{sep}lang"]
     run(*args, APP / "rgb_controller.py")
