@@ -402,7 +402,7 @@ class PhoneHandler(BaseHTTPRequestHandler):
         pass
 
     def _send(self, code, body, ctype="application/json", headers=()):
-        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8", "replace")
         self.send_response(code)
         self.send_header("Content-Type", ctype + ("" if ctype.startswith("image/") else "; charset=utf-8"))
         self.send_header("Content-Length", str(len(data)))
@@ -510,11 +510,7 @@ class PhoneHandler(BaseHTTPRequestHandler):
                 return self._send(404, {"ok": False})
             if not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
                 return self._send(415, {"ok": False})
-            try:
-                body = json.loads(raw or b"{}")
-                assert isinstance(body, dict)
-            except (ValueError, AssertionError, RecursionError):
-                return self._send(400, {"ok": False, "error": "Corpo do pedido não é um JSON válido"})
+            body = rc.read_body(raw)
             with _write:
                 COMMANDS[route](body)
                 return self._send(200, dict(state(), ok=True))

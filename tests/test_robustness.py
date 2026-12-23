@@ -4,6 +4,7 @@ Arquivos corrompidos, pedidos estranhos na API, hardware diferente, códigos inv
 número de LEDs, scripts do instalador e o servidor MCP recebendo lixo. Nada aqui mexe no hardware real nem
 nos arquivos do usuário: tudo roda numa pasta temporária com dispositivos simulados.
 """
+import io
 import json
 import os
 import random
@@ -134,6 +135,22 @@ class TestCorruptFiles(Isolated):
         rc.save_user_preset("Novo", ["#00FF00"])
         rc.delete_user_preset("Bom")
         self.assertEqual(rc._read_json(rc.USER_PRESETS_FILE), {"Com erro": ["#GG0000"], "Novo": ["#00FF00"]})
+
+    def test_full_disk_says_so_and_keeps_the_file(self):
+        rc._save(rc.STATE_FILE, '{"palette": ["#FF0000"]}')
+        real = open
+
+        def full(path, mode="r", **k):
+            f = real(path, mode, **k)
+            if "w" in mode:
+                f.close()
+                raise OSError(28, "No space left on device")
+            return f
+        with mock.patch("storage.open", full, create=True), self.assertRaises(RuntimeError) as e:
+            rc._save(rc.STATE_FILE, '{"palette": ["#00FF00"]}')
+        self.assertEqual(rc.friendly_error(e.exception), (400, "Não consegui salvar: o disco está cheio ou o Windows bloqueou a pasta do EasyRGB."))
+        self.assertEqual([f.name for f in self.tmp.glob("last_state*")], ["last_state.json"])
+        self.assertEqual(rc.load_state()["palette"], ["#FF0000"])
 
     def test_file_with_a_bom_is_not_broken(self):   # o PowerShell põe essa marca no começo do arquivo
         self.write("my_presets.json", "\ufeff" + json.dumps({"Meu": ["#FF0000"]}))
@@ -443,6 +460,19 @@ class TestMcpFuzz(unittest.TestCase):
     def tearDown(self):
         for x in self.p:
             x.stop()
+
+    def test_server_survives_any_line(self):
+        """Uma linha estragada não pode derrubar o servidor: o programa de IA perderia o EasyRGB até reabrir."""
+        half = json.dumps("\ud83d")
+        lines = ["", "null", "[" * 100000, '{"id": 1, "method": "tools/call", "params": {"name": []}}', f'{{"id": 2, "method": {half}}}',
+                 f'{{"id": {half}, "method": "ping"}}', '{"id": 3, "method": "tools/call", "params": {"name": "easyrgb_brightness"}}',
+                 '{"id": 4, "method": "ping"}']
+        out = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")   # como a saída de verdade: meio emoji não passa
+        self.m.serve(io.StringIO("\n".join(lines)), out)
+        out.seek(0)
+        ans = {str(a.get("id")): a for a in map(json.loads, out.read().splitlines())}
+        self.assertEqual(ans["4"]["result"], {})
+        self.assertIn("5 to 100", ans["3"]["result"]["content"][0]["text"])
 
     def test_tools_never_crash(self):
         weird = [None, {}, {"colors": "x"}, {"colors": [1, 2]}, {"preset": 5}, {"brightness": "x"}, {"percent": "abc"},

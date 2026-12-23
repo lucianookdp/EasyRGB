@@ -295,6 +295,16 @@ try {
     return r;
   })()`);
   out.xss_after_clicks ||= await evalJs("!!window.__xss");
+  // leitor de tela: todo controle tem um nome, em todas as abas e janelas
+  await evalJs("A.auto = {...A.auto, games: [{process: 'jogo.exe', preset: 'Fogo'}], schedule: [{time: '18:00', action: 'preset', value: 'Fogo'}, {time: '23:00', action: 'brightness', value: 20}]}; renderAuto()");
+  await send("Accessibility.enable"); out.nameless = [];
+  for (const [where, open] of [...["cores", "aparelhos", "automacao", "ajustes"].map(t => [t, `openTab('${t}')`]), ...(await evalJs("Object.keys(WIN)")).map(w => [w, `document.querySelector('[data-open="${w}"]').click()`])]) {
+    await evalJs(open); await sleep(150);
+    for (const n of (await send("Accessibility.getFullAXTree")).result.nodes)
+      if (!n.ignored && /^(button|checkbox|textbox|combobox|slider|spinbutton|link|tab|dialog|InputTime)$/.test(n.role?.value) && !n.name?.value.trim()) out.nameless.push(where + " " + n.role.value);
+    await evalJs("shutWin()");
+  }
+  await send("Accessibility.disable");
   // a janela fechou com uma cor testada: ao abrir de novo, ela continua por aplicar, e Descartar volta ao visual salvo
   await send("Page.navigate", { url }); await sleep(1500);
   await evalJs(`(async () => { const sleep = ms => new Promise(r => setTimeout(r, ms)); Object.assign(S, {colors: ['#0000FF'], fx: 'static', pfx: {}, hw: {}, overrides: {}}); changed(); await sleep(200); await commit(false);
@@ -310,8 +320,11 @@ try {
   await send("Page.navigate", { url: url + "?lang=es" });
   await sleep(2500);
   out.es = await Promise.race([evalJs("document.documentElement.lang"), sleep(8000).then(() => "travou")]);
+  await evalJs("document.body.innerHTML = ''; toast('x')");   // depois do "Desfazer tudo" só sobra a despedida: um aviso atrasado não pode dar erro
   await send("Page.navigate", { url: process.argv[3] }); await sleep(1500);
   out.phone = await evalJs("({xss: !!window.__xss, presets: [...document.querySelectorAll('.preset span')].map(s => s.textContent)})");
+  await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 640, deviceScaleFactor: 1, mobile: true });   // celular estreito, com o texto mais comprido (espanhol)
+  out.phone.narrow = await evalJs("BOOT.t['Acesas'] = 'Encendidas'; render(); document.documentElement.scrollWidth");
   ws.close();
 } catch (e) {
   out.errors.push("SCRIPT " + e);

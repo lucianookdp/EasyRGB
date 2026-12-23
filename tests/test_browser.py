@@ -125,6 +125,8 @@ class TestBrowser(Isolated):
         self.assertEqual(out["es"], "es")
         self.assertFalse(out["phone"]["xss"], "código injetado rodou na página do celular")
         self.assertIn(XSS, out["phone"]["presets"])
+        self.assertEqual(out["phone"]["narrow"], 320, "a página do celular passa da largura")
+        self.assertEqual(out["nameless"], [], "controles sem nome para o leitor de tela")
         self.assertIn("Fire", out["phone"]["presets"], "os presets do app aparecem no idioma da página")
         img = out["image"]
         self.assertEqual(len(img["png_colors"]), 3, img)

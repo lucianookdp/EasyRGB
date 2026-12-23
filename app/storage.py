@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Additional term under GPL section 7(b), author credit: see NOTICE
 """Arquivos do app: ler sem quebrar com um arquivo estragado e gravar sem nunca deixar um pela metade."""
+import contextlib
 import json
 import os
 import threading
@@ -39,10 +40,15 @@ def save(path, text, keep_broken=True):
     keep_broken=False: arquivo de outro programa, que pode nem ser JSON."""
     path = Path(path)
     tmp = path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}.tmp")
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-        f.flush()
-        os.fsync(f.fileno())   # no disco antes da troca: se faltar luz logo depois, o arquivo não fica vazio
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())   # no disco antes da troca: se faltar luz logo depois, o arquivo não fica vazio
+    except OSError as e:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+        raise RuntimeError("Não consegui salvar: o disco está cheio ou o Windows bloqueou a pasta do EasyRGB.") from e
     bad = keep_broken and broken(path, list if text.startswith("[") else dict)
     for i in range(50):
         try:

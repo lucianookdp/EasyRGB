@@ -405,6 +405,17 @@ class TestGameEffect(WholeLook):
         self.game(effect="estrelas")
         self.assertEqual(self.running(), (True, "ciclo", {"3": "estrelas"}))
 
+    def test_game_that_closes_during_a_change(self):
+        self.game(effect="ciclo")
+        save = rc._save_look
+
+        def closes(*a):
+            rc._auto["game"] = None
+            save(*a)
+        with mock.patch.object(rc, "_save_look", side_effect=closes):
+            rc.quick("dimmer")
+        self.assertEqual(rc.load_state()["brightness"], 90)
+
     def test_without_an_effect_the_persons_stays(self):
         rc.apply(rc.parse_colors(RED), 100, ui={"effect": "ciclo"})
         rc._effect.update(on=False)
@@ -520,6 +531,71 @@ class TestOutputs(WholeLook):
         self.assertEqual(rc.load_state()["overrides"], {"0": {"5": GREEN}})
         with self.assertRaisesRegex(RuntimeError, "Fita do gabinete"):
             self.ai.tool_set_device({"device": "asrock", "zone": "nada", "color": GREEN})
+
+
+class TestOddRequests(ApiServer):
+    """Um texto cortado ou um número faltando (tela, celular, IA, arquivo antigo) não para o app."""
+    HALF = "\ud83d"   # metade de um emoji: não dá para gravar em arquivo nem mandar pela rede
+
+    def post(self, path, **body):
+        code, out = self.raw(path, json.dumps(body).encode())
+        return code, json.loads(out)
+
+    def test_half_an_emoji_does_not_stop_the_screen(self):
+        self.assertEqual(self.post("/api/preview", colors=[RED], ui={"effect": "static", "preset": "Festa" + self.HALF})[0], 200)
+        self.alive()
+        self.assertIn("Festa?", self.post("/api/preset", name="Festa" + self.HALF, colors=[RED])[1]["user"])
+        self.assertEqual(self.post("/api/device", device="?", color=self.HALF)[0], 400)
+
+    def test_window_title_with_half_an_emoji(self):
+        with mock.patch.object(rc.automation, "open_windows", return_value=[("Jogo " + self.HALF, r"D:\Jogos\jogo.exe")]), \
+                mock.patch.object(rc.automation, "find_installed_games", return_value=[]):
+            code, out = self.raw("/api/programs")
+        self.assertEqual((code, json.loads(out)["programs"][0]["name"]), (200, "Jogo ?"))
+
+    def test_many_requests_at_once(self):
+        """A tela, a bandeja, o celular e uma IA pedem ao mesmo tempo: quem espera a vez não pode ser recusado."""
+        srv = rc.Server(("127.0.0.1", 0), rc.Handler)   # ainda não atende ninguém: todos ficam na fila
+        self.addCleanup(srv.server_close)
+        for _ in range(40):
+            s = socket.create_connection(srv.server_address, timeout=1)
+            self.addCleanup(s.close)
+
+    def test_endless_nesting_gets_an_answer(self):
+        self.assertEqual(self.raw("/api/apply", b"[" * 200000)[0], 400)
+
+    def test_ai_may_send_empty_numbers(self):
+        for brightness, speed in ((None, None), ("", "rápido"), ([], {})):
+            with self.subTest(brightness=brightness, speed=speed):
+                code, out = self.post("/api/claude", colors=[RED, BLUE], name="x", effect="onda", brightness=brightness, speed=speed)
+                self.assertEqual(code, 200, out)
+                L = rc.load_state()
+                self.assertEqual((L["brightness"], L["ui"]["speed"]), (100, 3))
+
+    def test_ai_may_send_empty_fields_and_is_told_what_is_wrong(self):
+        empty = dict.fromkeys(("zones", "hw", "exclude", "links", "peripheral_effects", "effect", "mode", "devices"))
+        for keep in (True, False):
+            with self.subTest(keep=keep):
+                self.assertEqual(self.post("/api/claude", colors=[RED], name="x", keep=keep, **empty)[0], 200)
+                for field, wrong in (("zones", ["ram"]), ("hw", {"ram": "Chase"}), ("links", "span"), ("peripheral_effects", ["onda"]), ("exclude", "ram")):
+                    code, out = self.post("/api/claude", colors=[RED], name="x", keep=keep, **{field: wrong})
+                    self.assertEqual((code, field in out["error"]), (400, True), out)
+        self.assertIn("Efeito desconhecido", self.post("/api/claude", keep=True, effect=["onda"])[1]["error"])
+
+    def test_one_bad_number_does_not_turn_the_lights_off(self):
+        for ui in ({"pspd": "x", "pbri": {"1": "x"}}, {"pspd": {"3": "x"}, "pfx": {"3": "onda"}, "pbri": 3}):
+            with self.subTest(ui=ui):
+                code, out = self.post("/api/effect", on=True, kind="onda", colors=[RED, BLUE], ui=ui, hw={"0": {"mode": "x", "speed": "x"}})
+                self.assertEqual((code, out.get("effect")), (200, True), out)
+
+
+class TestPresetShortcuts(Clock):
+    def test_from_colors_that_are_no_preset(self):   # próximo começa pelo primeiro; anterior, pelo último
+        names = list(rc.load_palettes())
+        for action, want in (("next", names[0]), ("prev", names[-1])):
+            rc.apply(rc.parse_colors(RED), 100, ui={"effect": "static"})
+            rc.quick(action)
+            self.assertEqual(rc.load_state()["ui"]["preset"], want)
 
 
 class TestNews(ApiServer):
@@ -874,6 +950,46 @@ class TestForgottenQuestion(unittest.TestCase):
         self.assertLess(time.time() - start, 2)
         self.assertIn((2, 1, b"dados"), answers)
         self.assertEqual(got[-1], (2, 1050, 0))   # um pacote de cor vazio: acorda a fila e não muda luz nenhuma
+
+    def test_openrgb_that_never_answers(self):   # aberto, mas congelado: a tela esperava 40 s e mostrava um erro sem explicação
+        with socket.create_server(("127.0.0.1", 0)) as srv, mock.patch.object(rc, "SDK_PORT", srv.getsockname()[1]), \
+                mock.patch.object(rc, "_client", None), mock.patch.object(rc, "openrgb_running", return_value=True):
+            start = time.time()
+            with self.assertRaises(RuntimeError) as e:
+                rc.client(autostart=False)
+        self.assertLess(time.time() - start, 4)
+        self.assertEqual(rc.friendly_error(e.exception)[1], rc.friendly_error(ConnectionError())[1])
+
+    def test_openrgb_closing_during_an_answer(self):   # a biblioteca ficava lendo para sempre, e o app travava com ela
+        rc._fix_library()
+        from openrgb import network, utils
+        for answer in (b"", struct.pack("4sIII", b"ORGB", 2, 1, 100), struct.pack("4sIII", b"ORGB", 2, 1, 100) + b"metade"):
+            def openrgb(answer=answer):
+                con = srv.accept()[0]
+                with con, con.makefile("rb") as f:
+                    while head := f.read(16):
+                        kind, size = struct.unpack("8xII", head)
+                        f.read(size)
+                        if kind == 40:
+                            con.sendall(struct.pack("4sIIII", b"ORGB", 0, 40, 4, 4))
+                        elif kind == 1:
+                            return con.sendall(answer)
+
+            def ask():
+                try:
+                    c.requestDeviceData(2)
+                except Exception as e:
+                    got.append(type(e))
+            got = []
+            with self.subTest(answer=answer), socket.create_server(("127.0.0.1", 0)) as srv:
+                threading.Thread(target=openrgb, daemon=True).start()
+                c = network.NetworkClient(lambda *a: None, "127.0.0.1", srv.getsockname()[1])
+                self.addCleanup(c.stop_connection)
+                t = threading.Thread(target=ask, daemon=True)
+                t.start()
+                t.join(3)
+                self.assertEqual(got, [utils.OpenRGBDisconnected])   # o app reconhece essa queda e conecta de novo
+                self.assertFalse(c.connected)
 
 
 if __name__ == "__main__":

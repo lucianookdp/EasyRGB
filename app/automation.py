@@ -206,8 +206,8 @@ def run_schedule(s):
 
 def chose_colors():
     """Cores escolhidas durante um jogo valem até ele fechar (e ficam salvas)."""
-    if _auto["game"]:
-        _auto["game"]["look"] = {}
+    if game := _auto["game"]:   # lido uma vez: ele pode fechar neste instante
+        game["look"] = {}
 
 
 def game_look():

@@ -667,6 +667,9 @@ class TestApi(TempFiles):
         self.assertEqual(st["effect_kind"], "respirar")
         _, r = self.call("/api/effect", {"on": False})
         self.assertFalse(r["effect"])
+        self.call("/api/off", {})
+        self.call("/api/effect", {"on": False})
+        self.assertTrue(self.call("/api/state")[1]["off"], "parar um efeito não acende o que está apagado")
         code, r = self.call("/api/claude", {"name": "Teste IA", "colors": ["#FF00FF"], "effect": "static"})
         self.assertEqual(code, 200)
         self.assertEqual(r["profile"]["name"], "Teste IA")
@@ -1151,6 +1154,14 @@ class TestSpatialEffects(unittest.TestCase):
         rip = rc.ripple_colors(pal, pos, True, 0.1, 3, [(0.5, 0.5, 0.0)])
         self.assertGreater(max(sum(c) for c in rip), sum(rc.scale(pal[0], 8)))
         self.assertEqual(len(set(rc.ripple_colors(pal, pos, False, 0.1, 3, [(0.5, 0.5, 0.0)]))), 1)
+
+    def test_screen_becomes_a_small_grid(self):
+        from PIL import Image
+        screen = Image.new("RGB", (2560, 1440), (0, 0, 255))
+        screen.paste((255, 0, 0), (0, 0, 1280, 1440))
+        with mock.patch("PIL.ImageGrab.grab", return_value=screen):
+            im = rc.screen_shot()
+        self.assertEqual((im.size, im.getpixel((2, 0)), im.getpixel((19, 5))), ((22, 6), (255, 0, 0), (0, 0, 255)))
 
     def test_screen_colors_per_key(self):
         from PIL import Image

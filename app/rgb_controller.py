@@ -33,6 +33,7 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 # Dois jeitos de rodar: pelo código (python app/rgb_controller.py) ou empacotado (EasyRGB.exe, sem precisar de Python).
 FROZEN = bool(getattr(sys, "frozen", False))
@@ -306,7 +307,7 @@ def _saved_count():
 
 
 def _fix_library():
-    """Dois ajustes na biblioteca do OpenRGB."""
+    """Três ajustes na biblioteca do OpenRGB."""
     from openrgb import network, orgb, utils
     if hasattr(orgb.Zone, "leds_max"):
         return
@@ -333,11 +334,28 @@ def _fix_library():
     def read_awake(self):
         for _ in range(100):   # 10 s, o limite da biblioteca
             if self.asked is None or not self.connected or select.select([self.sock], [], [], 0.1)[0]:
-                return read(self)
+                try:
+                    return read(self)
+                except RuntimeError as e:   # na queda ela solta a mesma trava duas vezes, e esse erro escondia a queda
+                    if self.connected:
+                        raise
+                    raise utils.OpenRGBDisconnected() from e
             self.sock.send(struct.pack("4sIII", b"ORGB", self.asked, utils.PacketType.RGBCONTROLLER_UPDATELEDS, 0))
         self.stop_connection()
         raise utils.OpenRGBDisconnected("sem resposta")
     net.asked, net.requestDeviceData, net.read = None, request_awake, read_awake
+
+    # 3. se o OpenRGB fecha no meio de uma resposta, ela não percebe e fica lendo para sempre, com o app travado junto
+    class Socket(network.socket.socket):
+        def recv(self, *a):
+            return super().recv(*a) or self._gone()
+
+        def recv_into(self, *a):
+            return super().recv_into(*a) or self._gone()
+
+        def _gone(self):
+            raise ConnectionResetError("o OpenRGB fechou")
+    network.socket = SimpleNamespace(**{**vars(network.socket), "socket": Socket})
 
 
 def client(refresh=False, autostart=True):
@@ -359,7 +377,7 @@ def client(refresh=False, autostart=True):
         from openrgb import OpenRGBClient
         _fix_library()
         last = None
-        for _ in range(10):
+        for _ in range(10 if autostart else 1):   # quem não abre o OpenRGB (a tela, as rotinas) tenta de novo por conta própria
             try:
                 _client = OpenRGBClient("127.0.0.1", SDK_PORT, APP_NAME)
                 if fresh:
@@ -369,7 +387,8 @@ def client(refresh=False, autostart=True):
             except Exception as e:  # servidor ainda subindo
                 last = e
                 time.sleep(1)
-        raise RuntimeError(f"Não consegui conectar ao OpenRGB: {last}")
+        diag("openrgb-refused", error=repr(last))
+        raise RuntimeError(friendly_error(ConnectionError())[1])
 
 
 _vend = {"t": 0.0, "devs": [], "keys": [], "sig": None}
@@ -748,7 +767,7 @@ def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, o
                     if _lights["away"]:   # PC dormindo: fica apagado; o visual é pintado quando ele voltar
                         report.append({"id": idx, "device": dev.name, "leds": len(cols), "ok": True})
                         continue
-                    bri = shown * max(0, min(100, float(dev_bri.get(str(idx), 100)))) / 100
+                    bri = shown * _num(dev_bri.get(str(idx)), 100, 0, 100, float) / 100
                     if frame:
                         cols = frame(idx, dev, cols)
                     sc = [scale(x, bri) for x in cols]
@@ -774,7 +793,7 @@ def apply(palette, brightness=100, mode="gradiente", devices=None, save=False, o
                         if str(idx) in hw:
                             if not fast:  # efeitos animados do app não mexem em quem usa efeito do chip
                                 h = hw[str(idx)]
-                                apply_hw(idx, dev, h["mode"], float(h.get("speed", 50)), sc,
+                                apply_hw(idx, dev, h["mode"], _num(h.get("speed"), 50, 0, 100, float), sc,
                                          [scale(x, bri) for x in palette], save, RGBColor)
                                 report.append({"id": idx, "device": dev.name, "leds": len(cols), "ok": True})
                             continue
@@ -1037,8 +1056,9 @@ def star_colors(palette, pos, t, speed, state, key):
 
 def screen_shot():
     """Tela reduzida a 22x6 pontos (uma grade do tamanho de um teclado), leve de ler 12x por segundo."""
-    from PIL import ImageEnhance, ImageGrab
-    im = ImageGrab.grab().convert("RGB").resize((22, 6))
+    from PIL import Image, ImageEnhance, ImageGrab
+    # uma amostra da tela antes da média: metade do processador, e em 4K a conta seria 4 vezes maior
+    im = ImageGrab.grab().resize((352, 96), Image.NEAREST).convert("RGB").resize((22, 6))
     return ImageEnhance.Color(im).enhance(1.6)
 
 
@@ -1138,6 +1158,18 @@ def friendly_error(exc):
     return 500, "Algo deu errado aqui dentro. O detalhe foi salvo em app/easyrgb.log."
 
 
+def read_body(raw):
+    """O corpo de um pedido (tela, celular, IA): um objeto JSON. Meio emoji, de um texto cortado no lugar errado, vira "?":
+    guardado assim, a tela não abriria mais."""
+    try:
+        body = json.loads(json.dumps(json.loads(raw or b"{}"), ensure_ascii=False).encode("utf-8", "replace"))
+    except (ValueError, RecursionError):
+        raise ValueError("Corpo do pedido não é um JSON válido") from None
+    if not isinstance(body, dict):
+        raise ValueError("Corpo do pedido precisa ser um objeto JSON")
+    return body
+
+
 def _num(v, default, lo, hi, cast=int):
     """Número vindo da tela ou de uma IA: aceita "80", 80.0 ou lixo (usa o padrão) e limita à faixa."""
     try:
@@ -1213,12 +1245,12 @@ def _own_leds(dev, over):
 
 def start_effect(palette, brightness, mode, devices, speed, overrides=None, groups=None, kind="fluir", hw=None,
                  opts=None):
-    opts = opts if isinstance(opts, dict) else {}
+    opts = _clean_look({"ui": dict(opts) if isinstance(opts, dict) else {}})["ui"]
     kind = kind if kind in EFFECTS else "static"
     ev = threading.Event()
 
     pbri = opts.get("pbri") or {}
-    pspd = {str(k): float(v) for k, v in (opts.get("pspd") or {}).items() if v}
+    pspd = {str(k): _num(v, speed, 1, 10, float) for k, v in (opts.get("pspd") or {}).items() if v}
 
     def run():
         try:
@@ -1341,7 +1373,7 @@ _BAD_IMAGE = "Não consegui ler essa imagem. Use PNG, JPG, WEBP, BMP ou GIF."
 _BAD_WALLPAPER = "Não achei o seu papel de parede. Use o botão Da imagem para escolher um arquivo."
 
 
-def we_preview(config_file, running_user=None):
+def we_preview(config_file):
     """Imagem de prévia do papel de parede que o Wallpaper Engine mostra agora (config.json da pasta dele), ou None.
     Só lê a prévia que o projeto declara, e só se ela estiver dentro da pasta do projeto."""
     try:
@@ -1710,11 +1742,11 @@ def resolve_profile(p, devs):
         for di in _match_devices(h.get("device", ""), devs):
             if any(m.name.lower() == str(h.get("mode", "")).lower() for m in devs[di].modes):
                 name = next(m.name for m in devs[di].modes if m.name.lower() == str(h["mode"]).lower())
-                hw[str(di)] = {"mode": name, "speed": int(h.get("speed", 50))}
+                hw[str(di)] = {"mode": name, "speed": _num(h.get("speed"), 50, 0, 100)}
     return ids, overrides, groups, links, hw
 
 
-def _pfx_from_profile(p, ids):
+def _pfx_from_profile(p):
     """IA: "peripheral_effects": {"teclado": "onda"} -> efeito só nesse periférico."""
     out = {}
     try:
@@ -1738,9 +1770,9 @@ def change_look(p):
         p.update(preset=name, name=p["name"] or name)
         whole = preset_looks().get(name)
     p["name"] = p["name"] or "AI look"
-    bad = {p.get("effect"), *(p.get("peripheral_effects") or {}).values()} - {None, "static", *EFFECTS}
+    bad = {str(k) for k in (p.get("effect"), *(p.get("peripheral_effects") or {}).values()) if k is not None} - {"static", *EFFECTS}
     if bad:
-        raise ValueError(f"Efeito desconhecido: {', '.join(map(str, bad))}")
+        raise ValueError(f"Efeito desconhecido: {', '.join(bad)}")
     now = layout_of(all_devices(client(refresh=True)))
     L = remap_state(load_state() or {}, now)
     if whole:   # o preset guarda o visual inteiro: o pedido muda só o que citou
@@ -1758,7 +1790,7 @@ def change_look(p):
     if p.get("speed") is not None:
         ui["speed"] = _num(p["speed"], ui.get("speed", 3), 1, 10, float)
     if p.get("peripheral_effects"):
-        ui["pfx"] = {**(ui.get("pfx") or {}), **_pfx_from_profile(p, None)}
+        ui["pfx"] = {**(ui.get("pfx") or {}), **_pfx_from_profile(p)}
     bri = _num(p.get("brightness"), None, 5, 100)
     asked = any(p.get(k) is not None for k in ("effect", "direction", "speed", "peripheral_effects"))   # num jogo, o efeito dele só sai se foi pedido
     rep = apply_saved(dict(L, ui=ui), persist=True, palette=pal, brightness=None if bri is None else set_level(bri), mode=p.get("mode"),
@@ -1823,7 +1855,21 @@ def _remember_ai(p, colors):
     return prof
 
 
+def _ai_request(p):
+    """O pedido de uma IA: um campo vazio (null) é como não mandar; um de outro tipo volta com a explicação, para ela acertar."""
+    p = {k: v for k, v in p.items() if v is not None}
+    for k in ("links", "peripheral_effects"):
+        if not isinstance(p.get(k, {}), dict):
+            raise ValueError(f'"{k}" precisa ser um objeto, como {{"teclado": "..."}}')
+    for k in ("exclude", "zones", "hw"):
+        v = p.get(k, [])
+        if not isinstance(v, list) or k != "exclude" and not all(isinstance(x, dict) for x in v):
+            raise ValueError(f'"{k}" precisa ser uma lista' + (" de objetos" if k != "exclude" else ""))
+    return p
+
+
 def apply_claude(p, allow_effect=True):
+    p = _ai_request(p)
     if p.get("keep"):
         return change_look(p)
     pal = parse_colors(p.get("colors", []))
@@ -1834,16 +1880,16 @@ def apply_claude(p, allow_effect=True):
     _lights.update(off=False, preview=0.0)
     chose_colors()
     stop_effect()
-    bri, mode = int(p.get("brightness", 100)), p.get("mode", "gradiente")
+    bri, mode = _num(p.get("brightness"), 100, 0, 100), p.get("mode", "gradiente")
     kind = p.get("effect") or ("fluir" if p.get("fluir") else "static")
-    speed = float(p.get("speed", 3))
+    speed = _num(p.get("speed"), 3, 1, 10, float)
     rep = apply(pal, bri, mode, ids, bool(p.get("save")), overrides=overrides, groups=groups, hw=hw,
                 ui={"links": links, "effect": kind, "speed": speed, "dir": p.get("direction"),
-                    "pfx": _pfx_from_profile(p, ids)})
+                    "pfx": _pfx_from_profile(p)})
     if allow_effect and (kind in EFFECTS or p.get("peripheral_effects")):
         start_effect(pal, bri, mode, ids, speed, overrides, groups, kind, hw, {"dir": p.get("direction"),
                                                                               "fxdevs": p.get("effect_devices"),
-                                                                              "pfx": _pfx_from_profile(p, ids)})
+                                                                              "pfx": _pfx_from_profile(p)})
     return rep, _remember_ai(p, [to_hex(c) for c in pal])
 
 
@@ -2023,7 +2069,7 @@ def auto_profile(devs, lang="pt"):
 def run_setup(body):
     """Assistente da primeira vez: salva o perfil do PC, aplica o estilo escolhido e (se pedido) liga o
     "Restaurar ao ligar o PC"."""
-    lang = body.get("lang") if body.get("lang") in _TYPE_NAMES else "pt"
+    lang = body.get("lang") if str(body.get("lang")) in _TYPE_NAMES else "pt"
     devs = device_info()
     prof = save_pc(auto_profile(devs, lang))
     colors = parse_colors(body.get("colors") or [])
@@ -2120,7 +2166,7 @@ def apply_saved(state=None, persist=False, preset=None, **changes):
     if preset is not None:
         ui = L["ui"] = dict(ui, preset=preset)
     if persist and (look := game_look()):
-        saved = load_state() or {}
+        game, saved = _auto["game"] or {}, load_state() or {}   # o jogo pode fechar no meio disto
         saved = remap_state(saved, now) if now else saved
         if pal == parse_colors(saved.get("palette") or []):   # só brilho ou efeito: o jogo mantém as cores dele
             _save_look(pal, L.get("brightness", 100), L.get("mode", "gradiente"), L.get("devices"), L.get("overrides"),
@@ -2128,7 +2174,7 @@ def apply_saved(state=None, persist=False, preset=None, **changes):
             # o brilho e o efeito do jogo saem se foi isso que a pessoa mudou agora
             look = {k: v for k, v in look.items() if k not in ("brightness", "mode", "ui")
                     or (k not in changes and L.get(k) == saved.get(k))}
-            _auto["game"]["look"] = look
+            game["look"] = look
             L.update(remap_state(look, now) if now else look)
             pal, ui, persist = parse_colors(L["palette"]), L.get("ui") or {}, False
         else:
@@ -3197,11 +3243,11 @@ def quick(action, value=None):
             name = value
         else:
             cur = ui.get("preset")
-            i = names.index(cur) if cur in names else -1
+            i = names.index(cur) if cur in names else -1 if action == "next" else 0
             name = names[(i + (1 if action == "next" else -1)) % len(names)]
         apply_saved(L, persist=True, preset=str(name))
         push_history()
-        _bump(("Preset: " if pt else "Preset: ") + name)
+        _bump("Preset: " + name)
     elif action == "recent":   # um dos últimos visuais aplicados (menu da bandeja)
         items = history_list()
         if not isinstance(value, int) or isinstance(value, bool) or not 0 <= value < len(items):
@@ -3429,7 +3475,8 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _send(self, code, body, ctype="application/json", headers=()):
-        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
+        # replace: o título de uma janela aberta pode trazer meio emoji
+        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8", "replace")
         self.send_response(code)
         self.send_header("Content-Type", ctype + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
@@ -3590,12 +3637,7 @@ class Handler(BaseHTTPRequestHandler):
         if not (self.headers.get("Content-Type") or "").lower().startswith("application/json"):
             return self._send(415, {"ok": False, "error": "Use Content-Type: application/json"})
         try:
-            body = json.loads(raw or b"{}")
-        except ValueError:
-            return self._send(400, {"ok": False, "error": "Corpo do pedido não é um JSON válido"})
-        if not isinstance(body, dict):
-            return self._send(400, {"ok": False, "error": "Corpo do pedido precisa ser um objeto JSON"})
-        try:
+            body = read_body(raw)
             if self.path == "/api/connect":
                 ok = start_openrgb()
                 if ok and not _last and not _lights["off"]:   # primeira conexão desde que o app abriu
@@ -3625,7 +3667,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/effect":
                 # applied: o Aplicar da tela já gravou o visual e agora só liga o efeito
                 testing = not (body.get("persist") or body.get("applied"))
-                _lights.update(off=False, preview=time.time() if testing else 0.0)
+                _lights.update(off=_lights["off"] and not body.get("on"), preview=time.time() if testing else 0.0)
                 if body.get("on"):
                     bri = set_level(_num(body.get("brightness"), 100, 0, 100))
                     stop_effect()
@@ -3741,6 +3783,7 @@ class Server(ThreadingHTTPServer):
     """No Windows, SO_REUSEADDR deixa dois servidores na mesma porta; aqui a porta é exclusiva."""
     allow_reuse_address = False
     daemon_threads = True
+    request_queue_size = 128   # o padrão (5) faz o Windows recusar pedidos quando vários chegam juntos
 
     def server_bind(self):
         import socket

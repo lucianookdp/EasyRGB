@@ -15,7 +15,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <style>
-  :root{color-scheme:dark;--bg:#09090b;--surface:#111113;--surface2:#18181b;--surface3:#232327;--border:#232327;--border2:#3a3a42;--text:#fafafa;--muted:#a1a1aa;--dim:#8b8b95;--ok:#22c55e;--err:#ef4444;--warn:#f59e0b}
+  :root{color-scheme:dark;--bg:#09090b;--surface:#111113;--surface2:#18181b;--surface3:#232327;--border:#232327;--border2:#3a3a42;--text:#fafafa;--muted:#a1a1aa;--ok:#22c55e;--err:#ef4444;}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   [hidden]{display:none!important}
   html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
@@ -27,6 +27,7 @@
   header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;background:color-mix(in srgb,var(--bg) 92%,transparent);border-bottom:1px solid var(--border)}
   header img{width:30px;height:30px}
   header b{font-size:17px;letter-spacing:-.02em}
+  @media(max-width:359px){header b{display:none}}
   .dot{width:8px;height:8px;border-radius:50%;background:var(--err)}
   .dot.on{background:var(--ok)}
   .sp{flex:1}

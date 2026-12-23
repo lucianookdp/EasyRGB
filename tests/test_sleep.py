@@ -152,11 +152,11 @@ class TestPowerWindow(unittest.TestCase):
             send(box["hwnd"], msg, wp, 0)
         for want in (("sleep", True), ("sleep", False), ("lock", True), ("lock", False)):
             self.assertIn(want, seen)
-        for _ in range(50):   # o Windows manda o estado do monitor logo depois do registro
-            if ("display", False) in seen:
+        for _ in range(50):   # o Windows manda o estado do monitor (ligado ou não) logo depois do registro
+            if "display" in dict(seen):
                 break
             time.sleep(0.1)
-        self.assertIn(("display", False), seen)
+        self.assertIn("display", dict(seen))
 
 
 if __name__ == "__main__":

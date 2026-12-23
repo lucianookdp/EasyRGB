@@ -166,8 +166,12 @@ def tool_apply(args):
 
 
 def tool_brightness(args):
-    _call("/api/quick", {"action": "brightness", "value": int(args["percent"])})
-    return {"brightness": int(args["percent"])}
+    try:
+        pct = max(5, min(100, int(float(args.get("percent")))))
+    except (TypeError, ValueError, OverflowError):
+        raise RuntimeError("Send `percent` as a number from 5 to 100.") from None
+    _call("/api/quick", {"action": "brightness", "value": pct})
+    return {"brightness": pct}
 
 
 def tool_lights(args):
@@ -224,7 +228,7 @@ def handle(msg):
         return {"jsonrpc": "2.0", "id": mid, "result": {"tools": TOOLS}}
     if method == "tools/call":
         p = msg.get("params") or {}
-        fn = HANDLERS.get(p.get("name"))
+        fn = HANDLERS.get(str(p.get("name")))
         if not fn:
             return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"Unknown tool {p.get('name')}"}}
         try:
@@ -247,12 +251,12 @@ def serve(inp=None, out=None):
             continue
         try:
             msg = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             reply = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}
         else:
             reply = handle(msg)
         if reply is not None:
-            out.write(json.dumps(reply, ensure_ascii=False) + "\n")
+            out.write(json.dumps(reply) + "\n")
             out.flush()
 
 

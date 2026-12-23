@@ -566,6 +566,7 @@
   "Você já tem um preset com esse nome": "你已经有同名预设了",
   "{g} está aberto: as luzes mostram as cores da capa. Ao fechar o jogo, o seu visual volta.": "{g} 正在运行：灯光显示封面的颜色。关闭游戏后恢复你的效果。",
   "{g} está aberto: as luzes mostram o preset {p}. Ao fechar o jogo, o seu visual volta.": "{g} 正在运行：灯光显示预设 {p}。关闭游戏后恢复你的效果。",
-  "só seus: dá para renomear e apagar": "由你创建：可以重命名和删除"
+  "só seus: dá para renomear e apagar": "由你创建：可以重命名和删除",
+  "Não consegui salvar: o disco está cheio ou o Windows bloqueou a pasta do EasyRGB.": "无法保存：磁盘已满，或 Windows 阻止了访问 EasyRGB 文件夹。"
  }
 }

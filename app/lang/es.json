@@ -566,6 +566,7 @@
   "Você já tem um preset com esse nome": "Ya tienes un preset con ese nombre",
   "{g} está aberto: as luzes mostram as cores da capa. Ao fechar o jogo, o seu visual volta.": "{g} está abierto: las luces muestran los colores de la portada. Al cerrar el juego, vuelve tu estilo.",
   "{g} está aberto: as luzes mostram o preset {p}. Ao fechar o jogo, o seu visual volta.": "{g} está abierto: las luces muestran el preset {p}. Al cerrar el juego, vuelve tu estilo.",
-  "só seus: dá para renomear e apagar": "tuyos: puedes renombrarlos y eliminarlos"
+  "só seus: dá para renomear e apagar": "tuyos: puedes renombrarlos y eliminarlos",
+  "Não consegui salvar: o disco está cheio ou o Windows bloqueou a pasta do EasyRGB.": "No se pudo guardar: el disco está lleno o Windows bloqueó la carpeta de EasyRGB."
  }
 }

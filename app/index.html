@@ -1310,7 +1310,8 @@ const EN={
   "Você já tem um preset com esse nome":"You already have a preset with that name",
   "{g} está aberto: as luzes mostram as cores da capa. Ao fechar o jogo, o seu visual volta.":"{g} is open: the lights show the cover's colors. Close the game and your look comes back.",
   "{g} está aberto: as luzes mostram o preset {p}. Ao fechar o jogo, o seu visual volta.":"{g} is open: the lights show the {p} preset. Close the game and your look comes back.",
-  "só seus: dá para renomear e apagar":"yours: rename or delete them"
+  "só seus: dá para renomear e apagar":"yours: rename or delete them",
+  "Não consegui salvar: o disco está cheio ou o Windows bloqueou a pasta do EasyRGB.":"Couldn't save: the disk is full or Windows blocked the EasyRGB folder."
 };
 const trKey=s=>XT[s]!==undefined&&XT[s]!==""?XT[s]:EN[s];   // idioma extra > inglês > texto original
 function tr(s, vars){
@@ -1472,7 +1473,8 @@ async function api(path, body){
 }
 async function run(btn, fn){ if(btn) btn.disabled=true; try{ await fn(); }catch(e){ toast(e.message,"err",5000); } finally{ if(btn) btn.disabled=false; } }
 function toast(msg, kind="ok", ms=2600){
-  const t=$("#toast"); t.className="show "+kind; $("#tmsg").textContent=tr(String(msg));
+  const t=$("#toast"); if(!t) return;   // só a despedida do "Desfazer tudo" na tela
+  t.className="show "+kind; $("#tmsg").textContent=tr(String(msg));
   $("#ticon").innerHTML=icon({err:"alert",busy:"loader",ai:"sparkles"}[kind]||"check", kind==="busy"?"spin":"");
   clearTimeout(t._h); if(ms) t._h=setTimeout(()=>t.className=kind,ms);
 }
@@ -2246,9 +2248,9 @@ function drawAuto(){
   // horários (os do modo noite ficam no cartão dele)
   const s=$("#schedRules"), list=A.auto.schedule.map((r,i)=>[r,i]).filter(([r])=>r.tag!=="night");
   s.innerHTML=list.length?list.map(([r,i])=>`<div class="srow"><span>${tr("Às")}</span>
-      <input type="time" value="${esc(r.time)}" data-st="${i}">
-      <select data-sa="${i}">${Object.entries(ACTIONS).map(([k,v])=>`<option value="${k}" ${k===r.action?"selected":""}>${tr(v)}</option>`).join("")}</select>
-      ${r.action==="preset"?`<select data-sv="${i}">${presetOptions(r.value)}</select>`:r.action==="brightness"?`<input type="number" min="5" max="100" step="5" value="${+r.value||30}" data-sv="${i}"><span>%</span>`:""}
+      <input type="time" value="${esc(r.time)}" data-st="${i}" aria-label="${tr("Às")}">
+      <select data-sa="${i}" aria-label="${tr("Às")} ${esc(r.time)}">${Object.entries(ACTIONS).map(([k,v])=>`<option value="${k}" ${k===r.action?"selected":""}>${tr(v)}</option>`).join("")}</select>
+      ${r.action==="preset"?`<select data-sv="${i}" aria-label="${tr("Às")} ${esc(r.time)}">${presetOptions(r.value)}</select>`:r.action==="brightness"?`<input type="number" min="5" max="100" step="5" value="${+r.value||30}" data-sv="${i}" aria-label="${tr("Às")} ${esc(r.time)}"><span>%</span>`:""}
       <button class="rm" data-sx="${i}" title="${tr("Remover")}">${icon("trash")}</button></div>`).join("")
     :`<div class="noitems">${icon("clock")}<span>${esc(tr("Nenhum horário ainda. Ex.: às 23:00, apagar as luzes."))}</span></div>`;
   s.querySelectorAll("[data-st]").forEach(el=>el.onchange=()=>{ A.auto.schedule[+el.dataset.st].time=el.value; saveAuto(); });
@@ -2270,7 +2272,7 @@ function renderFound(){
   const typed=$("#gameExe").value.trim(), q=typed.toLowerCase(), all=[...(RUNNING||[]),...(FOUND||[])], rows=[];
   const hit=g=>!q||(g.name+" "+g.process).toLowerCase().includes(q), has=g=>A.auto.games.some(r=>sameExe(r,g));
   const row=(g,label)=>{ rows.push(g); return `<div class="frow"><span class="uic" ${g.steam?`style="background-image:url(/api/cover/${esc(g.steam)})"`:""}>${g.steam?"":icon(label?"plus":g.source||g.preset?"gamepad":"monitor")}</span>
-      <div class="un"><b>${esc(label||g.name)}</b><small>${esc(label?"":g.source||g.process)}</small></div>
+      <div class="un"><b title="${esc(label||g.name)}">${esc(label||g.name)}</b><small>${esc(label?"":g.source||g.process)}</small></div>
       ${has(g)?`<span class="done">${icon("check")}${tr("Na lista")}</span>`:`<button class="btn sm" data-fadd="${rows.length-1}">${icon("plus")}${tr("Adicionar")}</button>`}</div>`; };
   const group=(title,list,all)=>list?.length?`<div class="fhead"><h3>${tr(title)}</h3>${all&&list.filter(g=>!has(g)).length>1?`<button class="linkbtn" id="fAll">${tr("Adicionar todos")}</button>`:""}</div>${list.map(g=>row(g)).join("")}`:"";
   const installed=FOUND?.filter(g=>hit(g)&&!RUNNING?.some(r=>sameExe(r,g)));
