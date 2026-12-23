@@ -125,6 +125,34 @@ class TestSleep(Isolated):
             self.power("sleep", False)
         self.assertEqual(self.colors(), {RED})
 
+    def test_a_device_found_while_away_gets_its_effect_on_wake(self):
+        """O app abriu com o monitor desligado (ou a tela bloqueada) e o OpenRGB só achou o teclado depois."""
+        pc, client = self.devs, rc.client()
+        client.comms = mock.MagicMock()
+        rc.apply_saved({"palette": ["#FF0000"], "layout": rc.layout_of(pc), "ui": {"pfx": {"3": "onda"}}}, persist=True)
+        rc.stop_effect()
+        self.reset()
+        self.power("display", True)
+        client.devices = pc[:3]
+        rc.apply_saved()
+        client.devices = pc
+        self.assertTrue(rc.layout_tick())
+        self.assertEqual(self.colors(), {BLACK})
+        self.power("display", False)
+        self.assertEqual(rc.shown_look()["ui"]["pfx"], {"3": "onda"})
+        self.assertTrue(rc._effect["on"] and rc._effect["thread"].is_alive())
+
+    def test_a_color_being_tested_survives_a_change_in_the_dark(self):
+        rc.apply_saved({"palette": ["#FF0000"]}, persist=True)
+        rc.apply([(0, 0, 255)], 100, persist=False)
+        rc._lights["preview"] = time.time()
+        self.power("lock", True)
+        rc.restore_look()   # a lista de aparelhos mudou ou o G HUB reabriu
+        self.assertEqual(self.colors(), {BLACK})
+        self.power("lock", False)
+        self.assertEqual(self.colors(), {(0, 0, 255)})
+        self.assertTrue(rc._lights["preview"])
+
     def test_effect_pauses_and_resumes(self):
         rc.start_effect([RED], 100, "gradiente", None, 5, kind="ciclo")
         time.sleep(0.4)

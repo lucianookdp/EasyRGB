@@ -2322,8 +2322,7 @@ def screen_effect():
 def restore_look():
     """Volta a pintar o que a pessoa está vendo agora: apagado, a cor em teste, o visual do jogo ou o salvo."""
     if _lights["away"]:
-        _blackout(client(autostart=False))
-        return True
+        _blackout(client(autostart=False))   # e segue: no escuro, o apply() só anota o que pintar quando o PC voltar
     if _lights["off"]:
         return vendor_off()
     if testing := _lights["preview"]:
